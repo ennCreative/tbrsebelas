@@ -101,6 +101,17 @@ function setSession(s){
 async function refreshSession(rt){
   setSession(await sb("/auth/v1/token?grant_type=refresh_token", {method:"POST", auth:false, body:{refresh_token:rt}}));
 }
+/* ---- catat aktivitas pengguna (dibaca admin di menu Log aktivitas); gagal dicatat tidak mengganggu dashboard */
+const LOG = {last:"", t:0};
+function logAct(aksi, detail=""){
+  if (!SESSION || !USER) return Promise.resolve();
+  const hal = (document.getElementById("pageTitle") || {}).textContent || "";
+  const k = aksi + "|" + detail + "|" + hal, now = Date.now();
+  if (k === LOG.last && now - LOG.t < 3000) return Promise.resolve();
+  LOG.last = k; LOG.t = now;
+  return sb("/rest/v1/activity_log", {method:"POST", headers:{Prefer:"return=minimal"},
+    body:{aksi, halaman:hal.slice(0,80), detail:String(detail||"").slice(0,300), area:(AREA || "REGION").slice(0,40)}}).catch(() => {});
+}
 async function loadProfile(){
   const r = await sb(`/rest/v1/profiles?id=eq.${SESSION.user.id}&select=*`);
   if (!r || !r.length) throw new AuthErr("Profil akun tidak ditemukan. Hubungi admin.");
@@ -144,6 +155,7 @@ async function doLogin(username, password){
       throw new AuthErr("Login gagal: " + e.message);
     }
     await enterDashboard(await loadProfile());
+    logAct("login");
   } catch(e){
     console.error(e); setSession(null);
     $("loginMsg").textContent = e instanceof AuthErr ? e.message : "Gagal membuka dashboard: " + e.message;
@@ -153,7 +165,7 @@ async function doLogin(username, password){
 async function resume(){            // lanjutkan sesi setelah halaman di-refresh
   const rt = sessionStorage.getItem("tbr_rt"); if (!rt) return;
   busy(true);
-  try { await refreshSession(rt); await enterDashboard(await loadProfile()); }
+  try { await refreshSession(rt); await enterDashboard(await loadProfile()); logAct("lanjut sesi"); }
   catch(e){ setSession(null); showLogin(); }
   finally { busy(false); }
 }
@@ -212,6 +224,7 @@ $("signupForm").addEventListener("submit", async e => {
 
 $("loginForm").addEventListener("submit", e => { e.preventDefault(); doLogin($("lgUser").value, $("lgPass").value); });
 $("logoutBtn").addEventListener("click", async () => {
+  await logAct("logout");
   try { if (SESSION) await sb("/auth/v1/logout", {method:"POST", retry:false}); } catch(e){}
   setSession(null); location.reload();
 });
@@ -305,7 +318,7 @@ function table(el, {cols, rows, page=25, search=true, sort, dir=-1, foot, csv, f
     const cb = el.querySelector("[data-csv]");
     if (cb) cb.onclick = () => {
       const lines = [cols.map(c=>`"${c.l.replace(/<[^>]+>/g,"")}"`).join(";")].concat(r.map(x => cols.map(c => { const v = c.v ? c.v(x) : x[c.k]; return typeof v==="number" ? String(v).replace(".",",") : `"${String(v??"").replace(/"/g,'""')}"`; }).join(";")));
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿"+lines.join("\n")],{type:"text/csv"})); a.download = csv + ".csv"; a.click();
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿"+lines.join("\n")],{type:"text/csv"})); a.download = csv + ".csv"; a.click(); logAct("unduh", "CSV " + csv);
     };
   };
   draw();
@@ -1017,7 +1030,7 @@ function renderSummary(){
     <button class="head-btn asof-btn" id="copyUpd" title="Salin daftar posisi data untuk dibagikan (WhatsApp, email)">Copy update data</button>
     <span class="asof-i upd">Diperbarui ${esc(D.generated)}</span>`;
   $("goReason").onclick = () => goTab("reason");
-  $("copyUpd").onclick = e => copyText(updateDataText(), e.currentTarget);
+  $("copyUpd").onclick = e => { copyText(updateDataText(), e.currentTarget); logAct("salin", "Copy update data"); };
 
   // ---- Ringkasan KPI (kartu per produk)
   renderKpiCards();
@@ -1602,7 +1615,7 @@ function kcDownloadXls(){
     for (const x of c.list||[]) rows.push(["   "+(c.lt||"")+": "+x.l, x.v, "", x.b?x.b.txt:""]);
     if (c.tbl) for (const r of c.tbl.rows) rows.push(["   "+r[0], r[2], `${r[1]} rekening`, r[3]?r[3].txt:""]); }
   const html = `<html><head><meta charset="utf-8"></head><body><table border="1"><caption>Ringkasan KPI, ${esc(K.info)}</caption>${rows.map((r,i)=>`<tr>${r.map(v=>i?`<td>${esc(v)}</td>`:`<th>${esc(v)}</th>`).join("")}</tr>`).join("")}</table></body></html>`;
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], {type:"application/vnd.ms-excel"})); a.download = K.file + ".xls"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], {type:"application/vnd.ms-excel"})); a.download = K.file + ".xls"; a.click(); logAct("unduh", K.file + ".xls"); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 function kcDownloadPng(){
   const K = KC_LAST; if (!K) return;
@@ -1642,7 +1655,7 @@ function kcDownloadPng(){
       g.font=`700 13px ${F}`; g.fillStyle="#0e2a47"; const vw = g.measureText(it.v).width; g.fillText(it.v, x+cw-110-vw, yy);
       if (it.b){ const t = it.b.txt; g.font=`700 12px ${F}`; g.fillStyle = it.b.cls==="up" ? "#0c7a3e" : it.b.cls==="mid" ? "#8a5a00" : "#b42a2a"; g.fillText(t, x+cw-22-g.measureText(t).width, yy); } });
   });
-  cv.toBlob(bl => { const a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = K.file + ".png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
+  cv.toBlob(bl => { const a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = K.file + ".png"; a.click(); logAct("unduh", K.file + ".png"); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
 }
 $("kcProd").addEventListener("click", e => { const b = e.target.closest("button[data-p]"); if (!b) return; KC_PROD = b.dataset.p; renderKpiCards(); });
 $("kcXls").addEventListener("click", kcDownloadXls);
@@ -1711,7 +1724,7 @@ const XZ = (() => {
       {name:"xl/styles.xml", data:STY},
       ...ws.map((d,i) => ({name:`xl/worksheets/sheet${i+1}.xml`, data:d}))]);
   }
-  const save = (u8, file, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([u8], {type})); a.download = file; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  const save = (u8, file, type) => { logAct("unduh", file); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([u8], {type})); a.download = file; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
   return {zip, xlsx, save};
 })();
 
@@ -1859,7 +1872,7 @@ function openReasonForm(info, edit){
   document.querySelectorAll("#mDlgBody [data-edit]").forEach(b => b.onclick = () => openReasonForm(info, rs.find(r => String(r.id) === b.dataset.edit)));
   if ($("rfDel")) $("rfDel").onclick = async () => {
     if (!confirm("Hapus reason ini? Tindakan ini tidak bisa dibatalkan.")) return;
-    try { await sb(`/rest/v1/merchant_reasons?id=eq.${e.id}`, {method:"DELETE"}); await loadReasons(true); openReasonForm(info); afterReasonChange(); }
+    try { await sb(`/rest/v1/merchant_reasons?id=eq.${e.id}`, {method:"DELETE"}); logAct("reason", "hapus: " + info.nm); await loadReasons(true); openReasonForm(info); afterReasonChange(); }
     catch(err){ $("rfErr").textContent = "Gagal menghapus: " + err.message; }
   };
   $("rsForm").onsubmit = async ev => {
@@ -1874,6 +1887,7 @@ function openReasonForm(info, edit){
       else await sb("/rest/v1/merchant_reasons", {method:"POST", headers:{Prefer:"return=representation"}, body:{...body,
         mid:info.mid || null, nama_merchant:info.nm, kode_cabang:info.c || null, area:info.a || null,
         minggu_data:info.week || null, sv_turun:info.i>=0 ? Math.round(info.d) : null, sv_yoy:info.g!=null && isFinite(info.g) ? Math.round(info.g*10000)/10000 : null}});
+      logAct("reason", (edit ? "ubah: " : "tambah: ") + info.nm);
       await loadReasons(true);
       openReasonForm(info);
       $("rfErr").className = "rs-ok"; $("rfErr").textContent = edit ? "Perubahan tersimpan." : "Reason tersimpan.";
@@ -2045,7 +2059,7 @@ async function upGo(){
         await upPut(`${path}/part-${String(i).padStart(3,"0")}`, blob, done => { f.p = (i*UP_CHUNK + done) / f.file.size; upRenderList(); });
       }
       await sb("/rest/v1/data_uploads", {method:"POST", headers:{Prefer:"return=minimal"}, body:{jenis:f.jenis, nama_file:f.file.name, ukuran:f.file.size, bagian:n, path, status:"menunggu"}});
-      f.st = "ok"; ok++;
+      f.st = "ok"; ok++; logAct("upload data", `${UPJ[f.jenis][1]}: ${f.file.name}`);
     } catch(e){ f.st = "err"; f.err = /relation|does not exist|42P01|PGRST/.test(e.message+(e.code||"")) ? "Tabel upload belum dibuat. Jalankan supabase_upload.sql di Supabase." : e.message; fail++; }
     upRenderList();
   }
@@ -2090,9 +2104,125 @@ $("upGo").addEventListener("click", upGo);
 $("upDrop").addEventListener("drop", e => upAdd([...e.dataTransfer.files]));
 window.addEventListener("beforeunload", e => { if (UP.busy){ e.preventDefault(); e.returnValue = ""; } });
 
-const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, reason:renderReason, upload:renderUpload};
+/* ------------------------------------------------------------------ Log aktivitas (khusus admin) */
+const AL_AKSI = {"login":"Login", "lanjut sesi":"Buka ulang (sesi tersimpan)", "logout":"Logout", "buka halaman":"Buka halaman",
+  "unduh":"Unduh file", "salin":"Salin teks", "reason":"Input reason", "upload data":"Upload data"};
+const AL_PERAN = {user:"Pengguna", admin:"Admin", yokke:"Marketing Yokke", outbranch:"Outbranch"};
+const AL = {rows:null, key:"", err:"", busy:false};
+const alWita = v => new Date(v).toLocaleString("id-ID", {timeZone:"Asia/Makassar", day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"});
+const alDay = v => new Date(v).toLocaleDateString("sv-SE", {timeZone:"Asia/Makassar"});      // 2026-11-30
+function alRange(){
+  const per = $("alPer").value, day = 864e5;
+  const t0 = new Date(); t0.setHours(0,0,0,0);
+  if (per === "c"){
+    const f = $("alFrom").value, t = $("alTo").value;
+    const a = f ? new Date(f + "T00:00:00") : new Date(t0 - 6*day), b = t ? new Date(new Date(t + "T00:00:00").getTime() + day) : new Date(t0.getTime() + day);
+    return [a, b > a ? b : new Date(a.getTime() + day)];
+  }
+  return [new Date(t0.getTime() - (+per - 1)*day), new Date(t0.getTime() + day)];
+}
+async function alLoad(force){
+  const [a, b] = alRange(), key = a.toISOString() + b.toISOString();
+  if (!force && AL.rows && AL.key === key) return;
+  AL.busy = true; AL.err = ""; $("alList").innerHTML = `<p class="note">Memuat log…</p>`;
+  try {
+    const out = [], step = 1000;
+    for (let off = 0; off < 30000; off += step){      // Supabase membatasi 1000 baris per permintaan
+      const part = await sb(`/rest/v1/activity_log?select=at,user_id,username,nama,peran,aksi,halaman,detail,area&at=gte.${encodeURIComponent(a.toISOString())}&at=lt.${encodeURIComponent(b.toISOString())}&order=at.desc&limit=${step}&offset=${off}`) || [];
+      out.push(...part); if (part.length < step) break;
+    }
+    AL.rows = out; AL.key = key;
+  } catch(e){
+    AL.rows = []; AL.err = /relation|does not exist|42P01|PGRST/.test(e.message + (e.code||"")) ? "Tabel log aktivitas belum dibuat di server. Jalankan supabase_log.sql di Supabase." : "Gagal memuat log: " + e.message;
+  }
+  AL.busy = false;
+}
+function alFiltered(){
+  const u = $("alUser").value, k = $("alAksi").value;
+  return (AL.rows || []).filter(r => (!u || r.user_id === u) && (!k || r.aksi === k));
+}
+function alDraw(){
+  const R = AL.rows || [], F = alFiltered(), u = $("alUser").value, k = $("alAksi").value;
+  // pilihan filter: semua akun (termasuk yang belum pernah aktif) + akun yang muncul di log
+  const people = new Map((US_ROWS || []).map(p => [p.id, p.nama || p.username]));
+  for (const r of R) if (r.user_id && !people.has(r.user_id)) people.set(r.user_id, r.nama || r.username || "Akun terhapus");
+  const ps = [...people].sort((x,y) => String(x[1]).localeCompare(String(y[1])));
+  $("alUser").innerHTML = `<option value="">Semua pengguna</option>` + ps.map(([id,n]) => `<option value="${esc(id)}"${id===u?" selected":""}>${esc(n)}</option>`).join("");
+  const ks = [...new Set([...Object.keys(AL_AKSI), ...R.map(r => r.aksi)])];
+  $("alAksi").innerHTML = `<option value="">Semua aktivitas</option>` + ks.map(x => `<option value="${esc(x)}"${x===k?" selected":""}>${esc(AL_AKSI[x] || x)}</option>`).join("");
+  $("alNote").textContent = AL.err;
+
+  const [a, b] = alRange(), cnt = x => F.filter(r => r.aksi === x).length;
+  const usersAct = new Set(F.map(r => r.user_id).filter(Boolean));
+  $("alKpis").innerHTML = kpi("Total aktivitas", fN(F.length), `${new Date(a).toLocaleDateString("id-ID",{day:"numeric",month:"short"})} – ${new Date(b - 1).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}`)
+    + kpi("Pengguna aktif", fN(usersAct.size), US_ROWS ? `dari ${fN(US_ROWS.filter(p => p.status === "aktif").length)} akun aktif` : "")
+    + kpi("Login", fN(cnt("login") + cnt("lanjut sesi")), `${fN(cnt("login"))} login baru`)
+    + kpi("Halaman dibuka", fN(cnt("buka halaman")), "")
+    + kpi("Unduhan", fN(cnt("unduh")), `${fN(cnt("salin"))} salin teks`);
+
+  // per jenis aktivitas (klik = filter)
+  const byK = {}; for (const r of R.filter(r => !u || r.user_id === u)) byK[r.aksi] = (byK[r.aksi]||0) + 1;
+  const kl = Object.keys(byK).sort((x,y) => byK[y]-byK[x]), kmax = Math.max(1, ...kl.map(x => byK[x])), ktot = sum(kl, x => byK[x]);
+  $("alByAksi").innerHTML = kl.length ? kl.map(x => `<button class="rs-bar${k===x?" on":""}" data-k="${esc(x)}" title="Filter ${esc(AL_AKSI[x]||x)}"><span class="rs-bl">${esc(AL_AKSI[x]||x)}</span><span class="rs-bt"><i style="width:${(byK[x]/kmax*100).toFixed(1)}%"></i></span><b>${fN(byK[x])}</b><small>${fP(byK[x]/ktot)}</small></button>`).join("") : `<p class="note">Belum ada aktivitas pada periode ini.</p>`;
+  $("alByAksi").querySelectorAll("[data-k]").forEach(bt => bt.onclick = () => { $("alAksi").value = k === bt.dataset.k ? "" : bt.dataset.k; alDraw(); });
+
+  // per hari
+  const byD = {}; for (const r of F){ const d = alDay(r.at); byD[d] = (byD[d]||0) + 1; }
+  const days = []; for (let t = new Date(a); t < b && days.length < 120; t = new Date(t.getTime() + 864e5)) days.push(t.toLocaleDateString("sv-SE"));
+  const dmax = Math.max(1, ...days.map(d => byD[d] || 0));
+  $("alByDay").innerHTML = days.slice().reverse().map(d => { const n = byD[d] || 0, dt = new Date(d + "T00:00:00");
+    return `<div class="rs-bar al-day"><span class="rs-bl">${dt.toLocaleDateString("id-ID",{weekday:"short", day:"numeric", month:"short"})}</span><span class="rs-bt"><i style="width:${(n/dmax*100).toFixed(1)}%"></i></span><b>${fN(n)}</b><small></small></div>`; }).join("");
+
+  // ringkasan per pengguna (semua akun, termasuk yang tidak aktif di periode ini)
+  const per = new Map();
+  for (const p of (US_ROWS || [])) per.set(p.id, {id:p.id, nm:p.nama||"", un:p.username||"", pr:AL_PERAN[p.role]||p.role||"", ak:p.akses==="REGION"||!p.akses ? "Region XI" : title(p.akses), st:p.status, n:0, lg:0, pg:0, dl:0, last:""});
+  for (const r of R.filter(r => !k || r.aksi === k)){
+    const id = r.user_id || "?", o = per.get(id) || (per.set(id, {id, nm:r.nama||"", un:r.username||"", pr:AL_PERAN[r.peran]||r.peran||"", ak:"–", st:"", n:0, lg:0, pg:0, dl:0, last:""}), per.get(id));
+    o.n++; if (r.aksi === "login" || r.aksi === "lanjut sesi") o.lg++; if (r.aksi === "buka halaman") o.pg++; if (r.aksi === "unduh") o.dl++;
+    if (!o.last || r.at > o.last) o.last = r.at;
+  }
+  AL.per = [...per.values()].filter(o => o.st !== "menunggu" || o.n);
+  table($("alUsers"), {csv:"log_aktivitas_per_pengguna", sort:"last", view:10, rows:AL.per, rowKey:x => x.id, onRow:id => { $("alUser").value = $("alUser").value === id ? "" : id; alDraw(); }, cols:[
+    {k:"nm",l:"Nama"}, {k:"un",l:"Username"}, {k:"pr",l:"Peran"}, {k:"ak",l:"Akses"},
+    {k:"lg",l:"Login",num:1,f:fN}, {k:"pg",l:"Halaman dibuka",num:1,f:fN}, {k:"dl",l:"Unduhan",num:1,f:fN}, {k:"n",l:"Total aktivitas",num:1,f:fN},
+    {k:"last",l:"Terakhir aktif",f:v => v ? esc(alWita(v)) : `<span class="muted">Tidak ada aktivitas</span>`}]});
+  $("alUsers").querySelectorAll("tr[data-key]").forEach(tr => { tr.title = "Klik untuk melihat aktivitas pengguna ini"; tr.classList.toggle("al-sel", tr.dataset.key === u); });
+
+  table($("alList"), {csv:"log_aktivitas", sort:"at", view:25, rows:F.map(r => ({at:r.at, nm:r.nama||r.username||"–", un:r.username||"", pr:AL_PERAN[r.peran]||r.peran||"", ak:AL_AKSI[r.aksi]||r.aksi, hl:r.halaman||"", dt:r.detail||"", ar:r.area ? (r.area === "REGION" ? "Region XI" : title(r.area)) : ""})), cols:[
+    {k:"at",l:"Waktu (WITA)",f:v => esc(alWita(v))}, {k:"nm",l:"Nama"}, {k:"un",l:"Username"}, {k:"pr",l:"Peran"}, {k:"ak",l:"Aktivitas"}, {k:"hl",l:"Halaman"},
+    {k:"dt",l:"Detail",f:v => v ? `<span class="up-msg" title="${esc(v)}">${esc(v)}</span>` : "–"}, {k:"ar",l:"Filter area"}]});
+}
+function alExcel(){
+  const F = alFiltered(), [a, b] = alRange(), H = s => ({v:s, s:2});
+  const per = (AL.per || []).slice().sort((x,y) => (y.last||"").localeCompare(x.last||""));
+  const lbl = `${a.toLocaleDateString("id-ID")} s.d. ${new Date(b - 1).toLocaleDateString("id-ID")}`;
+  const u8 = XZ.xlsx([
+    {name:"Log aktivitas", freeze:3, widths:[22,24,16,16,24,30,48,14], rows:[
+      [{v:"Log aktivitas Dashboard TBR Region XI", s:1}], [{v:`Periode ${lbl} (waktu WITA)`, s:5}],
+      ["Waktu (WITA)","Nama","Username","Peran","Aktivitas","Halaman","Detail","Filter area"].map(H),
+      ...F.map(r => [alWita(r.at), r.nama||"", r.username||"", AL_PERAN[r.peran]||r.peran||"", AL_AKSI[r.aksi]||r.aksi, r.halaman||"", r.detail||"", r.area==="REGION" ? "Region XI" : (r.area ? title(r.area) : "")])]},
+    {name:"Per pengguna", freeze:3, widths:[26,16,16,16,10,16,10,16,22], rows:[
+      [{v:"Ringkasan aktivitas per pengguna", s:1}], [{v:`Periode ${lbl}`, s:5}],
+      ["Nama","Username","Peran","Akses","Login","Halaman dibuka","Unduhan","Total aktivitas","Terakhir aktif (WITA)"].map(H),
+      ...per.map(o => [o.nm, o.un, o.pr, o.ak, o.lg, o.pg, o.dl, o.n, o.last ? alWita(o.last) : "Tidak ada aktivitas"])]}]);
+  XZ.save(u8, `log_aktivitas_${alDay(a)}_sd_${alDay(new Date(b - 1))}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+async function renderLog(){
+  if (USER.role !== "admin"){ goTab("ringkasan"); return; }
+  if (!$("alTo").value){ const t = new Date(); $("alTo").value = t.toLocaleDateString("sv-SE"); $("alFrom").value = new Date(t - 6*864e5).toLocaleDateString("sv-SE"); }
+  if (!US_ROWS.length) loadUsers().then(() => TAB === "log" && alDraw()).catch(() => {});
+  if (AL.rows) alDraw();
+  await alLoad(false); if (TAB === "log") alDraw();
+}
+$("alPer").addEventListener("change", () => { $("alRange").hidden = $("alPer").value !== "c"; renderLog(); });
+["alFrom","alTo"].forEach(id => $(id).addEventListener("change", () => renderLog()));
+["alUser","alAksi"].forEach(id => $(id).addEventListener("change", alDraw));
+$("alReload").addEventListener("click", async () => { await alLoad(true); alDraw(); });
+$("alXls").addEventListener("click", alExcel);
+
+const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, reason:renderReason, upload:renderUpload, log:renderLog};
 let TAB = "ringkasan";
-const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", reason:"Reason SV Drop", upload:"Update data"};
+const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas"};
 const PARENT = {duta:"ringkasan", usak:"lvm", reason:"ringkasan"};        // halaman turunan: tidak punya menu sendiri
 function subTitle(){
   if (USER.lim) return `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya`;
@@ -2105,6 +2235,7 @@ function subTitle(){
     cabang:`ATM ${BLN[D.atm.last]}, EDC minggu ${D.edc.week}, Livin' Merchant ${d} ${BLN[m-1]} ${y}`,
     merchant: USER.lim ? `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya` : `Cari merchant e-Channel, Livin' Merchant, atau mesin ATM, lalu lihat performance lengkapnya`,
     users:`Setujui pendaftaran, atur akses area, dan nonaktifkan akun`,
+    log: "Khusus admin. Siapa membuka dashboard, halaman apa, dan file apa yang diunduh. Waktu dalam WITA.",
     upload: "Khusus admin. Upload file Excel terbaru; data diolah otomatis lalu dashboard terupdate untuk semua pengguna.",
     reason: `Alasan penurunan sales volume merchant e-Channel, diisi oleh tim cabang. Pembanding: Top 20 SV drop per cabang, YTD W${D.edc.week} ${D.edc.year}`,
     duta: D.duta ? `Region XI Bali & Nusra, posisi ${D.duta.asof}${D.duta.since?`, dihitung sejak ${D.duta.since}`:""}` : "",
@@ -2122,12 +2253,13 @@ function renderTab(){
 function goTab(t){
   if (USER.lim) t = "merchant";
   TAB = t;
-  $("areaPills").hidden = t === "upload" || t === "users";
+  $("areaPills").hidden = t === "upload" || t === "users" || t === "log";
   const navT = document.querySelector(`#tabs button[data-tab="${t}"]`) ? t : (PARENT[t] || t);
   document.querySelectorAll("#tabs button[data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab===navT));
   if (["duta","usak","senator","akuisisi"].includes(t)) setWeekly(true);
   document.querySelectorAll(".tab").forEach(s => s.hidden = s.id !== "tab-"+t);
   window.scrollTo(0,0); renderTab();
+  logAct("buka halaman");
 }
 function renderPills(scope){
   const list = scope ? [scope] : ["", ...D.areas];
@@ -2158,9 +2290,10 @@ function start(){
   $("meFoto").outerHTML = avatarHtml(USER.foto, USER.nama, "sm").replace('class="avatar sm"', 'class="avatar sm" id="meFoto"');
   $("navUsers").hidden = USER.role !== "admin";
   $("navUpload").hidden = USER.role !== "admin";
+  $("navLog").hidden = USER.role !== "admin";
   $("navWeekly").hidden = lim || !(D.duta || D.usak || D.senator || D.akuisisi);
   if (USER.role === "admin") loadUsers().catch(e => console.warn(e));
-  else if (TAB === "users" || TAB === "upload") TAB = "ringkasan";
+  else if (TAB === "users" || TAB === "upload" || TAB === "log") TAB = "ringkasan";
   if (lim) { TAB = "merchant"; MS.sel = null; }
   $("footLine").textContent = `Data diperbarui ${D.generated}`;
   $("footLine").title = "Sumber: " + Object.values(D.sources).filter(Boolean).join(", ");

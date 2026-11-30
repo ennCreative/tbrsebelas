@@ -101,6 +101,7 @@
       <button data-tab="cabang"><i class="dot d-cab"></i>Scorecard cabang</button>
       <button data-tab="users" id="navUsers" hidden><i class="dot d-usr"></i>Kelola pengguna <b class="badge" id="pendBadge" hidden></b></button>
       <button data-tab="upload" id="navUpload" hidden><i class="dot d-upl"></i>Update data</button>
+      <button data-tab="log" id="navLog" hidden><i class="dot d-log"></i>Log aktivitas</button>
     </nav>
     <div class="side-foot">
       <div class="me"><div class="avatar sm" id="meFoto"></div><div><div class="who" id="userLine"></div><div class="role" id="roleLine"></div></div></div>
@@ -353,6 +354,26 @@
       </div>
       <div class="panel"><div class="panel-head"><h3>File yang dipakai dashboard</h3><p id="upCurP">File terakhir per jenis data. Yang bertanda wajib harus sudah pernah diupload agar data bisa diolah.</p></div><div id="upCur"></div></div>
       <div class="panel"><div class="panel-head"><h3>Riwayat upload</h3><p>Status diperbarui otomatis setiap 30 detik selama halaman ini terbuka. Upload yang masih menunggu bisa dibatalkan dengan mengklik barisnya. Arahkan kursor ke keterangan untuk membaca lengkap.</p></div><div id="upHist"></div></div>
+    </section>
+
+    <!-- LOG AKTIVITAS (admin) -->
+    <section class="tab" id="tab-log" hidden>
+      <div class="filters">
+        <label>Periode <select id="alPer"><option value="1">Hari ini</option><option value="7" selected>7 hari terakhir</option><option value="30">30 hari terakhir</option><option value="90">90 hari terakhir</option><option value="c">Pilih tanggal</option></select></label>
+        <label id="alRange" hidden>Dari <input type="date" id="alFrom"> s.d. <input type="date" id="alTo"></label>
+        <label>Pengguna <select id="alUser"><option value="">Semua pengguna</option></select></label>
+        <label>Aktivitas <select id="alAksi"><option value="">Semua aktivitas</option></select></label>
+        <button class="btn-sm" id="alReload">Muat ulang</button>
+        <button class="btn-sm pri" id="alXls">Unduh Excel</button>
+      </div>
+      <p class="note bad" id="alNote"></p>
+      <div class="kpis" id="alKpis"></div>
+      <div class="grid g2">
+        <div class="panel"><div class="panel-head"><h3>Jenis aktivitas</h3><p>Klik salah satu untuk menyaring.</p></div><div class="rs-bars" id="alByAksi"></div></div>
+        <div class="panel"><div class="panel-head"><h3>Aktivitas per hari</h3><p>Terbaru di atas.</p></div><div class="rs-bars al-days" id="alByDay"></div></div>
+      </div>
+      <div class="panel"><div class="panel-head"><h3>Ringkasan per pengguna</h3><p>Semua akun aktif ikut ditampilkan, termasuk yang tidak membuka dashboard pada periode ini. Klik baris untuk melihat aktivitas pengguna tersebut.</p></div><div id="alUsers"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Riwayat aktivitas</h3><p>Pencatatan dimulai 30 November 2026. Arahkan kursor ke detail untuk membaca lengkap.</p></div><div id="alList"></div></div>
     </section>
 
     <section class="tab" id="tab-users" hidden>

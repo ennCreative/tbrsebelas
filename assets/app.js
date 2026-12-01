@@ -479,6 +479,14 @@ function openInSearch(mode, field, q){        // klik baris ranking -> buka perf
   setTimeout(() => { $("msField").value = field; $("msQ").value = q; renderMerchant(); }, 0);
 }
 const growthTag = v => v==null ? "–" : `<span class="${v>=0?"up":"down"}">${v>=0?"▲":"▼"} ${fP(Math.abs(v))}</span>`;
+// filter Segmen / LOB fokus / Tipe di halaman EDC, diterapkan per MID (data merchant)
+function edcMidFilter(m){
+  const s = $("edcSeg").value, l = $("edcLob").value, tp = $("edcTipe").value;
+  const noTp = !!tp && !m.tp;                           // data merchant lama belum punya kolom Tipe
+  const ok = i => (!s || m.s[i] === s) && (!l || (m.l5 && m.l5[i]) === l) && (!tp || noTp || m.tp[i] === tp);
+  const lbl = [s && `Segmen ${s}`, l && `LOB ${l}`, tp && !noTp && `Tipe ${tp}`].filter(Boolean).join(", ");
+  return {ok, lbl, noTp, on: !!(s || l || (tp && !noTp))};
+}
 async function renderEdcRank(){
   const host = $("edcRankBody");
   if (!BOX.merchant){
@@ -487,7 +495,8 @@ async function renderEdcRank(){
     if (TAB !== "edc") return;
   }
   const m = BOX.merchant, L = m.labels.length, iY = L-3, iP = L-4, y = m.year, w = m.week;
-  const idxArea = []; for (let i=0;i<m.n;i++) if (inArea(m.a[i])) idxArea.push(i);
+  const F = edcMidFilter(m);
+  const idxArea = []; for (let i=0;i<m.n;i++) if (inArea(m.a[i]) && F.ok(i)) idxArea.push(i);
   const cab = cabOptions($("edcRankCab"), idxArea.map(i => m.c[i]));
   const st = $("edcRankStat").value;
   const idx = (cab ? idxArea.filter(i => m.c[i] === cab) : idxArea).filter(i => st === "" || (edcN(i) > 0 ? "1" : "0") === st);
@@ -504,7 +513,7 @@ async function renderEdcRank(){
     mk($(`tDrop_${k}`), drop, [{k:"rk",l:"#",num:1}, nmCol, {k:"d",l:"Turun",num:1,h:(x,v)=>`<span class="down">${fmt(v)}</span>`}, {k:"g",l:"%",num:1,h:(x,v)=>growthTag(v)}], `drop20_${k}_${cab||"semua"}`);
   }
   host.hidden = false;
-  $("edcRankInfo").textContent = `${fN(idx.length)} MID${cab?` di ${bn(cab)}`:""} (${fN(nAct)} EDC Active, ${fN(idx.length-nAct)} EDC Inactive). YTD minggu ke-${w} ${y} dibanding minggu yang sama ${y-1}. Drop = penurunan terbesar. Klik baris untuk performance lengkap.`;
+  $("edcRankInfo").textContent = (F.on ? `Filter: ${F.lbl}. ` : "") + (F.noTp ? "Filter Tipe belum berlaku di sini sampai file Merchant diupload ulang. " : "") + `${fN(idx.length)} MID${cab?` di ${bn(cab)}`:""} (${fN(nAct)} EDC Active, ${fN(idx.length-nAct)} EDC Inactive). YTD minggu ke-${w} ${y} dibanding minggu yang sama ${y-1}. Drop = penurunan terbesar. Klik baris untuk performance lengkap.`;
 }
 async function renderLvmUsak(){
   const host = $("lvmUsakInfo");
@@ -1736,12 +1745,12 @@ async function edcDropZip(){
     if (!BOX.merchant) await loadBox("merchant");
     const m = BOX.merchant, L = m.labels.length, iY = L-3, iP = L-4, y = m.year, w = m.week;
     const sv = (i,j) => mv(m,"sv",j,i)||0, tx = (i,j) => mv(m,"tx",j,i)||0, md = (i,j) => mv(m,"md",j,i)||0;
-    const byCab = {};
-    for (let i=0;i<m.n;i++) if (inArea(m.a[i])) (byCab[m.c[i]] || (byCab[m.c[i]] = [])).push(i);
+    const F = edcMidFilter(m), byCab = {};
+    for (let i=0;i<m.n;i++) if (inArea(m.a[i]) && F.ok(i)) (byCab[m.c[i]] || (byCab[m.c[i]] = [])).push(i);
     const codes = Object.keys(byCab).sort((a,b) => (m.a[byCab[a][0]]||"").localeCompare(m.a[byCab[b][0]]||"") || bn(a).localeCompare(bn(b)));
     const safe = s => String(s).replace(/[\\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim();
     const scope = AREA ? title(AREA) : "Region XI";
-    const period = `YTD minggu ke-${w} ${y} dibanding minggu ke-${w} ${y-1}`;
+    const period = `YTD minggu ke-${w} ${y} dibanding minggu ke-${w} ${y-1}` + (F.on ? `. Filter: ${F.lbl}` : "");
     const head = ["No","MID","Nama merchant","Nama official","Alamat","Segmen","LOB",`SV YTD W${w} ${y-1}`,`SV YTD W${w} ${y}`,"Penurunan SV","% YoY",`Frek YTD W${w} ${y-1}`,`Frek YTD W${w} ${y}`,`MDFG YTD W${w} ${y-1}`,`MDFG YTD W${w} ${y}`,"Jumlah EDC","Status EDC"];
     const widths = [5,18,32,32,44,14,22,16,16,16,9,14,14,14,14,10,14];
     const files = [], sum_ = [["No","Area","Kode","Cabang","MID di cabang","MID SV turun","Total penurunan Top 20 (Rp)","Total penurunan semua MID turun (Rp)"].map(v=>({v,s:2}))];

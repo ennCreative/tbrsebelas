@@ -355,7 +355,7 @@ def build_merchants(df, cy, w):
     log(f"EDC: {len(df)} MID untuk menu Cari Merchant")
     return dict(year=cy, week=w, labels=lab, n=len(df),
                 nm=txt("mrchantdbaname"), on=txt("merchantofficialname"), mid=ids("mid_gab"), rek=ids("norekening"), al=txt("alamat"),
-                c=list(df["_c"]), a=list(df["_a"]), s=list(df["_s"]), l=txt("LOB"), l5=list(df["_l"]),
+                c=list(df["_c"]), a=list(df["_a"]), s=list(df["_s"]), l=txt("LOB"), l5=list(df["_l"]), tp=list(df["_tp"]),
                 mc=mdr("MDR\nOffUsCredit"), mq=mdr("MDR QRIS OFF US"), edc=[r(v) for v in df["_edc"]],
                 sv=pack("YTD SV", "SV"), tx=pack("YTD TRX", "TRX"), md=pack("YTD MDFG", "MDFG"), fd=series(fund_cols))
 

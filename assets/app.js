@@ -1830,6 +1830,53 @@ function dlgOpen(t, sub, html){
   const d = $("mDlg"); if (!d.open) d.showModal();
 }
 function dlgClose(){ const d = $("mDlg"); if (d.open) d.close(); }
+/* ---- ubah password sendiri: verifikasi password lama dulu, lalu simpan password baru */
+function openPwForm(){
+  dlgOpen("Ubah password", `Akun ${USER.username}`, `
+    <form id="pwForm" class="rs-form" autocomplete="on">
+      <input type="text" name="username" autocomplete="username" value="${esc(USER.username)}" hidden>
+      <label>Password lama<input type="password" id="pwOld" autocomplete="current-password" required></label>
+      <div class="rs-2">
+        <label>Password baru<input type="password" id="pwNew" autocomplete="new-password" minlength="8" required></label>
+        <label>Ulangi password baru<input type="password" id="pwNew2" autocomplete="new-password" minlength="8" required></label>
+      </div>
+      <label class="pw-show"><input type="checkbox" id="pwShow"> Tampilkan password</label>
+      <p class="rs-by">Minimal 8 karakter, gunakan kombinasi huruf dan angka. Setelah diganti, login berikutnya memakai password baru.</p>
+      <p class="rs-err" id="pwErr" role="alert"></p>
+      <div class="rs-btns">
+        <button type="button" class="kc-dl rs-back" id="pwCancel">Batal</button>
+        <button type="submit" class="head-btn" id="pwSave">Simpan password</button>
+      </div>
+    </form>`);
+  $("pwOld").focus();
+  $("pwShow").onchange = e => ["pwOld","pwNew","pwNew2"].forEach(id => $(id).type = e.target.checked ? "text" : "password");
+  $("pwCancel").onclick = dlgClose;
+  $("pwForm").onsubmit = async ev => {
+    ev.preventDefault();
+    const old = $("pwOld").value, nw = $("pwNew").value, err = $("pwErr"), btn = $("pwSave");
+    err.className = "rs-err"; err.textContent = "";
+    if (nw.length < 8) { err.textContent = "Password baru minimal 8 karakter."; $("pwNew").focus(); return; }
+    if (!/[a-zA-Z]/.test(nw) || !/\d/.test(nw)) { err.textContent = "Password baru harus berisi huruf dan angka."; $("pwNew").focus(); return; }
+    if (nw !== $("pwNew2").value) { err.textContent = "Ulangi password baru tidak sama."; $("pwNew2").focus(); return; }
+    if (nw === old) { err.textContent = "Password baru harus berbeda dari password lama."; $("pwNew").focus(); return; }
+    btn.disabled = true; btn.textContent = "Menyimpan…";
+    try {
+      try { setSession(await sb("/auth/v1/token?grant_type=password", {method:"POST", auth:false, body:{email:toEmail(USER.username), password:old}})); }
+      catch(e){ throw new AuthErr(e.status === 400 || e.status === 401 ? "Password lama salah." : "Gagal memeriksa password lama: " + e.message); }
+      try { await sb("/auth/v1/user", {method:"PUT", body:{password:nw}}); }
+      catch(e){
+        const t = (String(e.code||"") + " " + String(e.message||"")).toLowerCase();
+        if (t.includes("same_password") || t.includes("different from the old")) throw new AuthErr("Password baru harus berbeda dari password lama.");
+        if (t.includes("weak") || t.includes("at least")) throw new AuthErr("Password baru terlalu lemah: " + e.message);
+        throw new AuthErr("Gagal menyimpan password baru: " + e.message);
+      }
+      logAct("ubah password");
+      $("pwForm").reset(); err.className = "rs-err rs-ok"; err.textContent = "Password berhasil diganti. Gunakan password baru saat login berikutnya.";
+      btn.textContent = "Tersimpan"; setTimeout(() => { if ($("pwForm")) dlgClose(); }, 2500);
+    } catch(e){ err.textContent = e.message; btn.disabled = false; btn.textContent = "Simpan password"; }
+  };
+}
+$("pwBtn").addEventListener("click", () => { if (USER) openPwForm(); });
 $("mDlgX").addEventListener("click", dlgClose);
 $("mDlg").addEventListener("click", e => { if (e.target === $("mDlg")) dlgClose(); });
 
@@ -2115,7 +2162,7 @@ window.addEventListener("beforeunload", e => { if (UP.busy){ e.preventDefault();
 
 /* ------------------------------------------------------------------ Log aktivitas (khusus admin) */
 const AL_AKSI = {"login":"Login", "lanjut sesi":"Buka ulang (sesi tersimpan)", "logout":"Logout", "buka halaman":"Buka halaman",
-  "unduh":"Unduh file", "salin":"Salin teks", "reason":"Input reason", "upload data":"Upload data"};
+  "unduh":"Unduh file", "salin":"Salin teks", "reason":"Input reason", "upload data":"Upload data", "ubah password":"Ubah password"};
 const AL_PERAN = {user:"Pengguna", admin:"Admin", yokke:"Marketing Yokke", outbranch:"Outbranch"};
 const AL = {rows:null, key:"", err:"", busy:false};
 const alWita = v => new Date(v).toLocaleString("id-ID", {timeZone:"Asia/Makassar", day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"});

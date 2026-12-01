@@ -3,7 +3,8 @@ Pantau upload baru dari menu "Update data" dan jalankan pengolahan segera (dijal
 
 Jadwal bawaan GitHub (cron) sering telat sampai berjam-jam, jadi workflow ini berjaga ~50 menit,
 mengecek Supabase tiap menit, lalu menjalankan workflow deploy.yml begitu ada upload yang selesai.
-Setelah selesai berjaga, ia menjalankan dirinya lagi (pukul 06.00-22.00 WITA), sehingga penjagaan bersambung.
+Setelah selesai berjaga, ia menjalankan dirinya lagi sehingga penjagaan bersambung 24 jam
+(cek tiap menit pukul 06.00-22.00 WITA, tiap 5 menit di luar jam itu). Jadwal cron hanya cadangan.
 """
 import datetime as dt, os, subprocess, sys, time
 
@@ -38,14 +39,12 @@ def main():
             if ids != terakhir and umur >= TENANG and jalankan("deploy.yml"):
                 print(f"{len(ids)} upload baru -> pengolahan dijalankan")
                 terakhir = ids
-        if time.time() + 60 > akhir:
+        jeda = 60 if 6 <= dt.datetime.now(WITA).hour < 22 else 300
+        if time.time() + jeda > akhir:
             break
-        time.sleep(60)
-    jam = dt.datetime.now(WITA).hour
-    if os.environ.get("GITHUB_ACTIONS") and 6 <= jam < 22:
+        time.sleep(jeda)
+    if os.environ.get("GITHUB_ACTIONS"):
         jalankan("pantau.yml")
-    else:
-        print("di luar jam 06.00-22.00 WITA: penjagaan berhenti sampai jadwal pagi")
 
 
 if __name__ == "__main__":

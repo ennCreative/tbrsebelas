@@ -293,11 +293,15 @@ def build_edc(path, branch_names):
         for (a, q), g in mm.groupby(["_a", mm[kq].fillna("-")]):
             kuad.append([a, str(q), int(len(g))])
     lob = []
-    df["_lobd"] = df["LOB"].fillna("LAINNYA").astype(str).str.strip().replace({"0": "LAINNYA", "": "LAINNYA"})
+    # Kinerja per LOB memakai kolom "LOB MCC" bila ada di file Master; file lama tanpa kolom itu memakai "LOB"
+    lobc = next((c for c in df.columns if re.sub(r"[^a-z]", "", str(c).lower()) in ("lobmcc", "mcclob")), "LOB")
+    log(f"EDC: Kinerja per LOB memakai kolom {lobc}")
+    df["_lobx"] = df[lobc] if lobc in df else ""
+    df["_lobd"] = df["_lobx"].fillna("LAINNYA").astype(str).str.strip().replace({"0": "LAINNYA", "": "LAINNYA"})
     for (a, c, l), g in df.groupby(["_a", "_c", "_lobd"]):
         lob.append([a, c, l[:60], r(g["_merch"].sum()), r(g["_sv"].sum()), r(g["_svp"].sum()), r(g["_md"].sum())])
     top = df.nlargest(200, "_sv")
-    tops = [dict(nm=str(x["mrchantdbaname"]).strip(), a=x["_a"], c=x["_c"], s=x["_s"], l=str(x.get("LOB", "") or "").strip(),
+    tops = [dict(nm=str(x["mrchantdbaname"]).strip(), a=x["_a"], c=x["_c"], s=x["_s"], l=str(x.get("_lobx", "") or "").strip(),
                  e=r(x["_edc"]), sv=r(x["_sv"]), svp=r(x["_svp"]), md=r(x["_md"]), tx=r(x["_tx"]), fd=r(x["_fdraw"]))
             for _, x in top.iterrows()]
     # avg funding per jenis rekening (Giro/Tabungan/...) untuk Ringkasan KPI
@@ -314,7 +318,7 @@ def build_edc(path, branch_names):
     em = ["_sv", "_svp", "_tx", "_txp", "_md", "_mdp", "_fd", "_fdp", "_merch", "_edc", "_cff", "_cfp", "_one"]
     ecube = [[a, sg, j] + [r(v) for v in g[em].sum().tolist()] for (a, sg, j), g in df.groupby(["_a", "_s", "_jr"])]
     return dict(year=cy, week=w, cols=["a", "c", "s", "l", "tp"] + [m[1:] for m in meas],
-                cube=cube, fundj=fundj, nrows=nrows, ecube=ecube, ecols=[c[1:] for c in em], hist=hist, kuad=kuad, lob=lob, top=tops), build_merchants(df, cy, w)
+                cube=cube, fundj=fundj, nrows=nrows, ecube=ecube, ecols=[c[1:] for c in em], hist=hist, kuad=kuad, lob=lob, lobsrc=lobc, top=tops), build_merchants(df, cy, w)
 
 
 def build_merchants(df, cy, w):
@@ -355,7 +359,7 @@ def build_merchants(df, cy, w):
     log(f"EDC: {len(df)} MID untuk menu Cari Merchant")
     return dict(year=cy, week=w, labels=lab, n=len(df),
                 nm=txt("mrchantdbaname"), on=txt("merchantofficialname"), mid=ids("mid_gab"), rek=ids("norekening"), al=txt("alamat"),
-                c=list(df["_c"]), a=list(df["_a"]), s=list(df["_s"]), l=txt("LOB"), l5=list(df["_l"]), tp=list(df["_tp"]),
+                c=list(df["_c"]), a=list(df["_a"]), s=list(df["_s"]), l=txt("_lobx"), l5=list(df["_l"]), tp=list(df["_tp"]),
                 mc=mdr("MDR\nOffUsCredit"), mq=mdr("MDR QRIS OFF US"), edc=[r(v) for v in df["_edc"]],
                 sv=pack("YTD SV", "SV"), tx=pack("YTD TRX", "TRX"), md=pack("YTD MDFG", "MDFG"), fd=series(fund_cols))
 

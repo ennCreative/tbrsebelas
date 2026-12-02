@@ -785,3 +785,8 @@ td.num,.kpi .val,.kc-v,.prod .p-val,.mc-v{font-variant-numeric:tabular-nums}
 /* MID Gabungan = Group */
 .pill.grp{background:#FCE8EB;color:#8C1020}
 .ms-list td small.muted{margin-top:2px}
+
+/* pohon Natal login: foto HD transparan (assets/xmas-tree.webp) */
+.xmas .login-brand::after{background:url("xmas-tree.webp") no-repeat center bottom/contain;width:270px;height:503px;right:10px;bottom:0;filter:drop-shadow(0 14px 28px rgba(0,0,0,.35))}
+@media (max-height:760px){.xmas .login-brand::after{width:230px;height:428px}}
+@media (max-width:900px){.xmas .login-brand::after{width:84px;height:157px;right:8px}}

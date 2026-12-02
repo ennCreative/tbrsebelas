@@ -725,3 +725,20 @@ body.pv-open{overflow:hidden}
   body.pv-printing .pv-slide:last-child{break-after:auto;page-break-after:auto}
 }
 @media (max-width:760px){.pv-btn{font-size:12px;padding:5px 10px}}
+
+/* slide: tata letak tetap (tidak ikut lebar layar), huruf grafik lebih besar */
+.pv-in .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pv-in .g21{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.pv-in .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pv-in .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pv-in .products{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pv-in .kc-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pv-in .tri{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pv-in .mc-t{font-size:12.5px}
+.pv-in .mc-l{font-size:13px}
+.pv-in .mc-v{font-size:12.5px}
+.pv-in .mc-legend{font-size:13.5px}
+.pv-in .panel-head h3{font-size:17px}
+.pv-in .panel-head p{font-size:13px}
+.pv-in .pie{height:260px}
+.pv-in .pie-legend{font-size:13.5px}

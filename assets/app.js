@@ -2619,13 +2619,30 @@ async function pvIdle(sec){
 }
 function pvClean(el){
   const c = el.cloneNode(true);
+  const om = el.querySelectorAll(".mc"), cm = c.querySelectorAll(".mc");
+  om.forEach((o,i) => { if (cm[i]) { if (o._cfg) cm[i]._pvc = o._cfg; if (o._pie) cm[i]._pvp = o._pie; } });
   c.querySelectorAll("[id]").forEach(x => x.removeAttribute("id")); c.removeAttribute("id");
   c.querySelectorAll("select,input,textarea,.filters,.tbl-tools,.pager,.kc-dl,.kc-tools,.head-btn,.btn-sm,.map-panel,[hidden],script").forEach(x => x.remove());
-  const lim = c.matches(".rank-panel") || c.querySelector(".rank-grid") ? 8 : 12;
+  const lim = 12;
   c.querySelectorAll("table tbody").forEach(tb => [...tb.rows].slice(lim).forEach(r => r.remove()));
   c.querySelectorAll(".tbl-wrap").forEach(w => { w.style.maxHeight = "none"; w.style.overflow = "visible"; });
   c.querySelectorAll("button").forEach(b => b.setAttribute("tabindex","-1"));
   return c;
+}
+function pvSplit(c){              // panel besar dipecah supaya tiap slide tetap terbaca
+  const head = c.querySelector(":scope > .panel-head, :scope > .kc-head");
+  const mk = parts => { const p = document.createElement("div"); p.className = c.className; if (head) p.appendChild(head.cloneNode(true)); parts.forEach(x => p.appendChild(x)); return p; };
+  const kg = c.querySelector(":scope > .kc-grid");
+  if (kg && kg.children.length > 4){
+    const cards = [...kg.children], out = [];
+    for (let i = 0; i < cards.length; i += 4){ const g = document.createElement("div"); g.className = kg.className; cards.slice(i, i+4).forEach(x => g.appendChild(x)); out.push(mk([g])); }
+    return out;
+  }
+  const tris = [...c.querySelectorAll(".tri")];
+  if (tris.length > 1) return tris.map(t => { t.querySelectorAll("tbody").forEach(tb => [...tb.rows].slice(10).forEach(r => r.remove())); const h = t.previousElementSibling && t.previousElementSibling.matches("h4") ? t.previousElementSibling : null; return mk(h ? [h, t] : [t]); });
+  const rg = c.querySelector(".rank-grid");
+  if (rg && rg.children.length > 1) return [...rg.children].map(ch => mk([ch]));
+  return [c];
 }
 function pvBlocks(sec){
   const out = [];
@@ -2637,7 +2654,7 @@ function pvBlocks(sec){
       if (!el.matches(".kpis,.panel,.grid,.products,.kc-panel") && el.querySelector(":scope > .panel, :scope > .grid, :scope > .kpis")) { walk(el); continue; }
       const c = pvClean(el);
       if (!c.querySelector("table,svg,.kpi,.kc-grid,.kpis") && /Ketik|Tidak ada data/.test(c.innerText)) continue;
-      out.push(c);
+      out.push(...pvSplit(c));
     }
   };
   walk(sec);
@@ -2709,28 +2726,62 @@ function pvSlide(hd, sub, bodyEls, cls){
   return s;
 }
 const PV_W = 1200, PV_H = 548;
+function pvDraw(root){            // gambar ulang grafik sesuai lebar slide (bukan lebar layar)
+  root.querySelectorAll(".mc").forEach(m => {
+    if (m._ro) { m._ro.disconnect(); m._ro = null; } if (m._pro) { m._pro.disconnect(); m._pro = null; }
+    try {
+      if (m._pvc) { drawChart(m, m._pvc); if (m._ro) { m._ro.disconnect(); m._ro = null; } }
+      else if (m._pvp) { drawPie(m, m._pvp); if (m._pro) { m._pro.disconnect(); m._pro = null; } }
+    } catch(e){ console.warn(e); }
+  });
+}
+function pvLayout(blocks){        // susun di area ukur: grafik digambar ulang, diperbesar mengisi slide
+  const ms = $("pvMeasure"); ms.innerHTML = "";
+  const box = document.createElement("div"); box.className = "pv-in"; ms.appendChild(box);
+  blocks.forEach(b => box.appendChild(b));
+  pvDraw(box);
+  const hgt = () => box.getBoundingClientRect().height;
+  let tot = hgt();
+  const holders = [...box.querySelectorAll(".chart,.pie")].filter(h => h.querySelector(".mc") && (h.querySelector(".mc")._pvc || h.querySelector(".mc")._pvp));
+  if (holders.length && tot < PV_H - 30){
+    const rows = new Set(holders.map(h => Math.round(h.getBoundingClientRect().top)));
+    const add = Math.min(260, (PV_H - 8 - tot) / rows.size);
+    holders.forEach(h => { h.style.height = Math.min(h.classList.contains("pie") ? 360 : 520, h.getBoundingClientRect().height + add) + "px"; });
+    pvDraw(box); tot = hgt();
+  } else if (holders.length && tot > PV_H){      // terlalu tinggi: kecilkan grafik dulu sebelum seluruh slide diperkecil
+    const rows = new Set(holders.map(h => Math.round(h.getBoundingClientRect().top)));
+    const cut = (tot - PV_H + 4) / rows.size;
+    holders.forEach(h => { const cur = h.getBoundingClientRect().height; h.style.height = Math.max(Math.min(cur, 230), cur - cut) + "px"; });
+    pvDraw(box); tot = hgt();
+  }
+  ms.innerHTML = "";
+  return {box, tot};
+}
 function pvPack(hd, sub, blocks, host){
   const ms = $("pvMeasure"); const hs = [];
   for (const b of blocks){
-    ms.innerHTML = ""; ms.appendChild(b);
+    ms.innerHTML = ""; const tmp = document.createElement("div"); tmp.className = "pv-in"; ms.appendChild(tmp); tmp.appendChild(b);
+    pvDraw(tmp);
     let sw = 0; b.querySelectorAll("table").forEach(t => { sw = Math.max(sw, t.scrollWidth + 40); }); sw = Math.max(sw, b.scrollWidth);
     const wz = sw > PV_W + 4 ? PV_W / sw : 1;
     if (wz < 1) b.style.zoom = wz;
-    hs.push(b.getBoundingClientRect().height + 14);
+    hs.push(b.getBoundingClientRect().height + 16);
   }
   ms.innerHTML = "";
   let cur = [], h = 0, part = 0;
   const flush = () => {
     if (!cur.length) return;
-    const s = pvSlide(hd, part++ ? sub ? sub + " (lanjutan)" : "(lanjutan)" : sub, cur.map(x => x.b));
+    const {box, tot} = pvLayout(cur.map(x => x.b));
+    const s = pvSlide(hd, part++ ? sub ? sub + " (lanjutan)" : "(lanjutan)" : sub, []);
+    s.querySelector(".pv-in").replaceWith(box);
     host.appendChild(s);
-    const inn = s.querySelector(".pv-in"); const tot = cur.reduce((a,x) => a + x.h, 0);
-    if (tot > PV_H){ const z = Math.max(0.42, PV_H / tot); inn.style.zoom = z; inn.style.marginLeft = ((PV_W - PV_W*z) / 2 / z) + "px"; }
+    if (tot > PV_H){ const z = Math.max(0.42, PV_H / tot); box.style.zoom = z; box.style.marginLeft = ((PV_W - PV_W*z) / 2 / z) + "px"; }
     cur = []; h = 0;
   };
   blocks.forEach((b,i) => {
     const bh = hs[i];
-    if (cur.length && h + bh > PV_H * 1.28) flush();
+    const kpiOnly = cur.length === 1 && cur[0].b.matches(".kpis");   // strip KPI selalu ikut blok berikutnya
+    if (cur.length && !kpiOnly && h + bh > PV_H * 1.15) flush();
     cur.push({b, h:bh}); h += bh;
     if (h >= PV_H) flush();
   });
@@ -2771,7 +2822,7 @@ async function pvBuild(tabs){
         for (const p of ["edc","atm","lvm"]){
           KC_PROD = p; renderKpiCards(); await pvSleep(200);
           const kc = sec.querySelector(".kc-panel");
-          pvPack(hd, `Ringkasan KPI ${({edc:"e-Channel",atm:"ATM & CRM",lvm:"Livin' Merchant"})[p]}`, [pvClean(kc)], host);
+          pvPack(hd, `Ringkasan KPI ${({edc:"e-Channel",atm:"ATM & CRM",lvm:"Livin' Merchant"})[p]}`, pvSplit(pvClean(kc)), host);
         }
         KC_PROD = origKc; renderKpiCards();
         pvPack(hd, sub, pvBlocks(sec).filter(b => !b.classList.contains("kc-panel")), host);

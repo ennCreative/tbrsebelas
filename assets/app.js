@@ -101,6 +101,37 @@ function setSession(s){
 async function refreshSession(rt){
   setSession(await sb("/auth/v1/token?grant_type=refresh_token", {method:"POST", auth:false, body:{refresh_token:rt}}));
 }
+/* ---- tema Natal: otomatis 1 Desember s.d. 6 Januari; tiap pengguna bisa mematikannya */
+const XMAS = (() => {
+  const season = () => { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6); };
+  const pref = () => { try { return localStorage.getItem("tbr-xmas"); } catch(e){ return null; } };
+  const snow = host => {
+    if (!host || host.querySelector(".snow")) return;
+    const box = document.createElement("div"); box.className = "snow"; box.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 26; i++){
+      const f = document.createElement("i"), sz = 2 + Math.random()*3.5;
+      f.style.cssText = `left:${(Math.random()*100).toFixed(1)}%;--s:${sz.toFixed(1)}px;--d:${(9 + Math.random()*10).toFixed(1)}s;--dl:-${(Math.random()*18).toFixed(1)}s;--x:${(Math.random()*40-20).toFixed(0)}px;opacity:${(.35 + Math.random()*.5).toFixed(2)}`;
+      box.appendChild(f);
+    }
+    host.prepend(box);
+  };
+  function apply(){
+    const on = season() && pref() !== "off";
+    document.body.classList.toggle("xmas", on);
+    $("xmasCard").hidden = !on; $("xmasGreet").hidden = !on;
+    $("xmasBtn").hidden = !season(); $("xmasBtn").textContent = on ? "Matikan tema Natal" : "Nyalakan tema Natal";
+    if (on){ snow(document.querySelector(".side")); snow(document.querySelector(".login-brand")); }
+    else document.querySelectorAll(".snow").forEach(e => e.remove());
+  }
+  $("xmasBtn").addEventListener("click", () => {
+    const on = document.body.classList.contains("xmas");
+    try { localStorage.setItem("tbr-xmas", on ? "off" : "on"); } catch(e){}
+    apply();
+  });
+  apply();
+  return {apply};
+})();
+
 /* ---- catat aktivitas pengguna (dibaca admin di menu Log aktivitas); gagal dicatat tidak mengganggu dashboard */
 const LOG = {last:"", t:0};
 function logAct(aksi, detail=""){
@@ -405,7 +436,6 @@ function renderEDC(){
   const E = D.edc, x = edcRows(), I = x.I, t = x.tot, W = `W${E.week}`;
   $("edcKpis").innerHTML =
     kpi("Jumlah merchant", fN(t("merch")), `${fN(t("edc"))} mesin EDC terpasang`) +
-    kpi(`Merchant baru ${E.year}`, fN(t("new")), "aktivasi tahun berjalan") +
     kpi(`Sales volume YTD ${W}`, fRp(t("sv")), grHtml(t("sv"),t("svp"))) +
     kpi(`MDFG / Fee YTD ${W}`, fRp(t("md")), grHtml(t("md"),t("mdp"))) +
     kpi(`Transaksi YTD ${W}`, fC(t("tx")), grHtml(t("tx"),t("txp"))) +
@@ -454,9 +484,10 @@ function renderEdcLob(){
   const lobs = {};
   for (const r of E.lob) if (inArea(r[0]) && (!a || r[0]===a) && (!c || r[1]===c)) {
     const o = lobs[r[2]] || (lobs[r[2]] = {l:r[2], m:0, sv:0, svp:0, md:0}); o.m+=r[3]; o.sv+=r[4]; o.svp+=r[5]; o.md+=r[6]; }
-  const totSv = sum(Object.values(lobs), o=>o.sv);
+  const totSv = sum(Object.values(lobs), o=>o.sv), mcc = E.lobsrc && E.lobsrc !== "LOB";
+  $("lobSrcP").textContent = mcc ? `Dikelompokkan menurut kolom ${E.lobsrc} di file Master.` : "Dikelompokkan menurut kolom LOB. File Master yang terakhir diupload belum punya kolom LOB MCC; begitu ada, kolom itu otomatis dipakai.";
   table($("tEdcLob"), {csv:"lob_edc", sort:"sv", page:20, full:true, rows:Object.values(lobs).filter(o=>o.sv||o.m), cols:[
-    {k:"l",l:"LOB"}, {k:"m",l:"Merchant",num:1,f:fN}, {k:"svp",l:`SV ${E.year-1}`,num:1,f:fC}, {k:"sv",l:`SV ${E.year}`,num:1,f:fC},
+    {k:"l",l:mcc ? "LOB MCC" : "LOB"}, {k:"m",l:"Merchant",num:1,f:fN}, {k:"svp",l:`SV ${E.year-1}`,num:1,f:fC}, {k:"sv",l:`SV ${E.year}`,num:1,f:fC},
     {k:"g",l:"Growth",num:1,v:o=>gr(o.sv,o.svp),h:(o,v)=>v==null?"–":`<span class="${v>=0?"up":"down"}">${fP(v)}</span>`},
     {k:"sh",l:"Share",num:1,v:o=>totSv?o.sv/totSv:0,f:fP}, {k:"md",l:"MDFG",num:1,f:fC}],
     foot: r => ["Total", fN(sum(r,o=>o.m)), fC(sum(r,o=>o.svp)), fC(sum(r,o=>o.sv)), (g=>g==null?"–":`<span class="${g>=0?"up":"down"}">${fP(g)}</span>`)(gr(sum(r,o=>o.sv),sum(r,o=>o.svp))), "", fC(sum(r,o=>o.md))]});

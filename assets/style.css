@@ -742,3 +742,42 @@ body.pv-open{overflow:hidden}
 .pv-in .panel-head p{font-size:13px}
 .pv-in .pie{height:260px}
 .pv-in .pie-legend{font-size:13.5px}
+
+/* ===== Tipografi & navigasi (rapi, tanpa penanda titik) ===== */
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+.side-nav .dot{display:none}
+.xmas .side .snow i.dot{display:none}
+.side-brand b{font-size:14px;font-weight:700;letter-spacing:-.005em}
+.side-brand span{font-size:12px;font-weight:500}
+.side-nav{gap:1px}
+.side-nav button{font-size:14px;font-weight:500;line-height:1.35;padding:9px 14px;letter-spacing:0}
+.side-nav button.active{font-weight:600}
+.nav-sub{margin-left:14px}
+.side-nav .nav-sub button{font-size:13px;font-weight:400;padding:7px 12px}
+.side-nav .nav-sub button.active{font-weight:600}
+.side-foot .who{font-size:13px;font-weight:600;line-height:1.3}
+.side-foot .role{font-size:11.5px;font-weight:500}
+.side-foot .upd{font-size:11.5px}
+.side-foot .dev-link{font-size:11.5px}
+.out{font-size:12.5px;font-weight:500;font-family:inherit}
+.xmas-card b{font-size:13px;font-weight:600}
+.xmas-card span{font-size:11.5px;font-weight:400}
+.xmas-toggle{font-family:inherit}
+.head h1{font-size:26px;font-weight:700;letter-spacing:-.015em}
+.head p{font-size:13.5px;line-height:1.45}
+.panel-head h3{font-size:15px;font-weight:600;letter-spacing:-.005em}
+.panel-head p{font-size:12.5px;line-height:1.45}
+.kpi .lbl{font-weight:500}
+.kpi .val{font-weight:700;letter-spacing:-.015em}
+.kc-v{font-weight:700}
+.prod .p-name{font-weight:600}
+.prod .p-val{font-weight:700;letter-spacing:-.02em}
+.board .bc b{font-weight:700}
+.ms-title h2{font-weight:700}
+.login-brand h1{font-weight:700}
+.pie-c1{font-weight:700}
+th{font-weight:600}
+tfoot td{font-weight:600}
+td.num,.kpi .val,.kc-v,.prod .p-val,.mc-v{font-variant-numeric:tabular-nums}
+.head-btn,.kc-dl,.seg button{font-weight:600}
+.badge{font-weight:700}

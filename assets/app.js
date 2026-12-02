@@ -105,12 +105,13 @@ async function refreshSession(rt){
 const XMAS = (() => {
   const season = () => { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6); };
   const pref = () => { try { return localStorage.getItem("tbr-xmas"); } catch(e){ return null; } };
-  const snow = host => {
-    if (!host || host.querySelector(".snow")) return;
-    const box = document.createElement("div"); box.className = "snow"; box.setAttribute("aria-hidden", "true");
-    for (let i = 0; i < 26; i++){
-      const f = document.createElement("i"), sz = 2 + Math.random()*3.5;
-      f.style.cssText = `left:${(Math.random()*100).toFixed(1)}%;--s:${sz.toFixed(1)}px;--d:${(9 + Math.random()*10).toFixed(1)}s;--dl:-${(Math.random()*18).toFixed(1)}s;--x:${(Math.random()*40-20).toFixed(0)}px;opacity:${(.35 + Math.random()*.5).toFixed(2)}`;
+  const snow = (host, n, cls) => {
+    if (!host || host.querySelector(":scope > .snow")) return;
+    const box = document.createElement("div"); box.className = "snow" + (cls ? " " + cls : ""); box.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < n; i++){
+      const f = document.createElement("i"), sz = 2 + Math.random()*3.5, flake = Math.random() < .35;
+      f.className = flake ? "flk" : "dot"; if (flake) f.textContent = "❄";
+      f.style.cssText = `left:${(Math.random()*100).toFixed(1)}%;--s:${sz.toFixed(1)}px;--d:${(10 + Math.random()*12).toFixed(1)}s;--dl:-${(Math.random()*20).toFixed(1)}s;--x:${(Math.random()*60-30).toFixed(0)}px;opacity:${(.4 + Math.random()*.5).toFixed(2)}`;
       box.appendChild(f);
     }
     host.prepend(box);
@@ -120,7 +121,7 @@ const XMAS = (() => {
     document.body.classList.toggle("xmas", on);
     $("xmasCard").hidden = !on; $("xmasGreet").hidden = !on;
     $("xmasBtn").hidden = !season(); $("xmasBtn").textContent = on ? "Matikan tema Natal" : "Nyalakan tema Natal";
-    if (on){ snow(document.querySelector(".side")); snow(document.querySelector(".login-brand")); }
+    if (on){ snow(document.querySelector(".side"), 30); snow(document.querySelector(".login-brand"), 40); snow(document.body, 34, "snow-bg"); }
     else document.querySelectorAll(".snow").forEach(e => e.remove());
   }
   $("xmasBtn").addEventListener("click", () => {
@@ -485,7 +486,7 @@ function renderEdcLob(){
   for (const r of E.lob) if (inArea(r[0]) && (!a || r[0]===a) && (!c || r[1]===c)) {
     const o = lobs[r[2]] || (lobs[r[2]] = {l:r[2], m:0, sv:0, svp:0, md:0}); o.m+=r[3]; o.sv+=r[4]; o.svp+=r[5]; o.md+=r[6]; }
   const totSv = sum(Object.values(lobs), o=>o.sv), mcc = E.lobsrc && E.lobsrc !== "LOB";
-  $("lobSrcP").textContent = mcc ? `Dikelompokkan menurut kolom ${E.lobsrc} di file Master.` : "Dikelompokkan menurut kolom LOB. File Master yang terakhir diupload belum punya kolom LOB MCC; begitu ada, kolom itu otomatis dipakai.";
+  $("lobSrcP").textContent = mcc ? `Dikelompokkan menurut LOB MCC (kolom ${E.lobsrc === "LOB3" ? "Z, LOB3" : E.lobsrc} di sheet MASTER).` : "Dikelompokkan menurut kolom LOB. Upload ulang file Master agar memakai LOB MCC (kolom Z).";
   table($("tEdcLob"), {csv:"lob_edc", sort:"sv", page:20, full:true, rows:Object.values(lobs).filter(o=>o.sv||o.m), cols:[
     {k:"l",l:mcc ? "LOB MCC" : "LOB"}, {k:"m",l:"Merchant",num:1,f:fN}, {k:"svp",l:`SV ${E.year-1}`,num:1,f:fC}, {k:"sv",l:`SV ${E.year}`,num:1,f:fC},
     {k:"g",l:"Growth",num:1,v:o=>gr(o.sv,o.svp),h:(o,v)=>v==null?"–":`<span class="${v>=0?"up":"down"}">${fP(v)}</span>`},
@@ -725,15 +726,18 @@ function msSearch(){
     cols = [["Official name", x=>esc(m.on[x.idx[0]])], ["Jumlah MID", x=>fN(x.idx.length), 1],
             ["Cabang pengelola", x=>{ const cs=[...new Set(x.idx.map(i=>m.c[i]))]; return cs.length>1 ? `${cs.length} cabang` : esc(cs[0]+" - "+bn(cs[0])); }],
             ["Alamat", x=>{ const a = [...new Set(x.idx.map(i=>m.al?m.al[i]:"").filter(Boolean))]; return `<span class="addr" title="${esc(a.join(" | "))}">${esc(a[0]||"–")}${a.length>1?` <small>+${a.length-1}</small>`:""}</span>`; }],
-            ["SV YTD W"+m.week, x=>fC(x.sv), 1]];
+            ["SV YTD W"+m.week, x=>fC(x.sv), 1],
+            ["Blended YTD", x=>{ const iY = m.labels.length-3, md = sum(x.idx, i=>mv(m,"md",iY,i)||0); return pBl(x.sv ? md/x.sv : null); }, 1]];
   } else if (mode==="edc"){
     items = hits.map(i => ({kind:"edc", i}));
     cols = [["Nama merchant", x=>esc(m.nm[x.i]||"–")], ["MID", x=>m.mid[x.i]||"–"], ["Official name", x=>esc(m.on[x.i]||"–")],
-            ["Cabang pengelola", x=>esc(m.c[x.i]+" - "+bn(m.c[x.i]))], ["Alamat", x=>`<span class="addr" title="${esc(m.al?m.al[x.i]:"")}">${esc(m.al?m.al[x.i]:""||"–")}</span>`], ["SV YTD W"+m.week, x=>fC(src.score(x.i)), 1]];
+            ["Cabang pengelola", x=>esc(m.c[x.i]+" - "+bn(m.c[x.i]))], ["Alamat", x=>`<span class="addr" title="${esc(m.al?m.al[x.i]:"")}">${esc(m.al?m.al[x.i]:""||"–")}</span>`], ["SV YTD W"+m.week, x=>fC(src.score(x.i)), 1],
+            ["Blended YTD", x=>{ const iY = m.labels.length-3, sv = src.score(x.i); return pBl(sv ? (mv(m,"md",iY,x.i)||0)/sv : null); }, 1]];
   } else if (mode==="lvm"){
     items = hits.map(i => ({kind:"lvm", i}));
     cols = [["Nama merchant", x=>esc(m.nm[x.i]||"–")], ["MID", x=>m.mid[x.i]||"–"], ["Cabang pengelola", x=>esc(m.c[x.i]+" - "+bn(m.c[x.i]))],
-            ["Grading", x=>esc(cv(m.g,x.i))], ["Alamat", x=>`<span class="addr" title="${esc(m.al?m.al[x.i]:"")}">${esc(m.al?m.al[x.i]:""||"–")}</span>`], ["SV YTD", x=>fC(m.svy[x.i]), 1]];
+            ["Grading", x=>esc(cv(m.g,x.i))], ["Alamat", x=>`<span class="addr" title="${esc(m.al?m.al[x.i]:"")}">${esc(m.al?m.al[x.i]:""||"–")}</span>`], ["SV YTD", x=>fC(m.svy[x.i]), 1],
+            ["Blended YTD", x=>pBl(m.svy[x.i] ? m.fby[x.i]/m.svy[x.i] : null), 1]];
   } else {
     const ms = D.atm.machines;
     items = hits.map(i => ({kind:"atm", i}));
@@ -766,6 +770,7 @@ function msShow(){
 
 /* ---- EDC & e-commerce: satu MID, atau grup official name ---- */
 const mv = (m,k,j,i) => (m[k][j] ? m[k][j][i] : null);
+const pBl = v => v==null || !isFinite(v) ? "–" : (v*100).toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2})+"%";   // blended = fee ÷ SV
 function mdrList(m, idx){
   const a = [...new Set(idx.map(i=>m.mc[i]).filter(v=>v!=null))], b = [...new Set(idx.map(i=>m.mq[i]).filter(v=>v!=null))];
   const f = arr => arr.length ? arr.sort((x,y)=>x-y).map(v=>String(v).replace(".",",")+"%").join(" / ") : null;
@@ -777,6 +782,7 @@ function listText(arr, fmt=v=>v){
   if (!u.length) return "–";
   return u.slice(0,3).map(v=>esc(fmt(v))).join("<br>") + (u.length>3 ? `<small>dan ${u.length-3} lainnya</small>` : "");
 }
+const lobLbl = () => (D && D.edc && D.edc.lobsrc && D.edc.lobsrc !== "LOB") ? "LOB MCC" : "LOB";
 function edcDetail(idx, groupKey){
   const m = BOX.merchant, L = m.labels.length, iY = L-3, iP = L-4, iW = L-1, iW1 = L-2, w = m.week, y = m.year;
   const single = idx.length === 1 && !groupKey, i0 = idx[0];
@@ -797,13 +803,13 @@ function edcDetail(idx, groupKey){
   const fields = single ? [
       ["Nama merchant", esc(m.nm[i0]||"–")], ["MID", m.mid[i0]||"–"], ["Official name", esc(m.on[i0]||"–")],
       ["Cabang pengelola", esc(m.c[i0]+" - "+bn(m.c[i0]))], ["Segment", esc(m.s[i0]||"–")],
-      ["LOB", esc(m.l[i0]||"–") + (m.l5[i0] && m.l5[i0]!=="Lainnya" ? `<small>LOB fokus: ${esc(m.l5[i0])}</small>` : "")],
+      [lobLbl(), esc(m.l[i0]||"–") + (m.l5[i0] && m.l5[i0]!=="Lainnya" ? `<small>LOB fokus: ${esc(m.l5[i0])}</small>` : "")],
       ["MDR", mdrList(m,[i0])], ["No. rekening", m.rek[i0]||"–"], ["Jumlah EDC", `${fN(m.edc[i0])} ${edcTag(m.edc[i0])}`], ["Alamat", esc((m.al&&m.al[i0])||"–")]]
     : [
       ["Official name", esc(m.on[i0]||"–")], ["Jumlah MID", fN(idx.length)],
       ["Jumlah nama merchant", fN(new Set(idx.map(i=>m.nm[i])).size)],
       ["Cabang pengelola", listText(idx.map(i=>m.c[i]), c=>c+" - "+bn(c))], ["Segment", listText(idx.map(i=>m.s[i]))],
-      ["LOB", listText(idx.map(i=>m.l[i]))], ["MDR", mdrList(m,idx)], ["Alamat", m.al ? listText(idx.map(i=>m.al[i])) : "–"],
+      [lobLbl(), listText(idx.map(i=>m.l[i]))], ["MDR", mdrList(m,idx)], ["Alamat", m.al ? listText(idx.map(i=>m.al[i])) : "–"],
       ["No. rekening", `${fN(new Set(idx.map(i=>m.rek[i]).filter(Boolean)).size)} rekening`], ["Jumlah EDC", `${fN(sum(idx,i=>m.edc[i]))} ${edcTag(sum(idx,i=>m.edc[i]))}<br><small class="muted">${fN(idx.filter(i=>m.edc[i]>0).length)} MID EDC Active, ${fN(idx.filter(i=>!(m.edc[i]>0)).length)} MID EDC Inactive</small>`]];
   const members = single ? "" : `<div class="panel"><div class="panel-head"><h3>Merchant dalam official name ini</h3><p>Klik baris untuk melihat performance per MID</p></div><div id="msMembers"></div></div>`;
   $("msDetail").innerHTML = `
@@ -812,6 +818,10 @@ function edcDetail(idx, groupKey){
       ${kpi(`Sales volume YTD W${w} ${y}`, fRp(val("sv",iY)||0), grHtml(val("sv",iY)||0, val("sv",iP)||0, `dibanding ${y-1}`) + "<br>" + wk("sv",fRp))}
       ${kpi(`Frekuensi YTD W${w} ${y}`, fN(val("tx",iY)||0), grHtml(val("tx",iY)||0, val("tx",iP)||0, `dibanding ${y-1}`) + "<br>" + wk("tx",fN))}
       ${kpi(`MDFG YTD W${w} ${y}`, fRp(val("md",iY)||0), grHtml(val("md",iY)||0, val("md",iP)||0, `dibanding ${y-1}`) + "<br>" + wk("md",fRp))}
+      ${(() => { const b = j => val("sv",j) ? (val("md",j)||0)/val("sv",j) : null, c = b(iY), p = b(iP), cw = b(iW), pw = b(iW1);
+        const p2 = v => v==null ? "–" : (v*100).toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2})+"%";
+        const pp = (a,z,t) => a==null || z==null ? "" : (d => `<span class="${d>=0?"up":"down"}">${d>=0?"▲ +":"▼ "}${d.toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2})} pp</span> ${t}`)((a-z)*100);
+        return kpi(`MDR blended YTD W${w} ${y}`, p2(c), `${pp(c,p,`dibanding ${y-1} (${p2(p)})`) || "MDFG ÷ sales volume"}<br>W${w}: ${p2(cw)} ${pp(cw,pw,`vs W${w-1}`)}`); })()}
       ${kpi(`Avg funding W${w} ${y}`, fRp(val("fd",iY)||0), grHtml(val("fd",iY)||0, val("fd",iP)||0, `dibanding W${w} ${y-1}`) + (single?"":"<br>dihitung sekali per rekening"))}
     </div>
     <div class="grid g2">
@@ -852,6 +862,7 @@ function lvmDetail(i){
       ${kpi("Frekuensi YTD", fN(m.fqy[i]), `MTD ${BLN[mo-1]}: ${fN(m.fqm[i])}` + (dongle?`<br>Card dongle YTD: ${fN(m.dfqy[i])}`:""))}
       ${kpi("Sales volume YTD", fRp(m.svy[i]), `MTD ${BLN[mo-1]}: ${fRp(m.svm[i])}` + (dongle?`<br>Card dongle YTD: ${fRp(m.dsvy[i])}`:""))}
       ${kpi("Fee based income YTD", fRp(m.fby[i]), `MTD ${BLN[mo-1]}: ${fRp(m.fbm[i])}` + (dongle?`<br>Card dongle YTD: ${fRp(m.dfby[i])}`:""))}
+      ${kpi("Blended YTD", pBl(m.svy[i] ? m.fby[i]/m.svy[i] : null), `Fee based income ÷ sales volume<br>MTD ${BLN[mo-1]}: ${pBl(m.svm[i] ? m.fbm[i]/m.svm[i] : null)}`)}
       ${kpi("Avg balance tabungan", fRp(m.bal[i]), `${gtag(pct(m.balm[i],m.bal[i]))} MoM<br>${gtag(pct(m.baly[i],m.bal[i]))} YoY`)}
       ${kpi("Avg balance CIF", fRp(m.cif[i]), `${gtag(pct(m.cifm[i],m.cif[i]))} MoM<br>${gtag(pct(m.cify[i],m.cif[i]))} YoY`)}
     </div>
@@ -2568,6 +2579,7 @@ function renderTab(){
   $("headBtn").innerHTML = hb; $("headBtn").querySelectorAll("[data-go]").forEach(b => b.onclick = () => goTab(b.dataset.go));
   $("pageTitle").textContent = TAB === "edc" ? `Merchant W${D.edc.week} ${D.edc.year}` : TAB === "wpr" && D.wpr ? `WPR W${D.wpr.weeks[D.wpr.weeks.length-1]} ${D.wpr.year}` : TITLES[TAB]; $("pageSub").textContent = subTitle();
   try { RENDER[TAB](); } catch(e){ console.error(e); }
+  pvBtnSet();
 }
 function goTab(t){
   if (USER.lim) t = "merchant";
@@ -2578,8 +2590,209 @@ function goTab(t){
   if (["duta","usak","senator","akuisisi"].includes(t)) setWeekly(true);
   document.querySelectorAll(".tab").forEach(s => s.hidden = s.id !== "tab-"+t);
   window.scrollTo(0,0); renderTab();
-  logAct("buka halaman");
+  if (!PV.busy) logAct("buka halaman");
 }
+// ===== Presentasi (slide 16:9) dan PDF =====
+const PV = {busy:false, i:0, n:0};
+const PV_SKIP = ["merchant","users","upload","log"];
+const PV_ALL = ["ringkasan","edc","atm","lvm","cabang","reason","wpr","duta","usak","senator","akuisisi"];
+function pvAvail(t){
+  if (t === "ringkasan" || t === "atm" || t === "lvm" || t === "cabang" || t === "edc" || t === "reason") return true;
+  return !!D[t];
+}
+function pvBtnSet(){
+  const b = $("pvBtn"); if (!b) return;
+  const show = !USER.lim && !PV_SKIP.includes(TAB);
+  b.hidden = !show;
+  b.textContent = TAB === "ringkasan" ? "Presentasi semua dashboard (PDF)" : "Presentasi halaman ini (PDF)";
+}
+const pvSleep = ms => new Promise(r => setTimeout(r, ms));
+async function pvIdle(sec){
+  await pvSleep(450);
+  const t0 = Date.now();
+  while (Date.now() - t0 < 25000){
+    const txt = sec.innerText || "";
+    if (!/Menyiapkan|Memuat/.test(txt)) break;
+    await pvSleep(300);
+  }
+  await pvSleep(250);
+}
+function pvClean(el){
+  const c = el.cloneNode(true);
+  c.querySelectorAll("[id]").forEach(x => x.removeAttribute("id")); c.removeAttribute("id");
+  c.querySelectorAll("select,input,textarea,.filters,.tbl-tools,.pager,.kc-dl,.kc-tools,.head-btn,.btn-sm,.map-panel,[hidden],script").forEach(x => x.remove());
+  const lim = c.matches(".rank-panel") || c.querySelector(".rank-grid") ? 8 : 12;
+  c.querySelectorAll("table tbody").forEach(tb => [...tb.rows].slice(lim).forEach(r => r.remove()));
+  c.querySelectorAll(".tbl-wrap").forEach(w => { w.style.maxHeight = "none"; w.style.overflow = "visible"; });
+  c.querySelectorAll("button").forEach(b => b.setAttribute("tabindex","-1"));
+  return c;
+}
+function pvBlocks(sec){
+  const out = [];
+  const walk = par => {
+    for (const el of par.children){
+      if (el.hidden || el.offsetParent === null) continue;
+      if (el.matches(".map-panel,.asof,.filters,.tools,[id$=Detail]")) continue;
+      if (!(el.innerText||"").trim()) continue;
+      if (!el.matches(".kpis,.panel,.grid,.products,.kc-panel") && el.querySelector(":scope > .panel, :scope > .grid, :scope > .kpis")) { walk(el); continue; }
+      const c = pvClean(el);
+      if (!c.querySelector("table,svg,.kpi,.kc-grid,.kpis") && /Ketik|Tidak ada data/.test(c.innerText)) continue;
+      out.push(c);
+    }
+  };
+  walk(sec);
+  return out;
+}
+function pvShell(){
+  let o = $("pv");
+  if (o) return o;
+  o = document.createElement("div"); o.id = "pv"; o.hidden = true;
+  o.innerHTML = `<div class="pv-bar"><b id="pvTtl">Presentasi</b><span id="pvProg" class="pv-prog"></span>
+    <span class="pv-sp"></span><button id="pvPdf" class="pv-b pri" disabled>Unduh PDF</button><button id="pvPlay" class="pv-b" disabled>Layar penuh</button><button id="pvX" class="pv-b">Tutup</button></div>
+    <p class="pv-hint">Di jendela cetak, pilih tujuan <b>Simpan sebagai PDF</b>. Ukuran halaman sudah diatur 16:9, satu slide per halaman.</p>
+    <div id="pvSlides" class="pv-slides"></div><div id="pvMeasure" class="pv-measure"></div>`;
+  document.body.appendChild(o);
+  $("pvX").onclick = pvClose;
+  $("pvPdf").onclick = pvPrint;
+  $("pvPlay").onclick = () => pvPresent(0);
+  document.addEventListener("keydown", e => {
+    if ($("pv").hidden) return;
+    if (o.classList.contains("play")){
+      if (["ArrowRight","PageDown"," ","Enter"].includes(e.key)) { e.preventDefault(); pvGo(PV.i+1); }
+      else if (["ArrowLeft","PageUp","Backspace"].includes(e.key)) { e.preventDefault(); pvGo(PV.i-1); }
+      else if (e.key === "Escape") pvStop();
+    } else if (e.key === "Escape" && !PV.busy) pvClose();
+  });
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && o.classList.contains("play")) pvStop(true); });
+  window.addEventListener("resize", pvFit);
+  return o;
+}
+function pvFit(){
+  const o = $("pv"); if (!o || o.hidden) return;
+  const z = o.classList.contains("play") ? Math.min(innerWidth/1280, innerHeight/720) : Math.min(1, (innerWidth-48)/1280);
+  $("pvSlides").style.zoom = z;
+}
+function pvClose(){ if (PV.busy) return; pvStop(); $("pv").hidden = true; document.body.classList.remove("pv-open"); $("pvSlides").innerHTML = ""; }
+function pvPresent(i){
+  const o = $("pv"); o.classList.add("play"); pvGo(i);
+  if (o.requestFullscreen) o.requestFullscreen().catch(() => {});
+}
+function pvGo(i){
+  const sl = $("pvSlides").children; if (!sl.length) return;
+  PV.i = Math.max(0, Math.min(sl.length-1, i));
+  [...sl].forEach((s,k) => s.classList.toggle("cur", k === PV.i)); pvFit();
+}
+function pvStop(fromFs){
+  const o = $("pv"); if (!o) return; o.classList.remove("play");
+  if (!fromFs && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  pvFit();
+}
+function pvPrint(){
+  const st = document.createElement("style"); st.id = "pvPage";
+  st.textContent = "@page{size:1280px 720px;margin:0}";
+  document.head.appendChild(st);
+  const t0 = document.title;
+  document.title = `Presentasi TBR Region XI ${AREA ? title(AREA)+" " : ""}${new Date().toISOString().slice(0,10)}`;
+  document.body.classList.add("pv-printing");
+  const done = () => { st.remove(); document.title = t0; document.body.classList.remove("pv-printing"); window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  logAct("unduh PDF presentasi", $("pvTtl").textContent);
+  setTimeout(() => { window.print(); setTimeout(done, 1500); }, 60);
+}
+function pvSlide(hd, sub, bodyEls, cls){
+  const s = document.createElement("section"); s.className = "pv-slide" + (cls ? " "+cls : "");
+  const area = AREA ? title(AREA) : "Region XI";
+  s.innerHTML = `<header class="pv-hd"><div><h2>${esc(hd)}</h2>${sub?`<p>${esc(sub)}</p>`:""}</div><span class="pv-area">${esc(area)}</span></header>
+    <div class="pv-body"><div class="pv-in"></div></div><footer class="pv-ft"><span>Transaction Banking Retail Region XI</span><span class="pv-no"></span></footer>`;
+  const inn = s.querySelector(".pv-in");
+  bodyEls.forEach(e => inn.appendChild(e));
+  return s;
+}
+const PV_W = 1200, PV_H = 548;
+function pvPack(hd, sub, blocks, host){
+  const ms = $("pvMeasure"); const hs = [];
+  for (const b of blocks){
+    ms.innerHTML = ""; ms.appendChild(b);
+    let sw = 0; b.querySelectorAll("table").forEach(t => { sw = Math.max(sw, t.scrollWidth + 40); }); sw = Math.max(sw, b.scrollWidth);
+    const wz = sw > PV_W + 4 ? PV_W / sw : 1;
+    if (wz < 1) b.style.zoom = wz;
+    hs.push(b.getBoundingClientRect().height + 14);
+  }
+  ms.innerHTML = "";
+  let cur = [], h = 0, part = 0;
+  const flush = () => {
+    if (!cur.length) return;
+    const s = pvSlide(hd, part++ ? sub ? sub + " (lanjutan)" : "(lanjutan)" : sub, cur.map(x => x.b));
+    host.appendChild(s);
+    const inn = s.querySelector(".pv-in"); const tot = cur.reduce((a,x) => a + x.h, 0);
+    if (tot > PV_H){ const z = Math.max(0.42, PV_H / tot); inn.style.zoom = z; inn.style.marginLeft = ((PV_W - PV_W*z) / 2 / z) + "px"; }
+    cur = []; h = 0;
+  };
+  blocks.forEach((b,i) => {
+    const bh = hs[i];
+    if (cur.length && h + bh > PV_H * 1.28) flush();
+    cur.push({b, h:bh}); h += bh;
+    if (h >= PV_H) flush();
+  });
+  flush();
+}
+async function pvBuild(tabs){
+  if (PV.busy) return;
+  const o = pvShell(); PV.busy = true;
+  const orig = TAB, origKc = KC_PROD, y0 = scrollY;
+  o.hidden = false; document.body.classList.add("pv-open"); o.classList.remove("play");
+  $("pvSlides").innerHTML = ""; $("pvPdf").disabled = $("pvPlay").disabled = true;
+  const all = tabs.length > 1;
+  $("pvTtl").textContent = all ? "Presentasi semua dashboard" : `Presentasi ${TITLES[orig] || ""}`;
+  pvFit();
+  const host = document.createDocumentFragment();
+  // sampul
+  const area = AREA ? title(AREA) : "Region XI Bali & Nusra";
+  const cover = document.createElement("section"); cover.className = "pv-slide pv-cover";
+  const tgl = new Date().toLocaleDateString("id-ID", {day:"numeric", month:"long", year:"numeric"});
+  cover.innerHTML = `<div class="pv-cv"><p class="pv-k">Transaction Banking Retail</p><h1>${esc(all ? "Kinerja Dashboard TBR" : (TITLES[orig]||""))}</h1>
+    <p class="pv-cs">${esc(area)}</p><p class="pv-cd">Disusun ${esc(tgl)} oleh ${esc(USER.nama||"")}. ${esc(`Data diperbarui ${D.generated}`)}</p>
+    ${all ? `<ol class="pv-toc">${tabs.map(t => `<li>${esc(TITLES[t])}</li>`).join("")}</ol>` : ""}</div><footer class="pv-ft"><span>Transaction Banking Retail Region XI</span><span class="pv-no"></span></footer>`;
+  host.appendChild(cover);
+  try {
+    for (let k = 0; k < tabs.length; k++){
+      const t = tabs[k];
+      $("pvProg").textContent = `Menyiapkan ${TITLES[t]} (${k+1}/${tabs.length})…`;
+      goTab(t);
+      const sec = $("tab-"+t);
+      await pvIdle(sec);
+      const hd = $("pageTitle").textContent, sub = $("pageSub").textContent;
+      if (all){
+        const dv = document.createElement("section"); dv.className = "pv-slide pv-div";
+        dv.innerHTML = `<div class="pv-cv"><p class="pv-k">Bagian ${k+1}</p><h1>${esc(hd)}</h1><p class="pv-cs">${esc(sub)}</p></div><footer class="pv-ft"><span>Transaction Banking Retail Region XI</span><span class="pv-no"></span></footer>`;
+        host.appendChild(dv);
+      }
+      if (t === "ringkasan"){
+        for (const p of ["edc","atm","lvm"]){
+          KC_PROD = p; renderKpiCards(); await pvSleep(200);
+          const kc = sec.querySelector(".kc-panel");
+          pvPack(hd, `Ringkasan KPI ${({edc:"e-Channel",atm:"ATM & CRM",lvm:"Livin' Merchant"})[p]}`, [pvClean(kc)], host);
+        }
+        KC_PROD = origKc; renderKpiCards();
+        pvPack(hd, sub, pvBlocks(sec).filter(b => !b.classList.contains("kc-panel")), host);
+      } else pvPack(hd, sub, pvBlocks(sec), host);
+    }
+  } catch(e){ console.error(e); }
+  goTab(orig); KC_PROD = origKc; if (orig === "ringkasan") renderKpiCards();
+  scrollTo(0, y0);
+  $("pvSlides").appendChild(host);
+  const sl = [...$("pvSlides").children]; PV.n = sl.length;
+  sl.forEach((s,i) => { const n = s.querySelector(".pv-no"); if (n) n.textContent = `${i+1} / ${sl.length}`; });
+  $("pvProg").textContent = `${sl.length} slide`;
+  $("pvPdf").disabled = $("pvPlay").disabled = false;
+  PV.busy = false;
+  logAct("buat presentasi", all ? "semua dashboard" : (TITLES[orig]||orig));
+  pvFit();
+}
+$("pvBtn").addEventListener("click", () => {
+  const tabs = TAB === "ringkasan" ? PV_ALL.filter(t => pvAvail(t) && !document.querySelector(`#tabs [data-tab="${t}"]`)?.hidden) : [TAB];
+  pvBuild(tabs);
+});
 function renderPills(scope){
   const list = scope ? [scope] : ["", ...D.areas];
   $("areaPills").innerHTML = list.map(a => `<button data-a="${a}" class="${a===AREA?"on":""}" ${scope?"disabled":""}>${a ? title(a).replace("Area ","") : "Region XI"}</button>`).join("");

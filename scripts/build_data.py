@@ -293,8 +293,10 @@ def build_edc(path, branch_names):
         for (a, q), g in mm.groupby(["_a", mm[kq].fillna("-")]):
             kuad.append([a, str(q), int(len(g))])
     lob = []
-    # Kinerja per LOB memakai kolom "LOB MCC" bila ada di file Master; file lama tanpa kolom itu memakai "LOB"
-    lobc = next((c for c in df.columns if re.sub(r"[^a-z]", "", str(c).lower()) in ("lobmcc", "mcclob")), "LOB")
+    # Kinerja per LOB memakai LOB MCC = kolom Z sheet MASTER (judul "LOB3"); judul "LOB MCC" juga dikenali.
+    # File tanpa keduanya memakai kolom "LOB".
+    nk = lambda c: re.sub(r"[^a-z0-9]", "", str(c).lower())
+    lobc = next((c for c in df.columns if nk(c) in ("lobmcc", "mcclob")), None) or next((c for c in df.columns if nk(c) == "lob3"), "LOB")
     log(f"EDC: Kinerja per LOB memakai kolom {lobc}")
     df["_lobx"] = df[lobc] if lobc in df else ""
     df["_lobd"] = df["_lobx"].fillna("LAINNYA").astype(str).str.strip().replace({"0": "LAINNYA", "": "LAINNYA"})

@@ -781,3 +781,7 @@ tfoot td{font-weight:600}
 td.num,.kpi .val,.kc-v,.prod .p-val,.mc-v{font-variant-numeric:tabular-nums}
 .head-btn,.kc-dl,.seg button{font-weight:600}
 .badge{font-weight:700}
+
+/* MID Gabungan = Group */
+.pill.grp{background:#FCE8EB;color:#8C1020}
+.ms-list td small.muted{margin-top:2px}

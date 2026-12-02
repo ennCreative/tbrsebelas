@@ -1722,7 +1722,8 @@ const XZ = (() => {
         return typeof o.v === "number" && isFinite(o.v) ? `<c r="${ref}"${st}><v>${o.v}</v></c>` : `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${x(o.v)}</t></is></c>`; }).join("")}</row>`).join("");
       const cols = sh.widths ? `<cols>${sh.widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
       const pane = sh.freeze ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : "";
-      return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${pane}${cols}<sheetData>${rows}</sheetData></worksheet>`;
+      const dv = sh.dv && sh.dv.length ? `<dataValidations count="${sh.dv.length}">${sh.dv.map(v => `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${v.sqref}"><formula1>"${x(v.list.join(","))}"</formula1></dataValidation>`).join("")}</dataValidations>` : "";
+      return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${pane}${cols}<sheetData>${rows}</sheetData>${dv}</worksheet>`;
     });
     const nm = s => x(String(s).replace(/[\\\/\?\*\[\]:]/g," ").slice(0,31));
     return zip([
@@ -2035,6 +2036,237 @@ async function openReasonFromKey(mid, nm){
   openReasonForm(i >= 0 ? merchantInfo(i) : {i:-1, mid:mid||r0.mid||"", nm:nm||r0.nama_merchant||"–", c:r0.kode_cabang||"", cb:r0.kode_cabang ? bn(r0.kode_cabang) : "", a:r0.area||"", d:0, g:null, week:""});
 }
 ["rsCab","rsKat"].forEach(id => $(id).addEventListener("change", renderReason));
+
+/* ---- upload bulk reason: template Excel -> diisi -> upload -> cek -> simpan sekaligus */
+const XR = (() => {          // pembaca .xlsx/.csv sederhana (tanpa library)
+  const dec = new TextDecoder();
+  async function unzip(buf){
+    const u = new Uint8Array(buf), dv = new DataView(buf); let e = -1;
+    for (let i = u.length - 22; i >= Math.max(0, u.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50){ e = i; break; }
+    if (e < 0) throw new Error("File bukan Excel .xlsx yang valid.");
+    const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const ent = {};
+    for (let k = 0; k < n && dv.getUint32(p, true) === 0x02014b50; k++){
+      const meth = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+      const name = dec.decode(u.subarray(p + 46, p + 46 + nl));
+      const st = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+      ent[name] = {meth, st, size}; p += 46 + nl + xl + cl;
+    }
+    return async name => {
+      const f = ent[name]; if (!f) return null;
+      const raw = u.subarray(f.st, f.st + f.size);
+      if (f.meth === 0) return dec.decode(raw);
+      if (f.meth !== 8) throw new Error("Kompresi Excel tidak didukung.");
+      return await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    };
+  }
+  const xml = s => new DOMParser().parseFromString(s, "application/xml");
+  const colIdx = r => { const m = /^([A-Z]+)/.exec(r || ""); let n = 0; for (const ch of (m ? m[1] : "A")) n = n*26 + ch.charCodeAt(0) - 64; return n - 1; };
+  async function xlsx(buf, prefer){
+    const get = await unzip(buf);
+    const wb = xml(await get("xl/workbook.xml") || ""), rels = xml(await get("xl/_rels/workbook.xml.rels") || "");
+    const sheets = [...wb.getElementsByTagName("sheet")];
+    if (!sheets.length) throw new Error("Sheet tidak ditemukan di file Excel.");
+    const sh = sheets.find(s => prefer && prefer.test(s.getAttribute("name"))) || sheets[0];
+    const rid = sh.getAttribute("r:id") || sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+    const rel = [...rels.getElementsByTagName("Relationship")].find(r => r.getAttribute("Id") === rid);
+    let tgt = rel ? rel.getAttribute("Target") : "worksheets/sheet1.xml";
+    tgt = tgt.startsWith("/") ? tgt.slice(1) : "xl/" + tgt.replace(/^\.\//, "");
+    const sstX = await get("xl/sharedStrings.xml");
+    const sst = sstX ? [...xml(sstX).getElementsByTagName("si")].map(si => [...si.getElementsByTagName("t")].map(t => t.textContent).join("")) : [];
+    const ws = xml(await get(tgt) || "");
+    return [...ws.getElementsByTagName("row")].map(row => {
+      const out = [];
+      for (const c of row.getElementsByTagName("c")){
+        const t = c.getAttribute("t"), v = c.getElementsByTagName("v")[0], vt = v ? v.textContent : "";
+        out[colIdx(c.getAttribute("r"))] = t === "s" ? (sst[+vt] ?? "") : t === "inlineStr" ? [...c.getElementsByTagName("t")].map(x => x.textContent).join("")
+          : (t === "str" || t === "b" || t === "e") ? vt : vt === "" ? "" : (isFinite(+vt) ? +vt : vt);
+      }
+      return out;
+    });
+  }
+  function csv(text){
+    text = text.replace(/^﻿/, "");
+    const head = text.split(/\r?\n/).slice(0, 8).join("\n"), d = (head.match(/;/g)||[]).length >= (head.match(/,/g)||[]).length ? ";" : ",";
+    const rows = []; let row = [], f = "", q = false;
+    for (let i = 0; i < text.length; i++){
+      const ch = text[i];
+      if (q){ if (ch === '"'){ if (text[i+1] === '"'){ f += '"'; i++; } else q = false; } else f += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === d){ row.push(f); f = ""; }
+      else if (ch === "\n" || ch === "\r"){ if (ch === "\r" && text[i+1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+      else f += ch;
+    }
+    if (f !== "" || row.length){ row.push(f); rows.push(row); }
+    return rows;
+  }
+  return {async read(file, prefer){
+    if (/\.csv$/i.test(file.name)) return csv(await file.text());
+    if (/\.xlsx$/i.test(file.name)) return xlsx(await file.arrayBuffer(), prefer);
+    throw new Error("Format file harus .xlsx atau .csv. File .xls lama: buka di Excel lalu simpan sebagai .xlsx.");
+  }};
+})();
+
+const RS_CARA = ["Visit","Telepon/WA","Lainnya"];
+const todayISO = () => new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const BLN_ID = {jan:1,januari:1,feb:2,februari:2,mar:3,maret:3,apr:4,april:4,mei:5,may:5,jun:6,juni:6,jul:7,juli:7,agu:8,agt:8,ags:8,agustus:8,aug:8,sep:9,sept:9,september:9,okt:10,oktober:10,oct:10,nov:11,november:11,des:12,desember:12,dec:12};
+function parseTgl(v){
+  let y, m, d;
+  if (typeof v === "number" && v > 20000 && v < 80000){ const t = new Date(Math.round((v - 25569) * 864e5)); y = t.getUTCFullYear(); m = t.getUTCMonth()+1; d = t.getUTCDate(); }
+  else {
+    const s = String(v ?? "").trim(); let r;
+    if ((r = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(s))) { y = +r[1]; m = +r[2]; d = +r[3]; }
+    else if ((r = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})$/.exec(s))) { d = +r[1]; m = +r[2]; y = +r[3] < 100 ? 2000 + +r[3] : +r[3]; }
+    else if ((r = /^(\d{1,2})[\s-]+([A-Za-z]+)\.?[\s-]+(\d{4})$/.exec(s)) && BLN_ID[r[2].toLowerCase()]) { d = +r[1]; m = BLN_ID[r[2].toLowerCase()]; y = +r[3]; }
+    else return null;
+  }
+  const t = new Date(Date.UTC(y, m-1, d));
+  if (isNaN(t) || t.getUTCMonth() !== m-1 || t.getUTCDate() !== d || y < 2020) return null;
+  return t.toISOString().slice(0,10);
+}
+function parseCara(v){
+  const s = String(v ?? "").toLowerCase();
+  if (!s.trim()) return null;
+  if (/visit|kunjung|datang/.test(s)) return "Visit";
+  if (/telp|telep|phone|wa\b|whats|^wa|chat/.test(s)) return "Telepon/WA";
+  if (/lain/.test(s)) return "Lainnya";
+  return null;
+}
+const normK = s => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function parseKat(v){
+  const s = normK(v); if (!s) return "";
+  return RS_KAT.find(k => normK(k) === s) || RS_KAT.find(k => normK(k).startsWith(s) || s.startsWith(normK(k))) || null;
+}
+
+async function rsTemplate(){
+  const btn = $("rsTpl"), old = btn.textContent; btn.disabled = true; btn.textContent = "Menyiapkan…";
+  try {
+    if (!BOX.merchant) await loadBox("merchant");
+    await loadReasons();
+    const cab = $("rsCab").value, {list} = dropTargets();
+    let rows = list.filter(x => (!cab || x.c === cab) && !hasReason(x.mid, x.nm));
+    const allDone = !rows.length; if (allDone) rows = list.filter(x => !cab || x.c === cab);
+    rows.sort((a,b) => (a.a||"").localeCompare(b.a||"") || a.cb.localeCompare(b.cb) || a.rk - b.rk);
+    const scope = cab ? bn(cab) : AREA ? title(AREA) : "Region XI", H = s => ({v:s, s:2}), last = 5 + rows.length + 300;
+    const u8 = XZ.xlsx([
+      {name:"Isi reason", freeze:4, widths:[6,18,34,20,16,16,10,30,60,16,20],
+       dv:[{sqref:`H5:H${last}`, list:RS_KAT}, {sqref:`J5:J${last}`, list:RS_CARA}],
+       rows:[
+        [{v:`Template reason SV drop, ${scope}`, s:1}],
+        [{v:`${allDone ? "Semua Top 20 SV drop sudah punya reason; daftar ini untuk menambah riwayat. " : "Daftar Top 20 SV drop yang belum ada reason. "}Data YTD W${BOX.merchant.week} ${BOX.merchant.year}. Dibuat ${rsTime(new Date())} oleh ${USER.nama}.`, s:5}],
+        [{v:"Isi kolom H sampai K. Baris yang Alasan-nya kosong dilewati. Boleh menambah baris merchant lain: cukup isi MID (atau nama persis) dan kolom H sampai K.", s:5}],
+        ["No","MID","Nama merchant","Cabang","Area","SV turun (Rp)","YoY","Kategori alasan (pilih)","Alasan merchant (wajib)","Cara kontak (wajib)","Tanggal kontak (wajib, DD/MM/YYYY)"].map(H),
+        ...rows.map((x,n) => [n+1, x.mid || "", x.nm, x.cb, title(x.a||"").replace("Area ",""), {v:Math.round(x.d), s:6}, x.g!=null && isFinite(x.g) ? {v:x.g, s:4} : "", "", "", "", ""])]},
+      {name:"Petunjuk", widths:[34,80], rows:[
+        [{v:"Petunjuk pengisian reason", s:1}], [],
+        ["Kolom","Isi"].map(H),
+        ["Kategori alasan","Pilih dari daftar di bawah. Boleh dikosongkan."],
+        ["Alasan merchant","Wajib, 3 sampai 1.000 karakter. Baris tanpa alasan tidak diupload."],
+        ["Cara kontak","Wajib: Visit, Telepon/WA, atau Lainnya."],
+        ["Tanggal kontak","Wajib, format DD/MM/YYYY, tidak boleh melewati hari ini."],
+        ["MID / Nama merchant","Jangan diubah untuk baris yang sudah ada. Untuk merchant lain isi MID-nya."], [],
+        [H("Daftar kategori alasan")], ...RS_KAT.map(k => [k]), [],
+        [H("Daftar cara kontak")], ...RS_CARA.map(k => [k])]}]);
+    XZ.save(u8, `template_reason_sv_drop_${scope.replace(/[^A-Za-z0-9]+/g,"_")}_${todayISO()}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  } catch(e){ alert("Gagal membuat template: " + e.message); }
+  btn.disabled = false; btn.textContent = old;
+}
+
+async function rsBulkFile(file){
+  try {
+    if (!BOX.merchant) await loadBox("merchant");
+    await loadReasons();
+    const rows = await XR.read(file, /reason/i);
+    const cl = v => String(v ?? "").trim().toLowerCase();
+    const hi = rows.findIndex(r => r && r.filter(v => cl(v)).length >= 3 && r.some(v => /^alasan/.test(cl(v))) && r.some(v => /^(mid|nama)/.test(cl(v))));
+    if (hi < 0) throw new Error("Baris judul kolom tidak ditemukan. Gunakan file dari tombol Unduh template.");
+    const H = rows[hi].map(v => String(v ?? "").toLowerCase());
+    const ci = re => H.findIndex(h => re.test(h));
+    const C = {mid:ci(/^mid|\bmid\b/), nm:ci(/nama/), kat:ci(/kategori/), al:H.findIndex(h => /alasan/.test(h) && !/kategori/.test(h)), cara:ci(/cara|kontak via/), tgl:ci(/tanggal|tgl/)};
+    const miss = [["al","Alasan"],["cara","Cara kontak"],["tgl","Tanggal kontak"]].filter(([k]) => C[k] < 0).map(x => x[1]);
+    if (C.mid < 0 && C.nm < 0) miss.unshift("MID atau Nama merchant");
+    if (miss.length) throw new Error(`Kolom ${miss.join(", ")} tidak ditemukan. Gunakan file dari tombol Unduh template.`);
+    const today = todayISO(), out = []; let skip = 0;
+    const seen = new Set(RSN.rows.map(r => `${r.mid || normNm(r.nama_merchant)}|${r.tgl_kontak}|${normNm(r.alasan)}`));
+    for (let k = hi + 1; k < rows.length; k++){
+      const r = rows[k] || [], cell = i => i >= 0 ? r[i] : "";
+      const al = String(cell(C.al) ?? "").trim();
+      if (!al){ if (r.some(v => String(v ?? "").trim())) skip++; continue; }
+      const mid = String(cell(C.mid) ?? "").trim().replace(/\.0$/, ""), nm = String(cell(C.nm) ?? "").trim();
+      const o = {baris:k+1, mid, nm, al, err:[]};
+      const i = merchantIdx(mid, nm);
+      if (i < 0) o.err.push(`Merchant tidak ditemukan di data${mid ? ` (MID ${mid})` : ""}`);
+      else {
+        o.info = merchantInfo(i); o.nm = o.info.nm;
+        if (USER.akses && USER.akses !== "REGION" && o.info.a !== USER.akses) o.err.push("Di luar akses area Anda");
+      }
+      if (al.length < 3 || al.length > 1000) o.err.push("Alasan harus 3 sampai 1.000 karakter");
+      const kat = parseKat(cell(C.kat)); if (kat === null) o.err.push(`Kategori “${String(cell(C.kat)).trim()}” tidak ada di daftar`); o.kat = kat || null;
+      o.cara = parseCara(cell(C.cara)); if (!o.cara) o.err.push(String(cell(C.cara) ?? "").trim() ? "Cara kontak harus Visit, Telepon/WA, atau Lainnya" : "Cara kontak kosong");
+      o.tgl = parseTgl(cell(C.tgl));
+      if (!o.tgl) o.err.push(String(cell(C.tgl) ?? "").trim() ? "Tanggal tidak terbaca (pakai DD/MM/YYYY)" : "Tanggal kontak kosong");
+      else if (o.tgl > today) o.err.push("Tanggal melewati hari ini");
+      if (!o.err.length){
+        const key = `${o.info.mid || normNm(o.info.nm)}|${o.tgl}|${normNm(al)}`;
+        if (seen.has(key)) o.dup = true; else seen.add(key);
+      }
+      out.push(o);
+    }
+    rsBulkPreview(file.name, out, skip);
+  } catch(e){
+    dlgOpen("Upload reason", file.name, `<p class="rs-err">${esc(e.message)}</p><div class="rs-btns"><button type="button" class="kc-dl rs-back" id="rbClose">Tutup</button></div>`);
+    $("rbClose").onclick = dlgClose;
+  }
+}
+function rsBulkPreview(fname, rows, skip){
+  const ok = rows.filter(r => !r.err.length && !r.dup), bad = rows.filter(r => r.err.length), dup = rows.filter(r => r.dup);
+  const list = [...bad, ...dup, ...ok].slice(0, 400);
+  dlgOpen("Upload reason", fname, `
+    <div class="rb-sum">
+      <span class="rb-chip good">${fN(ok.length)} siap disimpan</span>
+      <span class="rb-chip ${bad.length ? "bad" : "off"}">${fN(bad.length)} perlu diperbaiki</span>
+      ${dup.length ? `<span class="rb-chip off">${fN(dup.length)} sudah pernah diupload</span>` : ""}
+      ${skip ? `<span class="rb-chip off">${fN(skip)} baris belum diisi, dilewati</span>` : ""}
+    </div>
+    ${bad.length ? `<p class="rs-by">Baris yang perlu diperbaiki tidak ikut disimpan. Perbaiki di Excel lalu upload ulang file yang sama; baris yang sudah tersimpan akan otomatis dilewati.</p>` : ""}
+    <div class="rb-wrap"><table class="rb-tbl"><thead><tr><th>Baris</th><th>Merchant</th><th>Kategori</th><th>Alasan</th><th>Kontak</th><th>Tanggal</th><th>Status</th></tr></thead><tbody>
+    ${list.map(r => `<tr class="${r.err.length ? "rb-bad" : r.dup ? "rb-off" : ""}"><td>${r.baris}</td><td><span class="nm-cut" title="${esc(r.nm)}${r.mid ? " · MID "+esc(r.mid) : ""}">${esc(r.nm || r.mid || "–")}</span><small class="rb-cb">${esc(r.info ? r.info.cb : "")}</small></td><td>${esc(r.kat || "–")}</td>
+      <td><span class="addr" title="${esc(r.al)}">${esc(r.al)}</span></td><td>${esc(r.cara || "–")}</td><td>${r.tgl ? esc(rsDate(r.tgl)) : "–"}</td>
+      <td>${r.err.length ? `<b class="bad">${esc(r.err.join("; "))}</b>` : r.dup ? "Sudah ada, dilewati" : `<span class="good">Siap</span>`}</td></tr>`).join("")}
+    </tbody></table></div>
+    ${rows.length > 400 ? `<p class="rs-by">Menampilkan 400 dari ${fN(rows.length)} baris.</p>` : ""}
+    ${!rows.length ? `<p class="rs-err">Tidak ada baris berisi alasan di file ini.</p>` : ""}
+    <p class="rs-err" id="rbErr" role="alert"></p>
+    <div class="rs-btns">
+      <button type="button" class="kc-dl rs-back" id="rbCancel">Batal</button>
+      <button type="button" class="head-btn" id="rbSave"${ok.length ? "" : " disabled"}>Simpan ${fN(ok.length)} reason</button>
+    </div>`);
+  $("rbCancel").onclick = dlgClose;
+  $("rbSave").onclick = async () => {
+    const btn = $("rbSave"), err = $("rbErr"); btn.disabled = true; $("rbCancel").disabled = true; err.className = "rs-err"; err.textContent = "";
+    let done = 0;
+    try {
+      for (let k = 0; k < ok.length; k += 200){
+        btn.textContent = `Menyimpan ${fN(Math.min(k + 200, ok.length))} dari ${fN(ok.length)}…`;
+        await sb("/rest/v1/merchant_reasons", {method:"POST", headers:{Prefer:"return=minimal"}, body:ok.slice(k, k + 200).map(r => ({
+          kategori:r.kat, alasan:r.al, cara_kontak:r.cara, tgl_kontak:r.tgl,
+          mid:r.info.mid || null, nama_merchant:r.info.nm, kode_cabang:r.info.c || null, area:r.info.a || null, minggu_data:r.info.week || null,
+          sv_turun:Math.round(r.info.d), sv_yoy:r.info.g!=null && isFinite(r.info.g) ? Math.round(r.info.g*10000)/10000 : null}))});
+        done = Math.min(k + 200, ok.length);
+      }
+      logAct("reason", `upload bulk: ${done} reason dari ${fname}`);
+      await loadReasons(true); afterReasonChange();
+      err.className = "rs-err rs-ok"; err.textContent = `${fN(done)} reason tersimpan.`;
+      btn.textContent = "Tersimpan"; $("rbCancel").disabled = false; $("rbCancel").textContent = "Tutup";
+    } catch(e){
+      if (done){ logAct("reason", `upload bulk: ${done} reason dari ${fname} (terhenti)`); await loadReasons(true).catch(() => {}); afterReasonChange(); }
+      err.textContent = `${done ? `${fN(done)} reason sudah tersimpan, sisanya gagal: ` : "Gagal menyimpan: "}${e.message}. Upload ulang file yang sama untuk melanjutkan; yang sudah tersimpan akan dilewati.`;
+      btn.disabled = false; btn.textContent = "Coba lagi"; $("rbCancel").disabled = false;
+    }
+  };
+}
+$("rsTpl").addEventListener("click", rsTemplate);
+$("rsUpBtn").addEventListener("click", () => { $("rsUpFile").value = ""; $("rsUpFile").click(); });
+$("rsUpFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) rsBulkFile(f); });
 
 
 /* ================================================================== UPDATE DATA (admin) */

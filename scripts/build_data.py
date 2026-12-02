@@ -358,9 +358,14 @@ def build_merchants(df, cy, w):
                                                      f"{wk_prefix} W{w-1} {cy}" if wk_prefix else None, f"{wk_prefix} W{w} {cy}" if wk_prefix else None]
         return series(cols)
     fund_cols = [fycol("Avg Fund", y) for y in fy_years] + [f"Avg Fund W{w} {cy-1}", f"Avg Fund W{w} {cy}", None, None]
-    log(f"EDC: {len(df)} MID untuk menu Cari Merchant")
+    # MID Gabungan (kolom mid_gab) berisi teks "Group" untuk merchant grup: tetap ditampilkan sebagai Group,
+    # dan MID MDR / MID MTI-nya disimpan supaya bisa dicari dengan nomor MID.
+    gab = [1 if str(v).strip().lower() == "group" else 0 for v in df["mid_gab"]] if "mid_gab" in df.columns else [0] * len(df)
+    alt = [ids(c) for c in ("mid_mdr", "mid_mti")]
+    mids = [" ".join(dict.fromkeys(x for x in (alt[0][i], alt[1][i]) if x and x != "0")) if gab[i] else "" for i in range(len(df))]
+    log(f"EDC: {len(df)} MID untuk menu Cari Merchant ({sum(gab)} merchant Group)")
     return dict(year=cy, week=w, labels=lab, n=len(df),
-                nm=txt("mrchantdbaname"), on=txt("merchantofficialname"), mid=ids("mid_gab"), rek=ids("norekening"), al=txt("alamat"),
+                nm=txt("mrchantdbaname"), on=txt("merchantofficialname"), mid=ids("mid_gab"), gab=gab, mids=mids, rek=ids("norekening"), al=txt("alamat"),
                 c=list(df["_c"]), a=list(df["_a"]), s=list(df["_s"]), l=txt("_lobx"), l5=list(df["_l"]), tp=list(df["_tp"]),
                 mc=mdr("MDR\nOffUsCredit"), mq=mdr("MDR QRIS OFF US"), edc=[r(v) for v in df["_edc"]],
                 sv=pack("YTD SV", "SV"), tx=pack("YTD TRX", "TRX"), md=pack("YTD MDFG", "MDFG"), fd=series(fund_cols))

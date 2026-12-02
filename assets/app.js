@@ -701,7 +701,8 @@ function msSource(){
   if (!isNum && !m._lc[f]) m._lc[f] = m[f].map(x => (x||"").toLowerCase());
   if (mode === "edc"){
     const iY = m.labels.length-3;
-    return {n:m.n, area:i=>m.a[i], text: isNum ? i=>m[f][i] : i=>m._lc[f][i], num:isNum, score:i => mv(m,"sv",iY,i)||0};
+    const tx = f==="mid" && m.mids ? i => (m.mid[i]||"") + (m.mids[i] ? " "+m.mids[i] : "") : isNum ? i=>m[f][i] : i=>m._lc[f][i];
+    return {n:m.n, area:i=>m.a[i], text: tx, num:isNum, score:i => mv(m,"sv",iY,i)||0};
   }
   return {n:m.n, area:i=>cv(m.a,i), text: f==="mid" ? i=>m.mid[i]+" "+m.mid2[i] : isNum ? i=>m[f][i] : i=>m._lc[f][i], num:isNum, score:i=>m.svy[i]};
 }
@@ -730,7 +731,7 @@ function msSearch(){
             ["Blended YTD", x=>{ const iY = m.labels.length-3, md = sum(x.idx, i=>mv(m,"md",iY,i)||0); return pBl(x.sv ? md/x.sv : null); }, 1]];
   } else if (mode==="edc"){
     items = hits.map(i => ({kind:"edc", i}));
-    cols = [["Nama merchant", x=>esc(m.nm[x.i]||"–")], ["MID", x=>m.mid[x.i]||"–"], ["Official name", x=>esc(m.on[x.i]||"–")],
+    cols = [["Nama merchant", x=>esc(m.nm[x.i]||"–")], ["MID", x=>midHtml(m,x.i)], ["Official name", x=>esc(m.on[x.i]||"–")],
             ["Cabang pengelola", x=>esc(m.c[x.i]+" - "+bn(m.c[x.i]))], ["Alamat", x=>`<span class="addr" title="${esc(m.al?m.al[x.i]:"")}">${esc(m.al?m.al[x.i]:""||"–")}</span>`], ["SV YTD W"+m.week, x=>fC(src.score(x.i)), 1],
             ["Blended YTD", x=>{ const iY = m.labels.length-3, sv = src.score(x.i); return pBl(sv ? (mv(m,"md",iY,x.i)||0)/sv : null); }, 1]];
   } else if (mode==="lvm"){
@@ -782,6 +783,9 @@ function listText(arr, fmt=v=>v){
   if (!u.length) return "–";
   return u.slice(0,3).map(v=>esc(fmt(v))).join("<br>") + (u.length>3 ? `<small>dan ${u.length-3} lainnya</small>` : "");
 }
+const isGrp = (m,i) => !!(m.gab && m.gab[i]);
+const midHtml = (m,i) => isGrp(m,i) ? `<span class="pill grp">Group</span>${m.mids && m.mids[i] ? `<small class="muted">${esc(m.mids[i].split(" ").join(", "))}</small>` : ""}` : (m.mid[i]||"–");
+const midTxt = (m,i) => isGrp(m,i) ? "Group" + (m.mids && m.mids[i] ? ` (${m.mids[i].split(" ").join(", ")})` : "") : (m.mid[i]||"");
 const lobLbl = () => (D && D.edc && D.edc.lobsrc && D.edc.lobsrc !== "LOB") ? "LOB MCC" : "LOB";
 function edcDetail(idx, groupKey){
   const m = BOX.merchant, L = m.labels.length, iY = L-3, iP = L-4, iW = L-1, iW1 = L-2, w = m.week, y = m.year;
@@ -801,7 +805,7 @@ function edcDetail(idx, groupKey){
     ? `<h2>${esc(m.nm[i0]||"–")}</h2><span class="pill">${esc(areasTxt)}</span>`
     : `<h2>${esc(m.on[i0]||groupKey)}</h2><span class="pill">${fN(idx.length)} MID</span><span class="pill">${esc(areasTxt)}</span>`;
   const fields = single ? [
-      ["Nama merchant", esc(m.nm[i0]||"–")], ["MID", m.mid[i0]||"–"], ["Official name", esc(m.on[i0]||"–")],
+      ["Nama merchant", esc(m.nm[i0]||"–")], ["MID", isGrp(m,i0) ? `Group${m.mids && m.mids[i0] ? `<small>MID: ${esc(m.mids[i0].split(" ").join(", "))}</small>` : ""}` : (m.mid[i0]||"–")], ["Official name", esc(m.on[i0]||"–")],
       ["Cabang pengelola", esc(m.c[i0]+" - "+bn(m.c[i0]))], ["Segment", esc(m.s[i0]||"–")],
       [lobLbl(), esc(m.l[i0]||"–") + (m.l5[i0] && m.l5[i0]!=="Lainnya" ? `<small>LOB fokus: ${esc(m.l5[i0])}</small>` : "")],
       ["MDR", mdrList(m,[i0])], ["No. rekening", m.rek[i0]||"–"], ["Jumlah EDC", `${fN(m.edc[i0])} ${edcTag(m.edc[i0])}`], ["Alamat", esc((m.al&&m.al[i0])||"–")]]
@@ -833,12 +837,10 @@ function edcDetail(idx, groupKey){
   for (const k of ["sv","tx","md","fd"])
     drawChart($("msc_"+k), {labels:labs, fmt:k==="tx"?fN:fC, series:[S_({sv:"Sales volume",tx:"Frekuensi",md:"MDFG",fd:"Avg funding"}[k], labs.map((_,j)=>val(k,j)), colr)]});
   if (!single){
-    table($("msMembers"), {sort:"sv", page:15, full:true, search:idx.length>15, csv:"merchant_"+(m.on[i0]||"grup").slice(0,30), rows:idx.map(i=>({i, nm:m.nm[i], mid:m.mid[i], c:m.c[i], s:m.s[i], sv:mv(m,"sv",iY,i)||0, svp:mv(m,"sv",iP,i)||0, md:mv(m,"md",iY,i)||0})), cols:[
+    table($("msMembers"), {sort:"sv", page:15, full:true, search:idx.length>15, csv:"merchant_"+(m.on[i0]||"grup").slice(0,30), rowKey:x=>String(x.i), onRow:k => { MS.sel = {kind:"edc", i:+k}; msShow(); $("msDetail").scrollIntoView({behavior:"smooth", block:"start"}); },
+      rows:idx.map(i=>({i, nm:m.nm[i], mid:midTxt(m,i), c:m.c[i], s:m.s[i], sv:mv(m,"sv",iY,i)||0, svp:mv(m,"sv",iP,i)||0, md:mv(m,"md",iY,i)||0})), cols:[
       {k:"nm",l:"Nama merchant"}, {k:"mid",l:"MID"}, {k:"cb",l:"Cabang pengelola",v:x=>x.c+" - "+bn(x.c)}, {k:"s",l:"Segment"},
       {k:"svp",l:`SV YTD ${y-1}`,num:1,f:fC}, {k:"sv",l:`SV YTD ${y}`,num:1,f:fC}, {k:"g",l:"Growth",num:1,v:x=>gr(x.sv,x.svp),h:(x,v)=>gtag(v)}, {k:"md",l:"MDFG YTD",num:1,f:fC}]});
-    $("msMembers").addEventListener("click", e => { const tr = e.target.closest("tbody tr"); if (!tr) return;
-      const mid = tr.children[1].textContent, i = idx.find(i => m.mid[i]===mid); if (i==null) return;
-      MS.sel = {kind:"edc", i}; msShow(); $("msDetail").scrollIntoView({behavior:"smooth", block:"start"}); });
   }
 }
 

@@ -92,6 +92,7 @@
           <button data-tab="usak" id="navUsak">Dashboard GMM USAK Livin' Merchant Fase 3</button>
           <button data-tab="senator" id="navSenator">Dashboard Monitoring Senator</button>
           <button data-tab="akuisisi" id="navAkq">Dashboard Akuisisi EDC</button>
+          <button data-tab="klik" id="navKlik">Experience KLIK Livin' Food</button>
         </div>
       </div>
       <button data-tab="ringkasan" class="active"><i class="dot d-all"></i>Overview</button>
@@ -327,6 +328,21 @@
       <div class="panel"><div class="panel-head"><h3>Cabang tertinggi dan terendah per kelas</h3><p>Berdasarkan pencapaian akuisisi MTD terhadap target</p></div><div class="grid g2 bot-grid" id="aqKelasBox"></div></div>
       <div class="panel"><div class="panel-head"><h3>Cabang nihil akuisisi</h3><p id="aqNihilP"></p></div><div class="grid g2 bot-grid" id="aqNihil"></div></div>
       <div class="panel"><div class="panel-head"><h3>Per cabang</h3><p>Klik judul kolom untuk mengurutkan</p></div><div id="tAqCab"></div></div>
+    </section>
+
+    <!-- EXPERIENCE KLIK LIVIN' FOOD -->
+    <section class="tab" id="tab-klik" hidden>
+      <div class="filters">
+        <div class="seg" id="klPer" role="tablist" aria-label="Periode"><button data-p="dtd" class="on" role="tab">Harian (DTD)</button><button data-p="live" role="tab">Sejak live</button></div>
+        <label>Kelas cabang <select id="klKelas"></select></label>
+      </div>
+      <div class="kpis" id="klKpis"></div>
+      <div class="grid g2">
+        <div class="panel"><div class="panel-head"><h3 id="klAreaT">% user klik per area</h3><p>Nasabah yang datang ke cabang lalu klik Livin' Food, harian dibanding sejak live</p></div><div class="chart"><div id="cKlArea" class="mc"></div></div></div>
+        <div class="panel"><div class="panel-head"><h3>% user klik per kelas cabang</h3><p>Harian dibanding sejak live</p></div><div class="chart"><div id="cKlKelas" class="mc"></div></div></div>
+      </div>
+      <div class="panel"><div class="panel-head"><h3>Persentase klik tertinggi dan terendah per kelas</h3><p id="klBotP"></p></div><div class="grid g2 bot-grid" id="klKelasBox"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Per cabang</h3><p id="klCabP">Peringkat dihitung per kelas cabang. Klik judul kolom untuk mengurutkan.</p></div><div id="tKlCab"></div></div>
     </section>
 
     <!-- CARI MERCHANT -->

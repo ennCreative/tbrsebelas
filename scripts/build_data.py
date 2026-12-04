@@ -851,6 +851,42 @@ def build_akuisisi_edc(path):
     return dict(posisi=posisi, year=yr, months=mon_hdr, cab=cab, file=os.path.basename(path))
 
 
+def build_klik(path):
+    """Experience KLIK Livin' Food di cabang: sheet DASHBOARD (per cabang, Sejak Live dan DTD)."""
+    log("Experience KLIK:", os.path.basename(path))
+    names = sheet_names(path)
+    sh = next((n for n in names if n.strip().upper() == "DASHBOARD"), None) or next((n for n in names if "DASHBOARD" in n.upper()), names[0])
+    rows = _rows(path, sh)
+    posisi, live_lbl, dtd_lbl = "", "Sejak Live", "DTD"
+    for r in rows[:16]:
+        for v in r:
+            if not posisi and isinstance(v, (dt.datetime, dt.date, pd.Timestamp)):
+                posisi = pd.Timestamp(v).strftime("%Y-%m-%d")
+            t = str(v).strip() if v is not None and str(v) != "nan" else ""
+            if t.upper().startswith("SEJAK LIVE"):
+                live_lbl = t
+            elif t.upper().startswith("DTD"):
+                dtd_lbl = t
+    def blk(r, j):              # [user ke cabang, tidak klik, klik, frek klik, frek trx, SV (Rp)]
+        g = lambda k: _n(r[k]) if k < len(r) else 0.0
+        return [int(g(j)), int(g(j + 1)), int(g(j + 3)), int(g(j + 6)), int(g(j + 8)), g(j + 9)]
+    cab = []
+    for r in rows:
+        k = code(r[2]) if len(r) > 2 else ""
+        if not (k and len(k) == 5 and len(r) > 30 and str(r[4]).strip() not in ("", "nan")):
+            continue
+        lv, dd = blk(r, 8), blk(r, 20)
+        lv[5] = round(lv[5] * 1e6)            # SV sejak live dalam Rp juta
+        dd[5] = round(dd[5] * 1e3)            # SV DTD dalam Rp ribu
+        nm = re.sub(r"\s*\(NEW\)\s*$", "", str(r[4]).strip())
+        cab.append([k, nm, str(r[3] or "").strip().replace(".", ""), AREA_BY_CODE.get(k[:3], norm_area(r[1])),
+                    int(_n(r[6])), int(_n(r[7])), lv, dd])
+    if not cab:
+        raise RuntimeError(f"Sheet {sh} di {os.path.basename(path)} tidak berisi baris cabang (kode cabang 5 digit di kolom C).")
+    log(f"  {len(cab)} cabang, user ke cabang {sum(c[6][0] for c in cab)} (sejak live), klik {sum(c[6][2] for c in cab)}, posisi {posisi}")
+    return dict(posisi=posisi, live=live_lbl, dtd=dtd_lbl, cab=cab, file=os.path.basename(path))
+
+
 def load_codes(path):
     if not os.path.exists(path):
         rows = [("REGION", "Admin Region XI")] + [(a, a.title()) for a in AREA_BY_CODE.values()]
@@ -935,7 +971,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(REPO, "data"))
     a = ap.parse_args()
 
-    OTHER = ("USAK", "DUTA", "SENATOR", "AKUISISI EDC")
+    OTHER = ("USAK", "DUTA", "SENATOR", "AKUISISI EDC", "KLIK")
     lvm_f = find_file(a.source, "LVM", exclude=OTHER)
     edc_f = find_file(a.source, "Merchant", exclude=("LVM",) + OTHER)
     atm_f = find_file(a.source, "ATM", exclude=("LVM", "Merchant", "WPR") + OTHER)
@@ -944,6 +980,7 @@ def main():
     usak_f = find_file(a.source, "USAK", exclude=("DUTA",), required=False)
     sen_f = find_file(a.source, "Senator", required=False)
     akq_f = find_file(a.source, "Akuisisi EDC", required=False)
+    klik_f = find_file(a.source, "KLIK", required=False)
     targets = build_targets(lvm_f)
     names = {k: v["nama"] for k, v in targets.items()}
     payload = dict(
@@ -951,7 +988,8 @@ def main():
         generated=dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M"),   # WITA, juga saat diolah GitHub (UTC)
         sources=dict(atm=os.path.basename(atm_f), edc=os.path.basename(edc_f), lvm=os.path.basename(lvm_f), wpr=os.path.basename(wpr_f) if wpr_f else "",
                      duta=os.path.basename(duta_f) if duta_f else "", usak=os.path.basename(usak_f) if usak_f else "",
-                     senator=os.path.basename(sen_f) if sen_f else "", akuisisi=os.path.basename(akq_f) if akq_f else ""),
+                     senator=os.path.basename(sen_f) if sen_f else "", akuisisi=os.path.basename(akq_f) if akq_f else "",
+                     klik=os.path.basename(klik_f) if klik_f else ""),
         areas=sorted(set(AREA_BY_CODE.values())),
         atm=build_atm(atm_f, names),
         edc=None,
@@ -968,6 +1006,7 @@ def main():
     sen = build_senator(sen_f) if sen_f else None
     payload["senator"], sen_uni = (sen if sen else (None, []))
     payload["akuisisi"] = build_akuisisi_edc(akq_f) if akq_f else None
+    payload["klik"] = build_klik(klik_f) if klik_f else None
     dk, dk2 = load_data_key(a.secret)
     enc, h = encrypt(payload, [], dk)
     menc, mh = seal(dk2, merchants)

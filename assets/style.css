@@ -790,3 +790,7 @@ td.num,.kpi .val,.kc-v,.prod .p-val,.mc-v{font-variant-numeric:tabular-nums}
 .xmas .login-brand::after{background:url("xmas-tree.webp") no-repeat center bottom/contain;width:270px;height:503px;right:10px;bottom:0;filter:drop-shadow(0 14px 28px rgba(0,0,0,.35))}
 @media (max-height:760px){.xmas .login-brand::after{width:230px;height:428px}}
 @media (max-width:900px){.xmas .login-brand::after{width:84px;height:157px;right:8px}}
+
+/* Experience KLIK */
+.nw{white-space:nowrap}
+#tab-klik .filters{align-items:center}

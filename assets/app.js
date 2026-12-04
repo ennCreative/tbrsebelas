@@ -1118,6 +1118,7 @@ function updateDataText(){
   if (D.usak) rows.push(["GMM USAK Livin' Merchant Fase 3", D.usak.asof ? `posisi ${D.usak.asof}` : D.usak.period]);
   if (D.senator) rows.push(["Monitoring Senator", `posisi ${D.senator.posisi}`]);
   if (D.akuisisi) rows.push(["Akuisisi EDC", `posisi ${tglPanjang(D.akuisisi.posisi)}`]);
+  if (D.klik) rows.push(["Experience KLIK Livin' Food", `posisi ${tglPanjang(D.klik.posisi)}`]);
   const [gd, gt] = String(D.generated||"").split(" ");
   return [`*Update Data Dashboard TBR Region XI*`, `Diperbarui ${tglPanjang(gd)}${gt?` pukul ${gt} WITA`:""}`, ``,
     ...rows.filter(r => r[1]).map((r,i) => `${i+1}. ${r[0]}: ${r[1]}`), ``,
@@ -1549,6 +1550,76 @@ function renderAkuisisi(){
     {k:"sv",l:"SV YTD",num:1,f:fC}, {k:"cif",l:"New CIF",num:1,f:fN}],
     foot: r => { const s_ = k => sum(r,x=>x[k]); return ["","","","Total",fN(s_("reg")),fN(s_("aob")),fN(s_("mtd")),fN(s_("tm")),pctHtml(s_("tm")?s_("mtd")/s_("tm"):null),fN(s_("mtd")-s_("tm")),fN(s_("net")),fN(s_("ty")),pctHtml(s_("ty")?s_("net")/s_("ty"):null),fN(s_("cl")),fC(s_("sv")),fN(s_("cif"))]; }});
 }
+
+/* ================================================================== EXPERIENCE KLIK LIVIN' FOOD */
+let KL_PER = "dtd";
+function renderKlik(){
+  const K = D.klik;
+  if (!K){ $("klKpis").innerHTML = `<p class="note">File Experience KLIK Livin' Food belum diupload. Upload lewat menu Update data.</p>`; return; }
+  document.querySelectorAll("#klPer button").forEach(b => { b.classList.toggle("on", b.dataset.p===KL_PER); b.setAttribute("aria-selected", b.dataset.p===KL_PER); });
+  const kls = [...new Set(K.cab.map(c => c[2]).filter(Boolean))].sort();
+  const ks = $("klKelas"), kv = ks.value;
+  ks.innerHTML = `<option value="">Semua</option>` + kls.map(k => `<option>${esc(k)}</option>`).join(""); ks.value = kls.includes(kv) ? kv : "";
+  const pi = KL_PER === "live" ? 6 : 7, perL = KL_PER === "live" ? K.live : K.dtd, perS = KL_PER === "live" ? "sejak live" : "harian";
+  // cab: [kode, nama, kelas, area, pegawai, nasabah, live[6], dtd[6]]; blok: [user ke cabang, tidak klik, klik, frek klik, frek trx, SV Rp]
+  const mk = c => { const b = c[pi], l = c[6], d = c[7];
+    return {kd:c[0], nm:c[1], kl:c[2]||"–", a:c[3], base:c[4]+c[5], peg:c[4], nas:c[5],
+      u:b[0], nk:b[1], k:b[2], p:b[0]?b[2]/b[0]:null, f:b[3], fu:b[2]?b[3]/b[2]:null, tx:b[4], sv:b[5], tk:b[4]?b[5]/b[4]:null,
+      pl:l[0]?l[2]/l[0]:null, pd:d[0]?d[2]/d[0]:null, lu:l[0], lk:l[2], du:d[0], dk:d[2]}; };
+  const all = K.cab.filter(c => inArea(c[3])).map(mk);
+  const rows = all.filter(r => !ks.value || r.kl === ks.value);
+  // peringkat per kelas (seperti file sumber)
+  const byK = {}; for (const r of rows) (byK[r.kl] || (byK[r.kl] = [])).push(r);
+  for (const g of Object.values(byK)) [...g].sort((x,y) => (y.p??-1)-(x.p??-1) || y.k-x.k).forEach((r,i) => { r.rk = i+1; r.rn = g.length; });
+  const t = k => sum(rows, r => r[k]);
+  const T = {u:t("u"), k:t("k"), f:t("f"), tx:t("tx"), sv:t("sv")};
+  const tl = t("lu"), tlk = t("lk"), td = t("du"), tdk = t("dk");
+  const pc = v => v==null ? "–" : (v*100).toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2})+"%";
+  $("klKpis").innerHTML =
+    kpi(`User ke cabang ${perS}`, fN(T.u), `${esc(perL)}`) +
+    kpi("User klik Livin' Food", fN(T.k), `<b>${pc(T.u?T.k/T.u:null)}</b> dari user ke cabang<br>${fN(T.u-T.k)} user tidak klik`) +
+    kpi("Frekuensi klik", fN(T.f), `${(T.k?T.f/T.k:0).toLocaleString("id-ID",{maximumFractionDigits:2})} klik per user`) +
+    kpi("Transaksi Livin' Food", fN(T.tx), `SV ${fRp(T.sv)}${T.tx?`<br>rata-rata ${fRp(T.sv/T.tx)} per transaksi`:""}`) +
+    kpi("% klik harian vs sejak live", pc(td?tdk/td:null), `Sejak live ${pc(tl?tlk/tl:null)}<br>${fN(t("base"))} nasabah dan pegawai terdaftar`);
+
+  // grafik per area (atau per cabang bila filter area aktif)
+  const grp = {}, key = AREA ? (r => r.nm) : (r => r.a);
+  for (const c of K.cab.filter(c => inArea(c[3]) && (!ks.value || (c[2]||"–") === ks.value))){
+    const r = mk(c), o = grp[key(r)] || (grp[key(r)] = {lu:0,lk:0,du:0,dk:0}); o.lu += c[6][0]; o.lk += c[6][2]; o.du += c[7][0]; o.dk += c[7][2]; }
+  let gl = Object.keys(grp);
+  if (AREA) gl = gl.sort((x,y) => grp[y].du-grp[x].du).slice(0,12); else gl.sort((x,y)=>(D.areas.indexOf(x)+1||99)-(D.areas.indexOf(y)+1||99));
+  $("klAreaT").textContent = AREA ? `% user klik, 12 cabang dengan user harian terbanyak di ${title(AREA)}` : "% user klik per area";
+  const fp1 = v => fP(v);
+  chart("cKlArea", {labels:gl.map(x => AREA ? x : title(x).replace("Area ","")), fmt:fp1, values:fp1, series:[
+    S_("Sejak live", gl.map(x => grp[x].lu ? grp[x].lk/grp[x].lu : 0), C.prev), S_("Harian (DTD)", gl.map(x => grp[x].du ? grp[x].dk/grp[x].du : 0), C.s1)]});
+  const gk = {}; for (const c of K.cab.filter(c => inArea(c[3]))){ const o = gk[c[2]||"–"] || (gk[c[2]||"–"] = {lu:0,lk:0,du:0,dk:0}); o.lu += c[6][0]; o.lk += c[6][2]; o.du += c[7][0]; o.dk += c[7][2]; }
+  const kl2 = Object.keys(gk).sort();
+  chart("cKlKelas", {labels:kl2, fmt:fp1, values:fp1, series:[
+    S_("Sejak live", kl2.map(x => gk[x].lu ? gk[x].lk/gk[x].lu : 0), C.prev), S_("Harian (DTD)", kl2.map(x => gk[x].du ? gk[x].dk/gk[x].du : 0), C.s1)]});
+
+  // tertinggi dan terendah per kelas
+  const kk = Object.keys(byK).sort();
+  const elig = g => g.filter(r => r.u > 0);
+  const ord = (a,b) => (a.p??-1)-(b.p??-1) || a.k-b.k;
+  const line = r => r ? `<li><span>${esc(r.kl)} · ${esc(r.nm)}</span><b>${pc(r.p)}</b><small>${fN(r.u)} user ke cabang, ${fN(r.k)} klik${AREA?"":`, ${title(r.a).replace("Area ","")}`}</small></li>` : "";
+  $("klBotP").textContent = `Berdasarkan % user klik ${perS}${KL_PER==="dtd"?`, ${K.dtd}`:""}`;
+  $("klKelasBox").innerHTML =
+    `<div class="bot"><h4>Tertinggi per kelas</h4><ol class="nonum">${kk.map(k => line([...elig(byK[k])].sort(ord).pop())).join("")}</ol></div>` +
+    `<div class="bot"><h4>Terendah per kelas</h4><ol class="nonum">${kk.map(k => line([...elig(byK[k])].sort(ord)[0])).join("")}</ol></div>`;
+
+  table($("tKlCab"), {csv:`experience_klik_${KL_PER}`, sort:"p", page:20, rows, cols:[
+    {k:"a",l:"Area",f:a=>title(a).replace("Area ","")}, {k:"kl",l:"Kelas"}, {k:"kd",l:"Kode"}, {k:"nm",l:"Cabang"},
+    {k:"rk",l:"Rank kelas",num:1,f:(v,x)=>`<span class="nw">${v} <small class="muted">dari ${x.rn}</small></span>`},
+    {k:"u",l:"User ke cabang",num:1,f:fN}, {k:"nk",l:"Tidak klik",num:1,f:fN}, {k:"k",l:"User klik",num:1,f:fN}, {k:"p",l:"% klik",num:1,f:v=>`<b>${pc(v)}</b>`},
+    {k:"f",l:"Frek klik",num:1,f:fN}, {k:"fu",l:"Klik/user",num:1,f:v=>v==null?"–":v.toLocaleString("id-ID",{maximumFractionDigits:2})},
+    {k:"tx",l:"Frek trx",num:1,f:fN}, {k:"sv",l:"SV",num:1,f:v=>v?fC(v):"–"},
+    {k:KL_PER==="dtd"?"pl":"pd",l:KL_PER==="dtd"?"% klik sejak live":"% klik harian",num:1,f:pc},
+    {k:"base",l:"Terdaftar",num:1,f:(v,x)=>`<span title="${fN(x.peg)} pegawai, ${fN(x.nas)} nasabah">${fN(v)}</span>`}],
+    foot: r => { const s_ = k => sum(r,x=>x[k]); return ["","","","Total","",fN(s_("u")),fN(s_("nk")),fN(s_("k")),`<b>${pc(s_("u")?s_("k")/s_("u"):null)}</b>`,fN(s_("f")),
+      (s_("k")?s_("f")/s_("k"):0).toLocaleString("id-ID",{maximumFractionDigits:2}),fN(s_("tx")),s_("sv")?fC(s_("sv")):"–","",fN(s_("base"))]; }});
+}
+$("klPer").addEventListener("click", e => { const b = e.target.closest("button[data-p]"); if (!b) return; KL_PER = b.dataset.p; renderKlik(); });
+$("klKelas").addEventListener("change", () => renderKlik());
 
 
 /* ------------------------------------------------------------------ Ringkasan KPI (Overview) */
@@ -2323,7 +2394,8 @@ const UP_JENIS = [
   ["duta","GMM Duta Transaksi","Duta",0, n => n.includes("DUTA")],
   ["usak","GMM USAK Livin' Merchant","USAK",0, n => n.includes("USAK") && !n.includes("DUTA")],
   ["senator","Monitoring Senator","Senator",0, n => n.includes("SENATOR")],
-  ["akuisisi","Akuisisi EDC","Akuisisi EDC",0, n => n.includes("AKUISISI EDC")]];
+  ["akuisisi","Akuisisi EDC","Akuisisi EDC",0, n => n.includes("AKUISISI EDC")],
+  ["klik","Experience KLIK Livin' Food","KLIK",0, n => /(^|[^A-Z])KLIK([^A-Z]|$)/.test(n)]];
 const UPJ = Object.fromEntries(UP_JENIS.map(j => [j[0], j]));
 const upDetect = name => { const n = name.toUpperCase(); const hit = UP_JENIS.filter(j => j[4](n)); return hit.length === 1 ? hit[0][0] : hit.length > 1 ? "ganda" : ""; };
 const fMB = b => (b/1048576).toLocaleString("id-ID", {maximumFractionDigits:1}) + " MB";
@@ -2552,9 +2624,9 @@ $("alPer").addEventListener("change", () => { $("alRange").hidden = $("alPer").v
 $("alReload").addEventListener("click", async () => { await alLoad(true); alDraw(); });
 $("alXls").addEventListener("click", alExcel);
 
-const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, reason:renderReason, upload:renderUpload, log:renderLog};
+const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, reason:renderReason, upload:renderUpload, log:renderLog};
 let TAB = "ringkasan";
-const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas"};
+const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas"};
 const PARENT = {duta:"ringkasan", usak:"lvm", reason:"ringkasan"};        // halaman turunan: tidak punya menu sendiri
 function subTitle(){
   if (USER.lim) return `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya`;
@@ -2574,6 +2646,7 @@ function subTitle(){
     usak: D.usak ? `Akuisisi Livin' Merchant oleh pegawai${D.usak.period?`, ${D.usak.period}`:""}${D.usak.asof && !D.usak.period.endsWith(D.usak.asof)?`, posisi USAK ${D.usak.asof}`:""}` : "",
     senator: D.senator ? `Region XI Bali & Nusra, posisi ${D.senator.posisi} (tarikan EDA)` : "",
     akuisisi: D.akuisisi ? `Akuisisi new merchant EDC channel cabang (mass retail), posisi ${(() => { const d = new Date(D.akuisisi.posisi); return isNaN(d) ? D.akuisisi.posisi : d.getDate()+" "+BLN[d.getMonth()]+" "+d.getFullYear(); })()}` : "",
+    klik: D.klik ? `Nasabah yang datang ke cabang lalu klik Livin' Food (TagOn), posisi ${tglPanjang(D.klik.posisi)}. ${D.klik.live}` : "",
     wpr: D.wpr ? `Merchant e-Channel, minggu ke-${D.wpr.weeks[0]} sampai ${D.wpr.weeks[D.wpr.weeks.length-1]} ${D.wpr.year} dan year to date. Sumber: ${D.wpr.file}` : ""}[TAB];
 }
 function renderTab(){
@@ -2589,7 +2662,7 @@ function goTab(t){
   $("areaPills").hidden = t === "upload" || t === "users" || t === "log";
   const navT = document.querySelector(`#tabs button[data-tab="${t}"]`) ? t : (PARENT[t] || t);
   document.querySelectorAll("#tabs button[data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab===navT));
-  if (["duta","usak","senator","akuisisi"].includes(t)) setWeekly(true);
+  if (["duta","usak","senator","akuisisi","klik"].includes(t)) setWeekly(true);
   document.querySelectorAll(".tab").forEach(s => s.hidden = s.id !== "tab-"+t);
   window.scrollTo(0,0); renderTab();
   if (!PV.busy) logAct("buka halaman");
@@ -2597,7 +2670,7 @@ function goTab(t){
 // ===== Presentasi (slide 16:9) dan PDF =====
 const PV = {busy:false, i:0, n:0};
 const PV_SKIP = ["merchant","users","upload","log"];
-const PV_ALL = ["ringkasan","edc","atm","lvm","cabang","reason","wpr","duta","usak","senator","akuisisi"];
+const PV_ALL = ["ringkasan","edc","atm","lvm","cabang","reason","wpr","duta","usak","senator","akuisisi","klik"];
 function pvAvail(t){
   if (t === "ringkasan" || t === "atm" || t === "lvm" || t === "cabang" || t === "edc" || t === "reason") return true;
   return !!D[t];
@@ -2867,7 +2940,7 @@ function start(){
     opts($("lvmKelas"), [...new Set(Object.values(KELAS))].sort());
     $("navEdc").innerHTML = `<i class="dot d-edc"></i>Merchant W${D.edc.week}`;
     $("navWpr").hidden = !D.wpr;
-    $("navDuta").hidden = !D.duta; $("navUsak").hidden = !D.usak; $("navSenator").hidden = !D.senator; $("navAkq").hidden = !D.akuisisi;
+    $("navDuta").hidden = !D.duta; $("navUsak").hidden = !D.usak; $("navSenator").hidden = !D.senator; $("navAkq").hidden = !D.akuisisi; $("navKlik").hidden = !D.klik;
     if (D.wpr) $("navWpr").innerHTML = `<i class="dot d-wpr"></i>WPR W${D.wpr.weeks[D.wpr.weeks.length-1]} ${D.wpr.year}`;
   }
   $("userLine").textContent = USER.nama;
@@ -2876,7 +2949,7 @@ function start(){
   $("navUsers").hidden = USER.role !== "admin";
   $("navUpload").hidden = USER.role !== "admin";
   $("navLog").hidden = USER.role !== "admin";
-  $("navWeekly").hidden = lim || !(D.duta || D.usak || D.senator || D.akuisisi);
+  $("navWeekly").hidden = lim || !(D.duta || D.usak || D.senator || D.akuisisi || D.klik);
   if (USER.role === "admin") loadUsers().catch(e => console.warn(e));
   else if (TAB === "users" || TAB === "upload" || TAB === "log") TAB = "ringkasan";
   if (lim) { TAB = "merchant"; MS.sel = null; }

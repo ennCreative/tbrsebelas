@@ -85,6 +85,7 @@
     </div>
     <div class="xmas-card" id="xmasCard" hidden><svg class="xm-tree" viewBox="0 0 40 48" width="34" height="41" aria-hidden="true"><path d="M20 2.5l1.6 3.4 3.7.4-2.8 2.5.8 3.6L20 10.6l-3.3 1.8.8-3.6-2.8-2.5 3.7-.4z" fill="#F5B800"/><path d="M20 11 9 25h6L6 37h28l-9-12h6z" fill="#2E8B57"/><path d="M20 11 9 25h6L6 37h14z" fill="#24744A"/><rect x="17" y="37" width="6" height="7" rx="1" fill="#8A5A36"/><circle cx="16" cy="22" r="1.9" fill="#E63946"/><circle cx="24.5" cy="28" r="1.9" fill="#F5B800"/><circle cx="13" cy="33" r="1.9" fill="#F5B800"/><circle cx="27.5" cy="33.5" r="1.9" fill="#E63946"/><circle cx="21" cy="17.5" r="1.6" fill="#7FD3F7"/><circle cx="19" cy="30" r="1.6" fill="#7FD3F7"/></svg><div><b>Selamat Hari Natal</b><span>dan Tahun Baru 2027</span></div></div>
     <nav id="tabs" class="side-nav">
+      <button data-tab="meja" id="navMeja" class="nav-meja" hidden><i class="dot d-all"></i>Meja Kerja</button>
       <div class="nav-group open" id="navWeekly">
         <button type="button" class="nav-grp-btn" id="navWeeklyBtn" aria-expanded="true" aria-controls="navWeeklySub"><i class="dot d-wk"></i>Weekly Report<span class="chev" aria-hidden="true"></span></button>
         <div class="nav-sub" id="navWeeklySub">
@@ -343,6 +344,32 @@
       </div>
       <div class="panel"><div class="panel-head"><h3>Persentase klik tertinggi dan terendah per kelas</h3><p id="klBotP"></p></div><div class="grid g2 bot-grid" id="klKelasBox"></div></div>
       <div class="panel"><div class="panel-head"><h3>Per cabang</h3><p id="klCabP">Peringkat dihitung per kelas cabang. Klik judul kolom untuk mengurutkan.</p></div><div id="tKlCab"></div></div>
+    </section>
+
+    <!-- MEJA KERJA (khusus Admin Ratu) -->
+    <section class="tab" id="tab-meja" hidden>
+      <div class="mk-short" id="mkShort"></div>
+      <div class="panel" id="ruPanel">
+        <div class="panel-head"><div><h3>Rekap manual USAK dan update Cakra merchant nihil</h3><p>Salin template ke grup cabang, tempel balasannya di sini, periksa kotak absennya, lalu simpan.</p></div></div>
+        <div class="filters ru-ctl">
+          <label>Tanggal rekap <input type="date" id="ruTgl"></label>
+          <label>Area <select id="ruArea"></select></label>
+          <label>Bulan MtD <select id="ruBln"></select></label>
+          <button class="btn-sm" id="ruTpl">Salin template</button>
+        </div>
+        <textarea id="ruTxt" class="ru-txt" rows="7" placeholder="Tempel teks absen dari cabang di sini, contoh:&#10;3. 14502 Denpasar Udayana |0|0|2|2✅&#10;6. 14511 Singaraja | 0 | 1 | 1 | 1✅"></textarea>
+        <div class="ru-acts"><button class="btn-sm pri" id="ruRead">Baca teks</button><button class="btn-sm" id="ruClear">Kosongkan</button><span class="note" id="ruMsg"></span></div>
+        <div id="ruGrid"></div>
+        <div class="ru-acts"><button class="btn-sm pri" id="ruSave">Simpan rekap</button><button class="btn-sm" id="ruCopy">Salin hasil</button><span class="note" id="ruSaveMsg"></span></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><div><h3 id="ruDashT">Dashboard rekap</h3><p id="ruHist" class="ru-hist"></p></div></div>
+        <div class="kpis" id="ruKpis"></div>
+        <div id="ruAreaTbl"></div>
+        <div class="grid g2 bot-grid ru-belum" id="ruBelum"></div>
+        <h4 class="ru-h4">Per cabang</h4>
+        <div id="ruAll"></div>
+      </div>
     </section>
 
     <!-- CARI MERCHANT -->

@@ -794,3 +794,43 @@ td.num,.kpi .val,.kc-v,.prod .p-val,.mc-v{font-variant-numeric:tabular-nums}
 /* Experience KLIK */
 .nw{white-space:nowrap}
 #tab-klik .filters{align-items:center}
+
+/* ===== Meja Kerja (Admin Ratu) ===== */
+.side-nav .nav-meja{background:rgba(245,184,0,.16);font-weight:600}
+.side-nav .nav-meja.active{background:rgba(245,184,0,.32)}
+.mk-short{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.mk-card{display:flex;flex-direction:column;gap:4px;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--paper);cursor:pointer;font-family:inherit;transition:border-color .15s,box-shadow .15s}
+.mk-card b{font-size:14px;font-weight:600;color:var(--ink)}
+.mk-card span{font-size:12.5px;color:var(--text-2);line-height:1.4}
+.mk-card:hover{border-color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.06)}
+.mk-card:focus-visible{outline:3px solid #9ec5f4;outline-offset:2px}
+.mk-card b.ok{color:var(--good,#1a7f4b)}
+@media (max-width:1100px){.mk-short{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ru-ctl{align-items:center}
+.ru-ctl input[type=date]{padding:6px 9px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--paper)}
+.ru-txt{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:13px/1.5 inherit;font-family:inherit;resize:vertical;background:var(--paper)}
+.ru-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 14px}
+.ru-sum{font-size:13px;margin:4px 0 8px;color:var(--text-2)}
+.ru-tbl{border-collapse:separate;border-spacing:0;width:100%}
+.ru-tbl th,.ru-tbl td{padding:5px 8px;border-bottom:1px solid var(--line);font-size:13px;text-align:left}
+.ru-tbl th.ru-h{text-align:center;font-size:12px;max-width:120px;line-height:1.25}
+.ru-tbl td.n{color:var(--muted);text-align:right;width:28px}
+.ru-tbl td.ru-c{text-align:center;width:96px}
+.ru-tbl tr.on td{background:rgba(46,139,87,.06)}
+.ru-box{width:46px;height:34px;box-sizing:border-box;text-align:center;border:1.5px solid var(--line);border-radius:7px;font:600 14px/1 inherit;font-family:inherit;font-variant-numeric:tabular-nums;background:var(--paper)}
+.ru-box:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(140,16,32,.15)}
+tr.on .ru-box{border-color:#9cc9ae}
+.ru-ok{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1.5px solid var(--line);border-radius:7px;cursor:pointer;background:var(--paper)}
+.ru-ok input{position:absolute;opacity:0;pointer-events:none}
+.ru-ok span{opacity:.15;font-size:16px}
+.ru-ok input:checked + span{opacity:1}
+.ru-ok:focus-within{border-color:var(--ink)}
+.ru-hist{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:3px 10px;font:500 12px inherit;font-family:inherit;cursor:pointer;color:var(--text-2)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.ru-belum{margin:14px 0}
+.ru-h4{margin:6px 0 8px;font-size:14px}
+.ru-tbl th.ru-h{white-space:normal;min-width:84px}
+.ru-ok input:not(:checked) + span{opacity:0}
+.ru-det summary{cursor:pointer;font-size:13.5px;padding:6px 0}
+.ru-det ol{margin-top:6px}

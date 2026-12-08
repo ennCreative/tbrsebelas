@@ -50,8 +50,8 @@ async function openBox(dk, box){
 }
 let DK = null, DK2 = null;                 // DK: dashboard lengkap, DK2: data Pencarian merchant
 const LIMITED_ROLES = {yokke:"Marketing Yokke", outbranch:"Outbranch"};
-const isAdm = () => !!USER && (USER.role === "admin" || USER.role === "ratu");   // Admin Ratu = admin + Meja Kerja
-const isRatu = () => !!USER && USER.role === "ratu";   // peran khusus: hanya menu Pencarian merchant
+const isAdm = () => !!USER && ["admin","ratu","raja"].includes(USER.role);   // Admin Ratu = admin + Meja Kerja; Admin Raja = semua fitur
+const isRatu = () => !!USER && (USER.role === "ratu" || USER.role === "raja");   // akses Meja Kerja   // peran khusus: hanya menu Pencarian merchant
 const BOX = {}, BOX_P = {};
 function loadBox(name){            // file data terenkripsi tambahan, dimuat saat dibutuhkan
   if (BOX[name]) return Promise.resolve(BOX[name]);
@@ -1000,22 +1000,22 @@ async function renderUsers(){
   try { await loadUsers(); } catch(e){ $("usList").innerHTML = `<p class="note">Gagal memuat: ${esc(e.message)}</p>`; return; }
   drawUsers();
 }
-const ROLE_OPTS = [["user","Pengguna"],["yokke","Marketing Yokke"],["outbranch","Outbranch"],["admin","Admin"],["ratu","Admin Ratu"]];
+const ROLE_OPTS = [["user","Pengguna"],["yokke","Marketing Yokke"],["outbranch","Outbranch"],["admin","Admin"],["ratu","Admin Ratu"],["raja","Admin Raja"]];
 function drawUsers(){
   const st = $("usStatus").value, rows = US_ROWS.filter(u => !st || u.status === st);
   const opt = (vals, cur) => vals.map(([v,l]) => `<option value="${v}" ${v===cur?"selected":""}>${l}</option>`).join("");
   const AKS = [["REGION","Seluruh Region XI"], ...D.areas.map(a=>[a, title(a)])];
   $("usList").innerHTML = !rows.length ? `<p class="note">Tidak ada pengguna dengan status ini.</p>` :
     `<div class="tbl-wrap full"><table class="us-tbl"><thead><tr><th>Pegawai</th><th>Jabatan</th><th>Unit kerja</th><th>Username</th><th>Terdaftar</th><th>Status</th><th>Akses</th><th>Peran</th><th></th></tr></thead><tbody>
-    ${rows.map(u => `<tr data-id="${u.id}">
+    ${rows.map(u => { const lk = u.role === "raja" && USER.role !== "raja" ? " disabled" : ""; return `<tr data-id="${u.id}"${lk?' title="Akun Admin Raja hanya bisa diubah oleh Admin Raja"':""}>
       <td><div class="us-who">${avatarHtml(u.foto, u.nama, "sm")}<b>${esc(u.nama)}</b></div></td>
       <td>${esc(u.jabatan||"–")}</td><td>${esc(u.unit_kerja||"–")}</td><td>${esc(u.username)}</td>
       <td>${new Date(u.created_at).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}</td>
-      <td><select data-f="status" class="st-${u.status}">${opt([["menunggu","Menunggu"],["aktif","Aktif"],["nonaktif","Nonaktif"]], u.status)}</select></td>
-      <td><select data-f="akses">${opt(AKS, u.akses)}</select></td>
-      <td><select data-f="role">${opt(ROLE_OPTS, u.role)}</select></td>
-      <td class="us-act"><button class="btn-sm pri" data-act="save">Simpan</button><button class="btn-sm danger" data-act="del" title="Hapus akun">Hapus</button></td>
-    </tr>`).join("")}</tbody></table></div>`;
+      <td><select data-f="status" class="st-${u.status}"${lk}>${opt([["menunggu","Menunggu"],["aktif","Aktif"],["nonaktif","Nonaktif"]], u.status)}</select></td>
+      <td><select data-f="akses"${lk}>${opt(AKS, u.akses)}</select></td>
+      <td><select data-f="role"${lk}>${opt(ROLE_OPTS, u.role)}</select></td>
+      <td class="us-act"><button class="btn-sm pri" data-act="save"${lk}>Simpan</button><button class="btn-sm danger" data-act="del" title="Hapus akun"${lk}>Hapus</button></td>
+    </tr>`; }).join("")}</tbody></table></div>`;
   $("usList").querySelectorAll("tr[data-id]").forEach(tr => {
     const id = tr.dataset.id, u = US_ROWS.find(x => x.id === id);
     tr.querySelector('[data-act="save"]').onclick = async ev => {
@@ -2663,7 +2663,7 @@ window.addEventListener("beforeunload", e => { if (UP.busy){ e.preventDefault();
 /* ------------------------------------------------------------------ Log aktivitas (khusus admin) */
 const AL_AKSI = {"login":"Login", "lanjut sesi":"Buka ulang (sesi tersimpan)", "logout":"Logout", "buka halaman":"Buka halaman",
   "unduh":"Unduh file", "salin":"Salin teks", "reason":"Input reason", "upload data":"Upload data", "rekap usak":"Simpan rekap USAK", "ubah password":"Ubah password"};
-const AL_PERAN = {user:"Pengguna", admin:"Admin", ratu:"Admin Ratu", yokke:"Marketing Yokke", outbranch:"Outbranch"};
+const AL_PERAN = {user:"Pengguna", admin:"Admin", ratu:"Admin Ratu", raja:"Admin Raja", yokke:"Marketing Yokke", outbranch:"Outbranch"};
 const AL = {rows:null, key:"", err:"", busy:false};
 const alWita = v => new Date(v).toLocaleString("id-ID", {timeZone:"Asia/Makassar", day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"});
 const alDay = v => new Date(v).toLocaleDateString("sv-SE", {timeZone:"Asia/Makassar"});      // 2026-11-30
@@ -2791,7 +2791,7 @@ function subTitle(){
     cabang:`ATM ${BLN[D.atm.last]}, EDC minggu ${D.edc.week}, Livin' Merchant ${d} ${BLN[m-1]} ${y}`,
     merchant: USER.lim ? `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya` : `Cari merchant e-Channel, Livin' Merchant, atau mesin ATM, lalu lihat performance lengkapnya`,
     users:`Setujui pendaftaran, atur akses area, dan nonaktifkan akun`,
-    meja: "Khusus Admin Ratu. Jalan pintas pekerjaan harian, rekap manual USAK, dan update Cakra merchant nihil.",
+    meja: "Khusus Admin Ratu dan Admin Raja. Jalan pintas pekerjaan harian, rekap manual USAK, dan update Cakra merchant nihil.",
     log: "Khusus admin. Siapa membuka dashboard, halaman apa, dan file apa yang diunduh. Waktu dalam WITA.",
     upload: "Khusus admin. Upload file Excel terbaru; data diolah otomatis lalu dashboard terupdate untuk semua pengguna.",
     reason: `Alasan penurunan sales volume merchant e-Channel, diisi oleh tim cabang. Pembanding: Top 20 SV drop per cabang, YTD W${D.edc.week} ${D.edc.year}`,
@@ -3107,7 +3107,7 @@ function start(){
   if (isAdm()) loadUsers().catch(e => console.warn(e));
   else if (TAB === "users" || TAB === "upload" || TAB === "log") TAB = "ringkasan";
   if (TAB === "meja" && !isRatu()) TAB = "ringkasan";
-  if (isRatu() && !start._ratu) { start._ratu = 1; TAB = "meja"; }
+  if (USER.role === "ratu" && !start._ratu) { start._ratu = 1; TAB = "meja"; }
   if (lim) { TAB = "merchant"; MS.sel = null; }
   $("footLine").textContent = `Data diperbarui ${D.generated}`;
   $("footLine").title = "Sumber: " + Object.values(D.sources).filter(Boolean).join(", ");

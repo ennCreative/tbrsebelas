@@ -49,7 +49,9 @@ async function openBox(dk, box){
   return JSON.parse(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
 }
 let DK = null, DK2 = null;                 // DK: dashboard lengkap, DK2: data Pencarian merchant
-const LIMITED_ROLES = {yokke:"Marketing Yokke", outbranch:"Outbranch"};   // peran khusus: hanya menu Pencarian merchant
+const LIMITED_ROLES = {yokke:"Marketing Yokke", outbranch:"Outbranch"};
+const isAdm = () => !!USER && (USER.role === "admin" || USER.role === "ratu");   // Admin Ratu = admin + Meja Kerja
+const isRatu = () => !!USER && USER.role === "ratu";   // peran khusus: hanya menu Pencarian merchant
 const BOX = {}, BOX_P = {};
 function loadBox(name){            // file data terenkripsi tambahan, dimuat saat dibutuhkan
   if (BOX[name]) return Promise.resolve(BOX[name]);
@@ -993,12 +995,12 @@ async function loadUsers(){
   $("pendBadge").hidden = !pend; $("pendBadge").textContent = pend;
 }
 async function renderUsers(){
-  if (USER.role !== "admin") { $("usList").innerHTML = `<p class="note">Menu ini hanya untuk admin.</p>`; return; }
+  if (!isAdm()) { $("usList").innerHTML = `<p class="note">Menu ini hanya untuk admin.</p>`; return; }
   $("usList").innerHTML = `<p class="note">Memuat daftar pengguna…</p>`;
   try { await loadUsers(); } catch(e){ $("usList").innerHTML = `<p class="note">Gagal memuat: ${esc(e.message)}</p>`; return; }
   drawUsers();
 }
-const ROLE_OPTS = [["user","Pengguna"],["yokke","Marketing Yokke"],["outbranch","Outbranch"],["admin","Admin"]];
+const ROLE_OPTS = [["user","Pengguna"],["yokke","Marketing Yokke"],["outbranch","Outbranch"],["admin","Admin"],["ratu","Admin Ratu"]];
 function drawUsers(){
   const st = $("usStatus").value, rows = US_ROWS.filter(u => !st || u.status === st);
   const opt = (vals, cur) => vals.map(([v,l]) => `<option value="${v}" ${v===cur?"selected":""}>${l}</option>`).join("");
@@ -1621,6 +1623,156 @@ function renderKlik(){
 $("klPer").addEventListener("click", e => { const b = e.target.closest("button[data-p]"); if (!b) return; KL_PER = b.dataset.p; renderKlik(); });
 $("klKelas").addEventListener("change", () => renderKlik());
 
+/* ================================================================== MEJA KERJA (khusus Admin Ratu) */
+const RU_COLS = ["Jan-Mei", "Fase 3 (GMM dan Senator)", "MtD", "Update Cakra Merchant Nihil"];
+const RU = {db:[], grid:null, area:"", periodes:[], loaded:""};
+const ruToday = () => { const d = new Date(Date.now() + 8*3600e3); return d.toISOString().slice(0,10); };   // WITA
+const ruMtd = () => `MtD ${$("ruBln").value || BLN_FULL[new Date($("ruTgl").value || ruToday()).getMonth()]}`;
+const BLN_FULL = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const ruCabang = area => Object.keys(D.targets).filter(c => D.targets[c].area === area).sort().map(c => ({kode:c, nama:bn(c)}));
+const ruAreaOf = kode => { if (D.targets[kode]) return D.targets[kode].area; const k = Object.keys(D.targets).find(c => c.slice(0,3) === String(kode).slice(0,3)); return k ? D.targets[k].area : ""; };
+const ruHead = () => `No | Kode Cabang | Nama Cabang | ${RU_COLS[0]} | ${RU_COLS[1]} | ${ruMtd()} | ${RU_COLS[3]}`;
+
+// baca teks absen: "3. 14502 Denpasar Udayana |0|0|2|2✅", "6. 14511 Singaraja l 0 | 1 | 1 | 1✅", "24. 14581 Rendang |1/0/0/0✅"
+function ruParse(txt){
+  const out = [];
+  for (const raw of String(txt).split(/\r?\n/)){
+    const line = raw.replace(/[⁠​ ]/g, " ");
+    const m = line.match(/(^|[^\d])(\d{5})(?!\d)/);
+    if (!m) continue;
+    const kode = m[2], rest = line.slice(m.index + m[0].length);
+    const ok = /✅|✔|☑/.test(rest);
+    const body = rest.replace(/✅|✔️?|☑️?/g, " ");
+    const cP = body.search(/[|\/\t;]/), cL = body.search(/\s[lI]\s*\d/);      // pemisah "|", "/", tab, atau huruf l
+    let cut = cP < 0 ? (cL < 0 ? -1 : cL + 1) : (cL >= 0 && cL + 1 < cP ? cL + 1 : cP);
+    let nama = (cut >= 0 ? body.slice(0, cut) : body.replace(/[\d\s,]+$/, "")).trim();
+    const vals = cut >= 0 ? (body.slice(cut).match(/\d+/g) || []).map(Number) : ((body.match(/(?:\s\d+){1,4}\s*$/) || [""])[0].match(/\d+/g) || []).map(Number);
+    out.push({kode, nama, v:[0,1,2,3].map(i => vals[i] ?? null), ok, diisi: vals.length > 0 || ok});
+  }
+  return out;
+}
+function ruBuildGrid(area){
+  const db = new Map(RU.db.filter(r => r.area === area || (!r.area && ruAreaOf(r.kode) === area)).map(r => [r.kode, r]));
+  RU.grid = ruCabang(area).map(c => { const r = db.get(c.kode);
+    return {kode:c.kode, nama:c.nama, v:r ? [r.jan_mei, r.fase3, r.mtd, r.cakra] : [null,null,null,null], ok:!!(r && r.ok), diisi:!!(r && r.diisi)}; });
+  for (const r of db.values()) if (!RU.grid.find(g => g.kode === r.kode)) RU.grid.push({kode:r.kode, nama:r.nama||r.kode, v:[r.jan_mei,r.fase3,r.mtd,r.cakra], ok:!!r.ok, diisi:!!r.diisi});
+  RU.area = area;
+  ruDrawGrid();
+}
+function ruDrawGrid(){
+  const g = RU.grid || [];
+  const n = g.filter(r => r.diisi).length;
+  $("ruGrid").innerHTML = `<div class="ru-sum"><b>${esc(title(RU.area))}</b>: ${fN(n)} dari ${fN(g.length)} cabang sudah mengisi</div>
+  <div class="tbl-wrap"><table class="ru-tbl"><thead><tr><th>No</th><th>Kode</th><th>Nama cabang</th>${[RU_COLS[0], RU_COLS[1], ruMtd(), RU_COLS[3]].map(h => `<th class="ru-h">${esc(h)}</th>`).join("")}<th class="ru-h">Cek</th></tr></thead>
+  <tbody>${g.map((r,i) => `<tr class="${r.diisi?"on":""}" data-i="${i}"><td class="n">${i+1}</td><td>${esc(r.kode)}</td><td>${esc(r.nama)}</td>${r.v.map((v,j) => `<td class="ru-c"><input class="ru-box" type="text" inputmode="numeric" maxlength="4" data-j="${j}" value="${v==null?"":v}" aria-label="${esc(r.nama)} ${esc(j===2?ruMtd():RU_COLS[j])}"></td>`).join("")}<td class="ru-c"><label class="ru-ok"><input type="checkbox" data-ok="1" ${r.ok?"checked":""} aria-label="${esc(r.nama)} sudah dicek"><span>✅</span></label></td></tr>`).join("")}</tbody></table></div>`;
+}
+$("ruGrid").addEventListener("input", e => {
+  const tr = e.target.closest("tr[data-i]"); if (!tr) return; const r = RU.grid[+tr.dataset.i];
+  if (e.target.dataset.ok) r.ok = e.target.checked;
+  else { const v = e.target.value.replace(/\D/g, ""); e.target.value = v; r.v[+e.target.dataset.j] = v === "" ? null : +v; }
+  r.diisi = r.ok || r.v.some(x => x != null); tr.classList.toggle("on", r.diisi);
+  const n = RU.grid.filter(x => x.diisi).length; $("ruGrid").querySelector(".ru-sum").innerHTML = `<b>${esc(title(RU.area))}</b>: ${fN(n)} dari ${fN(RU.grid.length)} cabang sudah mengisi`;
+});
+function ruText(withVals){
+  const tgl = tglPanjang($("ruTgl").value);
+  return [`*REKAP MANUAL USAK dan UPDATE CAKRA MERCHANT NIHIL*`, `${title(RU.area)}, posisi ${tgl}`, ``, ruHead(),
+    ...RU.grid.map((r,i) => `${i+1}. ${r.kode} ${r.nama} |` + (withVals && r.diisi ? r.v.map(v => v ?? "").join("|") + (r.ok ? "✅" : "") : ""))].join("\n");
+}
+async function ruLoad(){
+  const p = $("ruTgl").value;
+  try {
+    RU.db = await sb(`/rest/v1/rekap_usak?periode=eq.${p}&select=*&order=kode`) || [];
+    const ps = await sb(`/rest/v1/rekap_usak?select=periode&order=periode.desc&limit=2000`) || [];
+    RU.periodes = [...new Set(ps.map(r => r.periode))].slice(0, 12);
+    const lbl = RU.db.find(r => r.mtd_label); if (lbl && !$("ruBln").dataset.user) $("ruBln").value = lbl.mtd_label.replace(/^MtD\s*/, "");
+    RU.loaded = p; $("ruSaveMsg").textContent = "";
+  } catch(e){ RU.db = []; $("ruSaveMsg").textContent = "Gagal memuat rekap: " + e.message; }
+  ruBuildGrid($("ruArea").value);
+  ruDash();
+}
+async function ruSave(){
+  const b = $("ruSave"), p = $("ruTgl").value; if (!RU.grid || !p) return;
+  b.disabled = true; $("ruSaveMsg").textContent = "Menyimpan…";
+  const rows = RU.grid.map(r => ({periode:p, kode:r.kode, nama:r.nama, area:RU.area, jan_mei:r.v[0], fase3:r.v[1], mtd:r.v[2], cakra:r.v[3], ok:r.ok, diisi:r.diisi,
+    mtd_label:ruMtd(), updated_by:SESSION.user.id, updated_by_nama:USER.nama, updated_at:new Date().toISOString()}));
+  try {
+    await sb("/rest/v1/rekap_usak?on_conflict=periode,kode", {method:"POST", body:rows, headers:{Prefer:"resolution=merge-duplicates,return=minimal"}});
+    logAct("rekap usak", `${title(RU.area)} ${p}, ${rows.filter(r=>r.diisi).length} cabang terisi`);
+    await ruLoad();
+    $("ruSaveMsg").textContent = `Tersimpan: ${title(RU.area)}, ${tglPanjang(p)}.`;
+  } catch(e){ $("ruSaveMsg").textContent = "Gagal menyimpan: " + e.message; }
+  b.disabled = false;
+}
+function ruDash(){
+  const p = $("ruTgl").value, rows = RU.db;
+  $("ruDashT").textContent = `Dashboard rekap, posisi ${tglPanjang(p)}`;
+  $("ruHist").innerHTML = RU.periodes.length ? `Riwayat: ` + RU.periodes.map(x => `<button class="chip${x===p?" on":""}" data-p="${x}">${esc(tglPanjang(x))}</button>`).join("") : "";
+  const mtdL = (rows.find(r => r.mtd_label) || {}).mtd_label || ruMtd();
+  const areas = D.areas.filter(a => ruCabang(a).length);
+  const A = areas.map(a => { const cab = ruCabang(a), rr = rows.filter(r => (r.area || ruAreaOf(r.kode)) === a), isi = rr.filter(r => r.diisi);
+    const s = k => sum(isi, r => r[k] || 0);
+    return {a, n:cab.length, isi:isi.length, p:cab.length ? isi.length/cab.length : null, jm:s("jan_mei"), f3:s("fase3"), mtd:s("mtd"), ck:s("cakra"), ok:isi.filter(r => r.ok).length,
+      belum:cab.filter(c => !isi.find(r => r.kode === c.kode))}; });
+  const T = k => sum(A, x => x[k]);
+  $("ruKpis").innerHTML =
+    kpi("Cabang sudah mengisi", `${fN(T("isi"))} / ${fN(T("n"))}`, `${fP(T("n") ? T("isi")/T("n") : null)} cabang Region XI`, "", T("n") ? T("isi")/T("n") : null) +
+    kpi(RU_COLS[0], fN(T("jm")), "total merchant") + kpi("Fase 3", fN(T("f3")), "GMM dan Senator") + kpi(mtdL, fN(T("mtd")), "total merchant") +
+    kpi("Update Cakra merchant nihil", fN(T("ck")), `${fN(T("ok"))} cabang sudah dicek ✅`);
+  table($("ruAreaTbl"), {csv:`rekap_usak_area_${p}`, sort:"a", dir:1, rows:A, cols:[
+    {k:"a",l:"Area",f:a=>title(a)}, {k:"n",l:"Cabang",num:1,f:fN}, {k:"isi",l:"Sudah isi",num:1,f:fN}, {k:"p",l:"% isi",num:1,f:pctHtml},
+    {k:"jm",l:RU_COLS[0],num:1,f:fN}, {k:"f3",l:"Fase 3",num:1,f:fN}, {k:"mtd",l:mtdL,num:1,f:fN}, {k:"ck",l:"Update Cakra",num:1,f:fN}, {k:"ok",l:"✅",num:1,f:fN}],
+    foot: r => ["Region XI", fN(T("n")), fN(T("isi")), pctHtml(T("n")?T("isi")/T("n"):null), fN(T("jm")), fN(T("f3")), fN(T("mtd")), fN(T("ck")), fN(T("ok"))]});
+  $("ruBelum").innerHTML = A.map(x => `<details class="bot ru-det"${x.isi && x.belum.length ? " open" : ""}><summary><b>${esc(title(x.a))}</b>: ${x.belum.length ? `${fN(x.belum.length)} cabang belum mengisi` : "semua cabang sudah mengisi"}</summary>${x.belum.length ? `<ol class="nonum cols2">${x.belum.map(c => `<li><span>${esc(c.kode)} ${esc(c.nama)}</span></li>`).join("")}</ol>` : ""}</details>`).join("");
+  table($("ruAll"), {csv:`rekap_usak_cabang_${p}`, sort:"kd", dir:1, page:25, search:true, rows:rows.map(r => ({a:r.area||ruAreaOf(r.kode), kd:r.kode, nm:r.nama||bn(r.kode), jm:r.jan_mei, f3:r.fase3, mt:r.mtd, ck:r.cakra, ok:r.ok, d:r.diisi, by:r.updated_by_nama||"", at:r.updated_at})),
+    cols:[{k:"a",l:"Area",f:a=>title(a).replace("Area ","")}, {k:"kd",l:"Kode"}, {k:"nm",l:"Cabang"},
+      {k:"jm",l:RU_COLS[0],num:1,f:v=>v??"–"}, {k:"f3",l:"Fase 3",num:1,f:v=>v??"–"}, {k:"mt",l:mtdL,num:1,f:v=>v??"–"}, {k:"ck",l:"Update Cakra",num:1,f:v=>v??"–"},
+      {k:"ok",l:"Cek",f:(v,x)=>v ? "✅" : x.d ? "" : `<span class="muted">belum isi</span>`}, {k:"by",l:"Disimpan oleh"}]});
+}
+function renderMeja(){
+  if (!isRatu()){ goTab("ringkasan"); return; }
+  const SC = [
+    ["Rekap USAK dan Cakra", "Tempel absen cabang, simpan, lihat rekapnya", () => $("ruPanel").scrollIntoView({behavior:"smooth"})],
+    ["Salin teks update data", "Posisi data semua dashboard, siap kirim ke WhatsApp", (b) => { copyText(updateDataText(), b.querySelector("b")); logAct("salin", "Copy update data"); }],
+    ["Presentasi semua dashboard", "Susun slide Overview sampai Weekly Report, unduh PDF", () => { goTab("ringkasan"); setTimeout(() => $("pvBtn").click(), 300); }],
+    ["Update data", "Upload file Excel terbaru", () => goTab("upload")],
+    ["Reason SV Drop", "Isi dan pantau alasan penurunan SV merchant", () => goTab("reason")],
+    ["Pencarian merchant", "Cari merchant e-Channel, Livin' Merchant, ATM", () => goTab("merchant")],
+    ["Kelola pengguna", "Setujui pendaftaran dan atur akses", () => goTab("users")],
+    ["Log aktivitas", "Siapa membuka dashboard dan apa yang diunduh", () => goTab("log")]];
+  $("mkShort").innerHTML = SC.map((s,i) => `<button class="mk-card" data-i="${i}"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></button>`).join("");
+  $("mkShort").onclick = e => { const b = e.target.closest(".mk-card"); if (b) SC[+b.dataset.i][2](b); };
+  const as = $("ruArea"); if (!as.options.length){
+    as.innerHTML = D.areas.filter(a => ruCabang(a).length).map(a => `<option value="${esc(a)}">${esc(title(a))}</option>`).join("");
+    $("ruBln").innerHTML = BLN_FULL.map(b => `<option>${b}</option>`).join("");
+    $("ruTgl").value = ruToday(); $("ruBln").value = BLN_FULL[new Date().getMonth()];
+  }
+  if (!RU.loaded) ruLoad(); else { ruBuildGrid(as.value); ruDash(); }
+}
+$("ruArea").addEventListener("change", () => ruBuildGrid($("ruArea").value));
+$("ruTgl").addEventListener("change", () => { delete $("ruBln").dataset.user; ruLoad(); });
+$("ruBln").addEventListener("change", () => { $("ruBln").dataset.user = 1; ruDrawGrid(); });
+$("ruTpl").addEventListener("click", e => { copyText(ruText(false), e.currentTarget); logAct("salin", "Template rekap USAK " + title(RU.area)); });
+$("ruCopy").addEventListener("click", e => { copyText(ruText(true), e.currentTarget); logAct("salin", "Hasil rekap USAK " + title(RU.area)); });
+$("ruRead").addEventListener("click", () => {
+  const P = ruParse($("ruTxt").value);
+  if (!P.length){ $("ruMsg").textContent = "Tidak ada baris dengan kode cabang 5 digit."; return; }
+  // pilih area sesuai mayoritas kode yang ditempel
+  const cnt = {}; for (const r of P){ const a = ruAreaOf(r.kode); if (a) cnt[a] = (cnt[a]||0) + 1; }
+  const top = Object.keys(cnt).sort((x,y) => cnt[y]-cnt[x])[0];
+  if (top && top !== RU.area){ $("ruArea").value = top; ruBuildGrid(top); }
+  let isi = 0, baru = 0;
+  for (const r of P){
+    let g = RU.grid.find(x => x.kode === r.kode);
+    if (!g){ if (ruAreaOf(r.kode) !== RU.area) continue; g = {kode:r.kode, nama:r.nama||r.kode, v:[null,null,null,null], ok:false, diisi:false}; RU.grid.push(g); baru++; }
+    g.v = r.v; g.ok = r.ok; g.diisi = r.diisi; if (r.diisi) isi++;
+  }
+  ruDrawGrid();
+  const lain = P.filter(r => ruAreaOf(r.kode) && ruAreaOf(r.kode) !== RU.area).length;
+  $("ruMsg").textContent = `${P.length} baris terbaca, ${isi} cabang terisi${baru?`, ${baru} kode cabang baru`:""}${lain?`, ${lain} baris dari area lain dilewati`:""}. Periksa kotaknya, lalu klik Simpan rekap.`;
+});
+$("ruClear").addEventListener("click", () => { $("ruTxt").value = ""; $("ruMsg").textContent = ""; });
+$("ruSave").addEventListener("click", ruSave);
+$("ruHist").addEventListener("click", e => { const b = e.target.closest("button[data-p]"); if (!b) return; $("ruTgl").value = b.dataset.p; delete $("ruBln").dataset.user; ruLoad(); });
 
 /* ------------------------------------------------------------------ Ringkasan KPI (Overview) */
 let KC_PROD = "edc", KC_LAST = null, KC_JR = "";
@@ -1939,7 +2091,7 @@ function merchantInfo(i){
 }
 const rsDate = v => { if (!v) return "–"; const d = new Date(v); return isNaN(d) ? v : `${d.getDate()} ${BLN[d.getMonth()]} ${d.getFullYear()}`; };
 const rsTime = v => { if (!v) return "–"; const d = new Date(v); return isNaN(d) ? v : d.toLocaleString("id-ID", {day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"}); };
-const canEdit = r => USER.role === "admin" || (SESSION && SESSION.user && r.created_by === SESSION.user.id);
+const canEdit = r => isAdm() || (SESSION && SESSION.user && r.created_by === SESSION.user.id);
 
 function dlgOpen(t, sub, html){
   $("mDlgT").textContent = t; $("mDlgS").textContent = sub || ""; $("mDlgBody").innerHTML = html;
@@ -2494,7 +2646,7 @@ function upRenderTables(){
     {k:"ps",l:"Keterangan",f:v=>v?`<span class="up-msg" title="${esc(v)}">${esc(v.split("\n")[0])}</span>`:"–"}, {k:"pr",l:"Selesai diolah",f:v=>v?rsTime(v):"–"}]});
 }
 function renderUpload(){
-  if (USER.role !== "admin"){ goTab("ringkasan"); return; }
+  if (!isAdm()){ goTab("ringkasan"); return; }
   upRenderList();
   if (UP.rows) upRenderTables();
   upLoad();
@@ -2510,8 +2662,8 @@ window.addEventListener("beforeunload", e => { if (UP.busy){ e.preventDefault();
 
 /* ------------------------------------------------------------------ Log aktivitas (khusus admin) */
 const AL_AKSI = {"login":"Login", "lanjut sesi":"Buka ulang (sesi tersimpan)", "logout":"Logout", "buka halaman":"Buka halaman",
-  "unduh":"Unduh file", "salin":"Salin teks", "reason":"Input reason", "upload data":"Upload data", "ubah password":"Ubah password"};
-const AL_PERAN = {user:"Pengguna", admin:"Admin", yokke:"Marketing Yokke", outbranch:"Outbranch"};
+  "unduh":"Unduh file", "salin":"Salin teks", "reason":"Input reason", "upload data":"Upload data", "rekap usak":"Simpan rekap USAK", "ubah password":"Ubah password"};
+const AL_PERAN = {user:"Pengguna", admin:"Admin", ratu:"Admin Ratu", yokke:"Marketing Yokke", outbranch:"Outbranch"};
 const AL = {rows:null, key:"", err:"", busy:false};
 const alWita = v => new Date(v).toLocaleString("id-ID", {timeZone:"Asia/Makassar", day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"});
 const alDay = v => new Date(v).toLocaleDateString("sv-SE", {timeZone:"Asia/Makassar"});      // 2026-11-30
@@ -2612,7 +2764,7 @@ function alExcel(){
   XZ.save(u8, `log_aktivitas_${alDay(a)}_sd_${alDay(new Date(b - 1))}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
 async function renderLog(){
-  if (USER.role !== "admin"){ goTab("ringkasan"); return; }
+  if (!isAdm()){ goTab("ringkasan"); return; }
   if (!$("alTo").value){ const t = new Date(); $("alTo").value = t.toLocaleDateString("sv-SE"); $("alFrom").value = new Date(t - 6*864e5).toLocaleDateString("sv-SE"); }
   if (!US_ROWS.length) loadUsers().then(() => TAB === "log" && alDraw()).catch(() => {});
   if (AL.rows) alDraw();
@@ -2624,9 +2776,9 @@ $("alPer").addEventListener("change", () => { $("alRange").hidden = $("alPer").v
 $("alReload").addEventListener("click", async () => { await alLoad(true); alDraw(); });
 $("alXls").addEventListener("click", alExcel);
 
-const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, reason:renderReason, upload:renderUpload, log:renderLog};
+const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, meja:renderMeja, reason:renderReason, upload:renderUpload, log:renderLog};
 let TAB = "ringkasan";
-const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas"};
+const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", meja:"Meja Kerja", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas"};
 const PARENT = {duta:"ringkasan", usak:"lvm", reason:"ringkasan"};        // halaman turunan: tidak punya menu sendiri
 function subTitle(){
   if (USER.lim) return `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya`;
@@ -2639,6 +2791,7 @@ function subTitle(){
     cabang:`ATM ${BLN[D.atm.last]}, EDC minggu ${D.edc.week}, Livin' Merchant ${d} ${BLN[m-1]} ${y}`,
     merchant: USER.lim ? `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya` : `Cari merchant e-Channel, Livin' Merchant, atau mesin ATM, lalu lihat performance lengkapnya`,
     users:`Setujui pendaftaran, atur akses area, dan nonaktifkan akun`,
+    meja: "Khusus Admin Ratu. Jalan pintas pekerjaan harian, rekap manual USAK, dan update Cakra merchant nihil.",
     log: "Khusus admin. Siapa membuka dashboard, halaman apa, dan file apa yang diunduh. Waktu dalam WITA.",
     upload: "Khusus admin. Upload file Excel terbaru; data diolah otomatis lalu dashboard terupdate untuk semua pengguna.",
     reason: `Alasan penurunan sales volume merchant e-Channel, diisi oleh tim cabang. Pembanding: Top 20 SV drop per cabang, YTD W${D.edc.week} ${D.edc.year}`,
@@ -2659,7 +2812,7 @@ function renderTab(){
 function goTab(t){
   if (USER.lim) t = "merchant";
   TAB = t;
-  $("areaPills").hidden = t === "upload" || t === "users" || t === "log";
+  $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja";
   const navT = document.querySelector(`#tabs button[data-tab="${t}"]`) ? t : (PARENT[t] || t);
   document.querySelectorAll("#tabs button[data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab===navT));
   if (["duta","usak","senator","akuisisi","klik"].includes(t)) setWeekly(true);
@@ -2669,7 +2822,7 @@ function goTab(t){
 }
 // ===== Presentasi (slide 16:9) dan PDF =====
 const PV = {busy:false, i:0, n:0};
-const PV_SKIP = ["merchant","users","upload","log"];
+const PV_SKIP = ["merchant","users","upload","log","meja"];
 const PV_ALL = ["ringkasan","edc","atm","lvm","cabang","reason","wpr","duta","usak","senator","akuisisi","klik"];
 function pvAvail(t){
   if (t === "ringkasan" || t === "atm" || t === "lvm" || t === "cabang" || t === "edc" || t === "reason") return true;
@@ -2946,12 +3099,15 @@ function start(){
   $("userLine").textContent = USER.nama;
   $("roleLine").textContent = [lim ? LIMITED_ROLES[USER.role] : USER.jabatan, USER.unit].filter(Boolean).join(", ");
   $("meFoto").outerHTML = avatarHtml(USER.foto, USER.nama, "sm").replace('class="avatar sm"', 'class="avatar sm" id="meFoto"');
-  $("navUsers").hidden = USER.role !== "admin";
-  $("navUpload").hidden = USER.role !== "admin";
-  $("navLog").hidden = USER.role !== "admin";
+  $("navUsers").hidden = !isAdm();
+  $("navUpload").hidden = !isAdm();
+  $("navLog").hidden = !isAdm();
+  $("navMeja").hidden = !isRatu();
   $("navWeekly").hidden = lim || !(D.duta || D.usak || D.senator || D.akuisisi || D.klik);
-  if (USER.role === "admin") loadUsers().catch(e => console.warn(e));
+  if (isAdm()) loadUsers().catch(e => console.warn(e));
   else if (TAB === "users" || TAB === "upload" || TAB === "log") TAB = "ringkasan";
+  if (TAB === "meja" && !isRatu()) TAB = "ringkasan";
+  if (isRatu() && !start._ratu) { start._ratu = 1; TAB = "meja"; }
   if (lim) { TAB = "merchant"; MS.sel = null; }
   $("footLine").textContent = `Data diperbarui ${D.generated}`;
   $("footLine").title = "Sumber: " + Object.values(D.sources).filter(Boolean).join(", ");

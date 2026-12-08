@@ -86,6 +86,7 @@
     <div class="xmas-card" id="xmasCard" hidden><svg class="xm-tree" viewBox="0 0 40 48" width="34" height="41" aria-hidden="true"><path d="M20 2.5l1.6 3.4 3.7.4-2.8 2.5.8 3.6L20 10.6l-3.3 1.8.8-3.6-2.8-2.5 3.7-.4z" fill="#F5B800"/><path d="M20 11 9 25h6L6 37h28l-9-12h6z" fill="#2E8B57"/><path d="M20 11 9 25h6L6 37h14z" fill="#24744A"/><rect x="17" y="37" width="6" height="7" rx="1" fill="#8A5A36"/><circle cx="16" cy="22" r="1.9" fill="#E63946"/><circle cx="24.5" cy="28" r="1.9" fill="#F5B800"/><circle cx="13" cy="33" r="1.9" fill="#F5B800"/><circle cx="27.5" cy="33.5" r="1.9" fill="#E63946"/><circle cx="21" cy="17.5" r="1.6" fill="#7FD3F7"/><circle cx="19" cy="30" r="1.6" fill="#7FD3F7"/></svg><div><b>Selamat Hari Natal</b><span>dan Tahun Baru 2027</span></div></div>
     <nav id="tabs" class="side-nav">
       <button data-tab="meja" id="navMeja" class="nav-meja" hidden><i class="dot d-all"></i>Meja Kerja</button>
+      <button data-tab="pengajuan" id="navPj" class="nav-meja" hidden><i class="dot d-pj"></i>Pengajuan <b class="badge" id="pjBadge" hidden></b></button>
       <div class="nav-group open" id="navWeekly">
         <button type="button" class="nav-grp-btn" id="navWeeklyBtn" aria-expanded="true" aria-controls="navWeeklySub"><i class="dot d-wk"></i>Weekly Report<span class="chev" aria-hidden="true"></span></button>
         <div class="nav-sub" id="navWeeklySub">
@@ -372,6 +373,12 @@
       </div>
     </section>
 
+    <!-- PENGAJUAN EDC & PAYMENT LINK: Outbranch -->
+    <section class="tab" id="tab-pjob" hidden><div id="pjOb" class="ob-wrap"></div></section>
+
+    <!-- PENGAJUAN: Admin Raja -->
+    <section class="tab" id="tab-pengajuan" hidden><div id="pjAdm"></div></section>
+
     <!-- CARI MERCHANT -->
     <section class="tab" id="tab-merchant" hidden>
       <div class="ms-modes" id="msModes" role="tablist" aria-label="Jenis produk"></div>
@@ -428,7 +435,7 @@
         <label>Status <select id="usStatus"><option value="">Semua</option><option value="menunggu" selected>Menunggu persetujuan</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></label>
         <button class="btn-sm" id="usReload">Muat ulang</button>
       </div>
-      <div class="panel"><div class="panel-head"><h3>Daftar pengguna</h3><p>Setujui pendaftaran dengan mengubah status menjadi Aktif, pilih akses (seluruh Region atau satu area) dan peran, lalu klik Simpan. Peran <b>Pengguna</b> dan <b>Admin</b> membuka seluruh dashboard; <b>Marketing Yokke</b> dan <b>Outbranch</b> hanya bisa membuka menu Pencarian merchant (e-Channel dan Livin' Merchant).</p></div><div id="usList"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Daftar pengguna</h3><p>Setujui pendaftaran dengan mengubah status menjadi Aktif, pilih akses (seluruh Region atau satu area) dan peran, lalu klik Simpan. Peran <b>Pengguna</b> dan <b>Admin</b> membuka seluruh dashboard; <b>Marketing Yokke</b> hanya bisa membuka menu Pencarian merchant; <b>Outbranch</b> membuka Pencarian merchant dan Pengajuan EDC &amp; Payment Link.</p></div><div id="usList"></div></div>
     </section>
 
     <!-- WPR -->
@@ -462,6 +469,12 @@
   </div>
 </div>
 
+<nav id="obNav" class="ob-nav" aria-label="Menu Outbranch" hidden>
+  <button data-ob="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Beranda</span></button>
+  <button data-ob="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ajukan</span></button>
+  <button data-ob="cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Cari Merchant</span></button>
+  <button data-ob="akun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.4-6 8-6s6.8 2 8 6"/></svg><span>Akun</span></button>
+</nav>
 <button id="toTop" class="to-top" aria-label="Kembali ke atas" title="Kembali ke atas">↑</button>
 <div id="loading" class="loading" hidden><div class="spin"></div><span>Membuka data…</span></div>
 <dialog id="mDlg" class="mdlg" aria-labelledby="mDlgT">
@@ -471,5 +484,6 @@
 <script src="assets/config.js"></script>
 <script src="assets/charts.js"></script>
 <script src="assets/app.js"></script>
+<script src="assets/pengajuan.js"></script>
 </body>
 </html>

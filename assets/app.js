@@ -189,7 +189,7 @@ async function doLogin(username, password){
       throw new AuthErr("Login gagal: " + e.message);
     }
     await enterDashboard(await loadProfile());
-    logAct("login");
+    logAct("login"); if (window.PJ) window.PJ.onLogin();
   } catch(e){
     console.error(e); setSession(null);
     $("loginMsg").textContent = e instanceof AuthErr ? e.message : "Gagal membuka dashboard: " + e.message;
@@ -2776,12 +2776,12 @@ $("alPer").addEventListener("change", () => { $("alRange").hidden = $("alPer").v
 $("alReload").addEventListener("click", async () => { await alLoad(true); alDraw(); });
 $("alXls").addEventListener("click", alExcel);
 
-const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, meja:renderMeja, reason:renderReason, upload:renderUpload, log:renderLog};
+const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, pjob:() => window.PJ && window.PJ.renderOb(), pengajuan:() => window.PJ && window.PJ.renderAdm(), wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, meja:renderMeja, reason:renderReason, upload:renderUpload, log:renderLog};
 let TAB = "ringkasan";
-const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", meja:"Meja Kerja", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas"};
+const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", meja:"Meja Kerja", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan EDC & Payment Link", pengajuan:"Pengajuan EDC & Payment Link"};
 const PARENT = {duta:"ringkasan", usak:"lvm", reason:"ringkasan"};        // halaman turunan: tidak punya menu sendiri
 function subTitle(){
-  if (USER.lim) return `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya`;
+  if (USER.lim) return TAB === "pjob" ? "" : `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya`;
   const {y,m,d} = lvmDate();
   return {
     ringkasan:`Kinerja Transaction Banking Retail Region XI: ATM & CRM, e-Channel, dan Livin' Merchant`,
@@ -2791,6 +2791,7 @@ function subTitle(){
     cabang:`ATM ${BLN[D.atm.last]}, EDC minggu ${D.edc.week}, Livin' Merchant ${d} ${BLN[m-1]} ${y}`,
     merchant: USER.lim ? `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya` : `Cari merchant e-Channel, Livin' Merchant, atau mesin ATM, lalu lihat performance lengkapnya`,
     users:`Setujui pendaftaran, atur akses area, dan nonaktifkan akun`,
+    pengajuan: "Khusus Admin Raja. Antrian pengajuan EDC dan Payment Link dari Outbranch: buka, periksa setiap dokumen, beri keterangan, lalu ubah statusnya.",
     meja: "Khusus Admin Ratu dan Admin Raja. Jalan pintas pekerjaan harian, rekap manual USAK, dan update Cakra merchant nihil.",
     log: "Khusus admin. Siapa membuka dashboard, halaman apa, dan file apa yang diunduh. Waktu dalam WITA.",
     upload: "Khusus admin. Upload file Excel terbaru; data diolah otomatis lalu dashboard terupdate untuk semua pengguna.",
@@ -2810,9 +2811,9 @@ function renderTab(){
   pvBtnSet();
 }
 function goTab(t){
-  if (USER.lim) t = "merchant";
-  TAB = t;
-  $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja";
+  if (USER.lim && !(USER.role === "outbranch" && t === "pjob")) t = "merchant";
+  TAB = t; document.body.dataset.tab = t;
+  $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja" || t === "pengajuan" || t === "pjob";
   const navT = document.querySelector(`#tabs button[data-tab="${t}"]`) ? t : (PARENT[t] || t);
   document.querySelectorAll("#tabs button[data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab===navT));
   if (["duta","usak","senator","akuisisi","klik"].includes(t)) setWeekly(true);
@@ -2822,7 +2823,7 @@ function goTab(t){
 }
 // ===== Presentasi (slide 16:9) dan PDF =====
 const PV = {busy:false, i:0, n:0};
-const PV_SKIP = ["merchant","users","upload","log","meja"];
+const PV_SKIP = ["merchant","users","upload","log","meja","pengajuan","pjob"];
 const PV_ALL = ["ringkasan","edc","atm","lvm","cabang","reason","wpr","duta","usak","senator","akuisisi","klik"];
 function pvAvail(t){
   if (t === "ringkasan" || t === "atm" || t === "lvm" || t === "cabang" || t === "edc" || t === "reason") return true;
@@ -3103,12 +3104,14 @@ function start(){
   $("navUpload").hidden = !isAdm();
   $("navLog").hidden = !isAdm();
   $("navMeja").hidden = !isRatu();
+  $("navPj").hidden = USER.role !== "raja";
   $("navWeekly").hidden = lim || !(D.duta || D.usak || D.senator || D.akuisisi || D.klik);
   if (isAdm()) loadUsers().catch(e => console.warn(e));
   else if (TAB === "users" || TAB === "upload" || TAB === "log") TAB = "ringkasan";
   if (TAB === "meja" && !isRatu()) TAB = "ringkasan";
   if (USER.role === "ratu" && !start._ratu) { start._ratu = 1; TAB = "meja"; }
-  if (lim) { TAB = "merchant"; MS.sel = null; }
+  if (lim) { TAB = USER.role === "outbranch" ? "pjob" : "merchant"; MS.sel = null; }
+  if (window.PJ) window.PJ.onStart();
   $("footLine").textContent = `Data diperbarui ${D.generated}`;
   $("footLine").title = "Sumber: " + Object.values(D.sources).filter(Boolean).join(", ");
   $("login").hidden = true; $("app").hidden = false;
@@ -3135,4 +3138,8 @@ $("msField").addEventListener("change", () => { MS.sel = null; MS.page = 0; msSe
 const toTop = $("toTop");
 window.addEventListener("scroll", () => { toTop.classList.toggle("show", window.scrollY > 500); }, {passive:true});
 toTop.addEventListener("click", () => window.scrollTo({top:0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}));
+// jembatan untuk assets/pengajuan.js (fitur Pengajuan EDC & Payment Link)
+window.TBR = {$, esc, sb, avatarHtml, goTab, logAct, dlgOpen, dlgClose, AuthErr,
+  user:() => USER, tab:() => TAB, token:() => SESSION && SESSION.access_token, uid:() => SESSION && SESSION.user && SESSION.user.id,
+  refresh:() => refreshSession(SESSION.refresh_token), base:SBU, key:CFG.supabaseAnonKey};
 })();

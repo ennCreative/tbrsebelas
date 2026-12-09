@@ -1076,3 +1076,21 @@ body.ob-mode[data-tab=merchant] .head{margin-bottom:12px}
 .rp-show{text-align:center;margin:6px 0 4px}
 .rp-show code{display:inline-block;font-size:22px;font-weight:700;letter-spacing:.08em;padding:12px 20px;border-radius:10px;background:#f1f4f8;border:1px dashed #b6c3d1;color:var(--ink);user-select:all}
 #rpWa{text-decoration:none;display:inline-flex;align-items:center}
+
+/* --- Akuisisi New CIF (ATF) --- */
+.d-cif{background:#0E7C86}
+.nav-tag{margin-left:6px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.14);font-size:10.5px;font-weight:700}
+.cif-kpis{grid-template-columns:repeat(6,1fr)}
+@media (max-width:1300px){.cif-kpis{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:640px){.cif-kpis{grid-template-columns:repeat(2,1fr)}}
+.cif-k{border:0;text-align:left;font:inherit;cursor:pointer;border-top:3px solid transparent}
+.cif-k.on{border-top-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+.cif-k .val small{font-size:12px;font-weight:600;color:var(--muted)}
+.cif-bars{display:grid;gap:8px;padding:4px 2px}
+.cif-scroll{max-height:420px;overflow:auto;padding-right:6px}
+.cif-row{display:grid;grid-template-columns:170px 1fr 64px;gap:10px;align-items:center;font-size:13px}
+.cif-row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-2)}
+.cif-row b{text-align:right;color:var(--ink)}
+.cif-track{height:12px;border-radius:6px;background:#e9edf2;overflow:hidden}
+.cif-track i{display:block;height:100%;border-radius:6px;background:var(--bad)}
+.cif-track i.pct-good{background:var(--good)}.cif-track i.pct-mid{background:var(--gold)}.cif-track i.pct-bad{background:var(--bad)}

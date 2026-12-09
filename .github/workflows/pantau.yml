@@ -1,5 +1,6 @@
 # Lokasi di GitHub: .github/workflows/pantau.yml
 # Berjaga mengecek upload baru tiap menit (06.00-22.00 WITA) lalu menjalankan deploy.yml segera.
+# Sekaligus mengirim email pengajuan ke MTI, membaca balasan MTI, dan menghapus dokumen pengajuan yang sudah punya MID.
 # Jadwal di bawah hanya cadangan untuk memulai/menyambung penjagaan (jam UTC = WITA - 8).
 name: Pantau upload dashboard
 
@@ -28,4 +29,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PANTAU_MENIT: "50"
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
         run: python3 scripts/pantau_upload.py

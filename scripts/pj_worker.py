@@ -257,7 +257,7 @@ def tick():
     for f in (proses_email, proses_hapus, proses_balasan):
         try:
             f()
-        except Exception as e:
+        except (Exception, SystemExit) as e:          # jangan hentikan pemantau upload
             print(f"{f.__name__} gagal: {type(e).__name__}: {str(e)[:150]}")
 
 

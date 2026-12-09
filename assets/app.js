@@ -2636,32 +2636,59 @@ $("rsUpFile").addEventListener("change", e => { const f = e.target.files[0]; e.t
 
 
 /* ================================================================== AKUISISI NEW CIF 3P + I (unit ATF, khusus Area Denpasar) */
-let CIF_SEG = 5;
+let CIF_SEG = 5, CIF_KLS = "", CIF_CAB = "";
 function renderCif(){
   const C = D.cif, box = $("cifBody");
   if (!C){ box.innerHTML = `<p class="note">Data Akuisisi New CIF belum diupload. Admin ATF mengupload lewat menu Update data.</p>`; return; }
-  if (AREA !== "AREA DENPASAR"){ box.innerHTML = `<p class="note">Data ini khusus Area Denpasar. Pilih <b>Denpasar</b> pada filter area di atas.</p>`; return; }
-  // seg: [NTB, Endbal Rp M, Target, %Acv, Gap, CIF Trx]
-  const S = C.seg, A = C.area || S.map((_, i) => C.cab.reduce((t, c) => { const s = c[3][i]; return [t[0]+s[0], t[1]+s[1], t[2]+s[2], 0, t[4]+s[4], (t[5]||0)+(s[5]||0)]; }, [0,0,0,0,0,0]));
-  const acv = s => s[2] ? s[0] / s[2] : null;
+  // seg: [NTB, Endbal Rp M, Target, %Acv, Gap, CIF Trx]; cab: [kode, kelas, nama, seg[], area]
+  const S = C.seg, cabs = C.cab || [], kls = [...new Set(cabs.map(c => c[1]).filter(Boolean))].sort();
+  const acv = s => s && s[2] ? s[0] / s[2] : null;
   const fM = v => (v || 0).toLocaleString("id-ID", {maximumFractionDigits:2});
+  const sum = list => S.map((_, i) => list.reduce((t, c) => { const s = c[3][i]; return [t[0]+s[0], t[1]+s[1], t[2]+s[2], 0, t[4]+s[4], s[5]==null ? t[5] : (t[5]||0)+s[5]]; }, [0,0,0,0,0,null]));
+  const sel = CIF_CAB && cabs.find(c => c[0] === CIF_CAB);
+  if (CIF_CAB && !sel) CIF_CAB = "";
+  const list = cabs.filter(c => !CIF_KLS || c[1] === CIF_KLS);
+  const A = sel ? sel[3] : (!CIF_KLS && C.region) ? C.region : sum(list);
+  const scope = sel ? `${sel[2]} (${sel[0]})` : CIF_KLS ? `Kelas ${CIF_KLS}, Region XI` : "Region XI";
   box.innerHTML = `
+    <div class="filters cif-f">
+      <label>Segmen <select id="cifSeg">${S.map((n, i) => `<option value="${i}" ${i===CIF_SEG?"selected":""}>${esc(n)}</option>`).join("")}</select></label>
+      <label>Kelas cabang <select id="cifKls"><option value="">Semua</option>${kls.map(k => `<option ${k===CIF_KLS?"selected":""}>${esc(k)}</option>`).join("")}</select></label>
+      <label class="cif-q">Cari cabang <input type="search" id="cifQ" list="cifList" placeholder="Ketik nama atau kode cabang" value="${sel ? esc(`${sel[2]} (${sel[0]})`) : ""}" autocomplete="off"></label>
+      <datalist id="cifList">${cabs.map(c => `<option value="${esc(`${c[2]} (${c[0]})`)}">`).join("")}</datalist>
+      ${sel ? `<button class="btn-sm" id="cifClr">Tampilkan semua cabang</button>` : ""}
+      <span class="cif-scope">Menampilkan: <b>${esc(scope)}</b>, posisi ${esc(C.posisi || "–")}</span>
+    </div>
     <div class="kpis cif-kpis">${S.map((nm, i) => { const s = A[i], p = acv(s); return `<button class="kpi cif-k${i===CIF_SEG?" on":""}" data-s="${i}">
       <div class="lbl">${esc(nm)}</div><div class="val">${fN(s[0])} <small>NTB</small></div>
       <div class="cmp">Target ${fN(Math.round(s[2]))}, capaian ${pctHtml(p)}<br>Gap ${fN(Math.round(s[4]))}, endbal Rp ${fM(s[1])} M${s[5]!=null?`<br>CIF trx ${fN(s[5])}`:""}</div>
       <div class="bar"><i style="width:${Math.min(100, Math.max(0, (p||0)*100))}%"></i></div></button>`; }).join("")}</div>
+    ${sel ? (() => { const rk = [...cabs].map(c => ({k:c[0], p:acv(c[3][CIF_SEG])})).sort((a,b) => (b.p??-1) - (a.p??-1)).findIndex(r => r.k === sel[0]) + 1;
+      return `<div class="panel cif-perf"><div class="panel-head"><h3>Performance ${esc(sel[2])}</h3><p>Kode ${esc(sel[0])}, kelas ${esc(sel[1]||"–")}, ${esc(title(sel[4]||""))}. Peringkat ${esc(S[CIF_SEG])}: <b>${rk} dari ${cabs.length}</b> cabang Region XI.</p></div>
+      <div class="tbl-wrap"><table class="cif-tbl"><thead><tr><th>Segmen</th><th class="n">NTB</th><th class="n">CIF trx</th><th class="n">Target MtD</th><th class="n">% capaian</th><th class="n">Gap</th><th class="n">Endbal (Rp M)</th></tr></thead><tbody>
+      ${S.map((nm, i) => { const s = sel[3][i]; return `<tr class="${i===S.length-1?"tot":""}"><td>${esc(nm)}</td><td class="n">${fN(s[0])}</td><td class="n">${s[5]==null?"–":fN(s[5])}</td><td class="n">${fN(Math.round(s[2]))}</td><td class="n">${pctHtml(acv(s))}</td><td class="n">${fN(Math.round(s[4]))}</td><td class="n">${fM(s[1])}</td></tr>`; }).join("")}</tbody></table></div></div>`; })() : ""}
     <div class="grid g2">
-      <div class="panel"><div class="panel-head"><h3>Capaian per segmen</h3><p>NTB dibanding target MtD, Area Denpasar</p></div>
-        <div class="cif-bars">${S.map((nm, i) => { const p = acv(A[i]); return `<div class="cif-row"><span>${esc(nm)}</span><div class="cif-track"><i class="${pctCls(p)}" style="width:${Math.min(100,(p||0)*100)}%"></i></div><b>${p==null?"–":fP(p)}</b></div>`; }).join("")}</div></div>
-      <div class="panel"><div class="panel-head"><h3>Capaian per cabang: ${esc(S[CIF_SEG])}</h3><p>Diurutkan dari capaian tertinggi. Klik kartu di atas untuk ganti segmen.</p></div>
-        <div class="cif-bars cif-scroll">${C.cab.map(c => ({nm:c[2], p:acv(c[3][CIF_SEG])})).sort((a,b) => (b.p??-1) - (a.p??-1)).map(r => `<div class="cif-row"><span title="${esc(r.nm)}">${esc(r.nm.replace(/^KCP? /,""))}</span><div class="cif-track"><i class="${pctCls(r.p)}" style="width:${Math.min(100,(r.p||0)*100)}%"></i></div><b>${r.p==null?"–":fP(r.p)}</b></div>`).join("")}</div></div>
+      <div class="panel"><div class="panel-head"><h3>Capaian per segmen</h3><p>NTB dibanding target MtD, ${esc(scope)}</p></div>
+        <div class="cif-bars">${S.map((nm, i) => [nm, i]).filter(([nm]) => nm !== "Pebisnis Merchant").map(([nm, i]) => { const p = acv(A[i]); return `<div class="cif-row"><span>${esc(nm)}</span><div class="cif-track"><i class="${pctCls(p)}" style="width:${Math.min(100,(p||0)*100)}%"></i></div><b>${p==null?"–":fP(p)}</b></div>`; }).join("")}</div></div>
+      <div class="panel"><div class="panel-head"><h3>Capaian per cabang: ${esc(S[CIF_SEG])}</h3><p>${CIF_KLS ? `Kelas ${esc(CIF_KLS)}, ` : ""}diurutkan dari capaian tertinggi${sel ? ". Cabang yang dicari ditandai" : ""}.</p></div>
+        <div class="cif-bars cif-scroll" id="cifCabBars">${list.map(c => ({k:c[0], nm:c[2], p:acv(c[3][CIF_SEG])})).sort((a,b) => (b.p??-1) - (a.p??-1)).map(r => `<div class="cif-row${sel && r.k===sel[0]?" me":""}"><span title="${esc(r.nm)}">${esc(r.nm.replace(/^KCP? /,""))}</span><div class="cif-track"><i class="${pctCls(r.p)}" style="width:${Math.min(100,(r.p||0)*100)}%"></i></div><b>${r.p==null?"–":fP(r.p)}</b></div>`).join("")}</div></div>
     </div>
-    <div class="panel"><div class="panel-head"><h3>Per cabang: ${esc(S[CIF_SEG])}</h3><p>Klik judul kolom untuk mengurutkan. Endbal dalam Rp juta.</p></div><div id="tCif"></div></div>`;
-  box.querySelectorAll(".cif-k").forEach(b => b.onclick = () => { CIF_SEG = +b.dataset.s; renderCif(); });
-  const rows = C.cab.map(c => { const s = c[3][CIF_SEG]; return {kd:c[0], kl:c[1]||"–", nm:c[2], n:s[0], t:s[2], p:acv(s), g:s[4], e:s[1], x:s[5]}; });
-  const ind = C.cab.length && C.cab[0][3][CIF_SEG][5] != null;
-  table($("tCif"), {csv:`akuisisi_new_cif_${S[CIF_SEG].toLowerCase().replace(/\s+/g,"_")}`, sort:"p", page:30, rows, cols:[
-    {k:"kd",l:"Kode"}, {k:"nm",l:"Cabang"}, {k:"kl",l:"Kelas"}, {k:"n",l:"NTB",num:1,f:fN},
+    <div class="panel"><div class="panel-head"><h3>Per cabang: ${esc(S[CIF_SEG])}</h3><p>${CIF_KLS ? `Kelas ${esc(CIF_KLS)}. ` : ""}Klik baris untuk melihat performance cabang. Endbal dalam Rp juta.</p></div><div id="tCif"></div></div>`;
+  const go = () => { renderCif(); };
+  box.querySelectorAll(".cif-k").forEach(b => b.onclick = () => { CIF_SEG = +b.dataset.s; go(); });
+  $("cifSeg").onchange = e => { CIF_SEG = +e.target.value; go(); };
+  $("cifKls").onchange = e => { CIF_KLS = e.target.value; go(); };
+  const pick = v => { const m = String(v||"").match(/\((\d{5})\)\s*$/) || String(v||"").trim().match(/^(\d{5})$/);
+    const q = String(v||"").trim().toLowerCase(); const c = m ? cabs.find(x => x[0] === m[1]) : cabs.find(x => x[2].toLowerCase() === q) || (q.length >= 3 ? cabs.filter(x => x[2].toLowerCase().includes(q))[0] : null);
+    if (c){ CIF_CAB = c[0]; logAct("cari cabang CIF", `${c[0]} ${c[2]}`); go(); window.scrollTo({top:0, behavior:"smooth"}); } };
+  $("cifQ").onchange = e => pick(e.target.value);
+  $("cifQ").onkeydown = e => { if (e.key === "Enter") pick(e.target.value); };
+  if ($("cifClr")) $("cifClr").onclick = () => { CIF_CAB = ""; go(); };
+  const me = box.querySelector("#cifCabBars .me"); if (me) me.scrollIntoView({block:"center"});
+  const rows = list.map(c => { const s = c[3][CIF_SEG]; return {kd:c[0], kl:c[1]||"–", nm:c[2], ar:title(c[4]||"").replace("Area ",""), n:s[0], t:s[2], p:acv(s), g:s[4], e:s[1], x:s[5]}; });
+  const ind = cabs.length && cabs[0][3][CIF_SEG][5] != null;
+  table($("tCif"), {csv:`akuisisi_new_cif_${S[CIF_SEG].toLowerCase().replace(/\s+/g,"_")}`, sort:"p", page:30, rows, rowKey:r => r.kd, onRow:k => { CIF_CAB = k; go(); window.scrollTo({top:0, behavior:"smooth"}); }, cols:[
+    {k:"kd",l:"Kode"}, {k:"nm",l:"Cabang"}, {k:"ar",l:"Area"}, {k:"kl",l:"Kelas"}, {k:"n",l:"NTB",num:1,f:fN},
     ...(ind ? [{k:"x",l:"CIF trx",num:1,f:fN}] : []),
     {k:"t",l:"Target MtD",num:1,f:v=>fN(Math.round(v))}, {k:"p",l:"% capaian",num:1,f:pctHtml}, {k:"g",l:"Gap",num:1,f:v=>fN(Math.round(v))}, {k:"e",l:"Endbal (Rp M)",num:1,f:fM}]});
 }
@@ -2678,7 +2705,7 @@ const UP_JENIS = [
   ["senator","Monitoring Senator","Senator",0, n => n.includes("SENATOR")],
   ["akuisisi","Akuisisi EDC","Akuisisi EDC",0, n => n.includes("AKUISISI EDC")],
   ["klik","Experience KLIK Livin' Food","KLIK",0, n => /(^|[^A-Z])KLIK([^A-Z]|$)/.test(n)],
-  ["cif","Akuisisi New CIF 3P + I (ATF, Area Denpasar)","CIF",0, n => /(^|[^A-Z])CIF([^A-Z]|$)/.test(n)]];
+  ["cif","Akuisisi New CIF 3P + I (ATF)","CIF",0, n => /(^|[^A-Z])CIF([^A-Z]|$)/.test(n)]];
 const UPJ = Object.fromEntries(UP_JENIS.map(j => [j[0], j]));
 const upDetect = name => { const n = name.toUpperCase(); const hit = UP_JENIS.filter(j => j[4](n)); const k = hit.length === 1 ? hit[0][0] : hit.length > 1 ? "ganda" : ""; return isAtf() && k !== "cif" ? "" : k; };
 const fMB = b => (b/1048576).toLocaleString("id-ID", {maximumFractionDigits:1}) + " MB";
@@ -2923,7 +2950,7 @@ function subTitle(){
     merchant: USER.lim ? `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya` : `Cari merchant e-Channel, Livin' Merchant, atau mesin ATM, lalu lihat performance lengkapnya`,
     users:`Setujui pendaftaran, atur akses area, dan nonaktifkan akun`,
     pengajuan: "Khusus Admin Raja. Antrian pengajuan EDC dan Payment Link dari Outbranch: buka, periksa setiap dokumen, beri keterangan, lalu ubah statusnya.",
-    cif: D.cif ? `Monitoring akuisisi New CIF Tabungan All Segmen 3P + I, Area Denpasar, posisi ${D.cif.posisi}. Data unit ATF.` : "",
+    cif: D.cif ? `Monitoring akuisisi New CIF Tabungan All Segmen 3P + I, Region XI, posisi ${D.cif.posisi}. Data unit ATF.` : "",
     meja: "Khusus Admin Ratu dan Admin Raja. Jalan pintas pekerjaan harian, rekap manual USAK, dan update Cakra merchant nihil.",
     log: "Khusus admin. Siapa membuka dashboard, halaman apa, dan file apa yang diunduh. Waktu dalam WITA.",
     upload: "Khusus admin. Upload file Excel terbaru; data diolah otomatis lalu dashboard terupdate untuk semua pengguna.",
@@ -2945,7 +2972,7 @@ function renderTab(){
 function goTab(t){
   if (USER.lim && !(USER.role === "outbranch" && t === "pjob")) t = "merchant";
   TAB = t; document.body.dataset.tab = t;
-  $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja" || t === "pengajuan" || t === "pjob";
+  $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja" || t === "pengajuan" || t === "pjob" || t === "cif";
   const navT = document.querySelector(`#tabs button[data-tab="${t}"]`) ? t : (PARENT[t] || t);
   document.querySelectorAll("#tabs button[data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab===navT));
   if (["duta","usak","senator","akuisisi","klik"].includes(t)) setWeekly(true);
@@ -3212,7 +3239,7 @@ function renderPills(scope){
   cifNav();
 }
 // menu Akuisisi New CIF (unit ATF) hanya muncul saat filter Area Denpasar
-function cifNav(){ const n = $("navCif"); if (n) n.hidden = !(D && D.cif && USER && !USER.lim && AREA === "AREA DENPASAR"); }
+function cifNav(){ const n = $("navCif"); if (n) n.hidden = !(D && D.cif && USER && !USER.lim); }
 function start(){
   const lim = USER.lim;
   const ORD = ["AREA DENPASAR","AREA KUTA","AREA MATARAM","AREA KUPANG"];

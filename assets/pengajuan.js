@@ -108,17 +108,20 @@ function downloadFormatFoto(p){
 }
 
 /* ================================================================== OUTBRANCH */
-const OB = {view:"home", id:null, list:[], logs:[], me:null, busy:false, draft:{}};
+const OB = {view:"home", id:null, list:[], logs:[], me:null, beta:false, busy:false, draft:{}};
 const isOb = () => { const u = T.user(); return !!u && u.role === "outbranch"; };
-const buka = () => Date.now() >= BUKA.getTime() || !!(OB.me && OB.me.penguji);
+const buka = () => Date.now() >= BUKA.getTime() || OB.beta || !!(OB.me && OB.me.penguji);
+const isBeta = () => Date.now() < BUKA.getTime() && buka();
+async function loadBeta(){ try { const r = await sb("/rest/v1/pj_setting?id=eq.1&select=beta,updated_at,updated_by"); return r && r[0] || {beta:false}; } catch(e){ return {beta:false}; } }
 
 async function onStart(){
   const u = T.user();
   document.body.classList.toggle("ob-mode", isOb());
   $("obNav").hidden = !isOb();
-  if (u && u.role === "raja") adminBadge();
+  if (u && u.role === "raja") { adminBadge(); if (!$("navPj").querySelector(".beta-tag")) $("navPj").insertAdjacentHTML("beforeend", `<span class="beta-tag">Beta</span>`); }
   if (isOb()){
     try { const r = await sb(`/rest/v1/profiles?id=eq.${T.uid()}&select=penguji,created_at`); OB.me = r && r[0] || {}; } catch(e){ OB.me = {}; }
+    OB.beta = !!(await loadBeta()).beta;
     if (T.tab() === "pjob") renderOb();
   }
 }
@@ -168,7 +171,7 @@ function drawHome(el){
   const tutup = !buka();
   el.innerHTML = `
     <section class="ob-hero">
-      <p class="ob-hi">Halo,</p><h1>${esc(u.nama)}</h1><p class="ob-unit">Outbranch${u.unit ? ", " + esc(u.unit) : ""}</p>
+      <p class="ob-hi">Halo,${isBeta() ? ` <span class="beta-tag on-dark">Beta</span>` : ""}</p><h1>${esc(u.nama)}</h1><p class="ob-unit">Outbranch${u.unit ? ", " + esc(u.unit) : ""}</p>
       <dl class="ob-times">
         <div><dt>Login terakhir</dt><dd>${fT(last(["login"]))}</dd></div>
         <div><dt>Upload terakhir</dt><dd>${fT(last(["upload","ganti"]))}</dd></div>
@@ -177,7 +180,7 @@ function drawHome(el){
     </section>
     ${tutup ? `<div class="ob-card ob-soon"><b>Pengajuan EDC &amp; Payment Link dibuka 1 Januari 2027</b><p>Mulai tanggal itu Anda bisa mengajukan EDC dan Payment Link dari halaman ini. Sementara ini, menu Cari Merchant tetap bisa dipakai.</p></div>`
       : `<button class="ob-cta" id="obNew"><span><b>Ajukan EDC atau Payment Link</b><small>Isi data merchant dan upload dokumen PDF</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-         ${OB.me && OB.me.penguji && Date.now() < BUKA.getTime() ? `<p class="ob-test">Mode uji coba: akun Anda ditandai sebagai penguji sebelum fitur dibuka 1 Januari 2027.</p>` : ""}`}
+         ${isBeta() ? `<div class="ob-beta"><b>Versi Beta</b><p>Pengajuan EDC &amp; Payment Link sudah bisa Anda pakai sebelum resmi dibuka 1 Januari 2027. Bila ada kendala atau masukan, sampaikan lewat menu Akun, Hubungi Developer.</p></div>` : ""}`}
     <h2 class="ob-h2">Pengajuan saya <span>${list.length}</span></h2>
     ${list.length ? `<div class="ob-list">${list.map(cardPj).join("")}</div>`
       : `<div class="ob-empty"><p>Belum ada pengajuan.${tutup ? "" : " Ketuk <b>Ajukan</b> di menu bawah untuk membuat pengajuan pertama."}</p></div>`}
@@ -426,14 +429,14 @@ function drawAkun(el){
       ${!$("xmasBtn").hidden ? `<button id="obXmas"><span><b>${esc($("xmasBtn").textContent)}</b><small>Tampilan khusus Natal dan Tahun Baru</small></span></button>` : ""}
       <button id="obOut" class="danger"><span><b>Keluar</b><small>Akhiri sesi di perangkat ini</small></span></button>
     </section>
-    <p class="ob-ver">Pengajuan EDC &amp; Payment Link${Date.now() < BUKA.getTime() ? `, dibuka 1 Januari 2027${OB.me && OB.me.penguji ? " (akun penguji)" : ""}` : ""}</p>`;
+    <p class="ob-ver">Pengajuan EDC &amp; Payment Link${isBeta() ? ", Versi Beta" : Date.now() < BUKA.getTime() ? ", dibuka 1 Januari 2027" : ""}</p>`;
   $("obPw").onclick = () => $("pwBtn").click();
   $("obOut").onclick = () => $("logoutBtn").click();
   if ($("obXmas")) $("obXmas").onclick = () => { $("xmasBtn").click(); drawAkun(el); };
 }
 
 /* ================================================================== ADMIN RAJA */
-const AD = {list:[], f:"aktif", prod:"", q:"", id:null, cur:null, edits:{}, ob:[], prev:null};
+const AD = {list:[], f:"aktif", prod:"", q:"", id:null, cur:null, edits:{}, ob:[], prev:null, set:{beta:false}};
 async function adminBadge(){
   try { const r = await sb("/rest/v1/pengajuan?status=eq.1&select=id") || []; $("pjBadge").hidden = !r.length; $("pjBadge").textContent = r.length; } catch(e){}
 }
@@ -445,6 +448,7 @@ async function renderAdm(){
   try {
     AD.list = await sb(`/rest/v1/pengajuan?select=*,pengajuan_dok(id,kode,urut,ok,uploaded_at,reason_at),profiles(nama,unit_kerja,username)&order=updated_at.desc`) || [];
     AD.ob = await sb(`/rest/v1/profiles?role=eq.outbranch&select=id,username,nama,unit_kerja,status,penguji&order=nama.asc`) || [];
+    AD.set = await loadBeta();
   } catch(e){ el.innerHTML = `<div class="panel"><p class="note bad">Gagal memuat: ${esc(e.message)}. Pastikan file supabase_pengajuan.sql sudah dijalankan.</p></div>`; return; }
   drawAdmList(el); adminBadge();
 }
@@ -476,9 +480,11 @@ function drawAdmList(el){
           <td class="num">${ada}/${w.length}${(p.pengajuan_dok || []).filter(d => d.kode === "ktp_pengurus").length ? ` <small class="pj-sub">+${(p.pengajuan_dok || []).filter(d => d.kode === "ktp_pengurus" || d.kode === "sertifikat").length} opsional</small>` : ""}</td>
           <td>${statHtml(p.status)}${re ? `<small class="pj-sub">kiriman ulang</small>` : ""}</td><td>${fT(p.updated_at)}</td></tr>`; }).join("")}</tbody></table></div>`
       : `<p class="note">Tidak ada pengajuan dengan filter ini.</p>`}</div>
-    <details class="panel pj-peng" ${sebelum ? "open" : ""}><summary><b>Akun Outbranch penguji</b><span>${nPeng} penguji${sebelum ? ", fitur dibuka untuk semua Outbranch 1 Januari 2027" : ", fitur sudah dibuka untuk semua Outbranch"}</span></summary>
-      <p class="note">Sebelum 1 Januari 2027, hanya akun Outbranch yang dicentang di sini yang bisa membuat pengajuan. Akun harus berstatus Aktif dan berperan Outbranch (atur di Kelola pengguna).</p>
-      ${AD.ob.length ? `<div class="pj-peng-list">${AD.ob.map(o => `<label class="${o.status !== "aktif" ? "off" : ""}"><input type="checkbox" data-peng="${o.id}" ${o.penguji ? "checked" : ""}><span><b>${esc(o.nama)}</b><small>${esc(o.username)}${o.unit_kerja ? ", " + esc(o.unit_kerja) : ""}${o.status !== "aktif" ? `, ${esc(o.status)}` : ""}</small></span></label>`).join("")}</div>` : `<p class="note">Belum ada akun berperan Outbranch.</p>`}
+    <details class="panel pj-peng" ${sebelum ? "open" : ""}><summary><b>Versi Beta untuk Outbranch</b><span>${sebelum ? (AD.set.beta ? `Beta dibuka untuk ${AD.ob.filter(o => o.status === "aktif").length} akun Outbranch aktif` : `Beta ditutup, ${nPeng} akun penguji`) : "Fitur sudah resmi dibuka untuk semua Outbranch"}</span></summary>
+      ${sebelum ? `<label class="pj-beta"><input type="checkbox" id="pjBeta" ${AD.set.beta ? "checked" : ""}><span><b>Buka Versi Beta untuk semua Outbranch terdaftar</b><small>Semua akun Outbranch yang aktif bisa mengajukan EDC dan Payment Link sebelum 1 Januari 2027. Akun baru ikut bisa setelah disetujui di Kelola pengguna.${AD.set.updated_by ? ` Terakhir diubah ${esc(AD.set.updated_by)}, ${fT(AD.set.updated_at)}.` : ""}</small></span></label>
+      <p class="note">${AD.set.beta ? "Centang penguji di bawah hanya berlaku bila beta ditutup." : "Beta ditutup: hanya akun yang dicentang sebagai penguji yang bisa mengajukan."}</p>` : ""}
+      ${AD.ob.length ? `<div class="pj-peng-list">${AD.ob.map(o => { const n = AD.list.filter(p => p.user_id === o.id && p.status > 0).length;
+        return `<label class="${o.status !== "aktif" ? "off" : ""}"><input type="checkbox" data-peng="${o.id}" ${o.penguji ? "checked" : ""} ${sebelum ? "" : "disabled"}><span><b>${esc(o.nama)}</b><small>${esc(o.username)}${o.unit_kerja ? ", " + esc(o.unit_kerja) : ""}${o.status !== "aktif" ? `, ${esc(o.status)}` : ""}, ${n} pengajuan dikirim${o.penguji ? ", penguji" : ""}</small></span></label>`; }).join("")}</div>` : `<p class="note">Belum ada akun berperan Outbranch.</p>`}
     </details>`;
   el.querySelectorAll(".pj-k").forEach(b => b.onclick = () => { AD.f = String(AD.f) === b.dataset.f ? "aktif" : b.dataset.f; drawAdmList(el); });
   $("pjF").onchange = e => { AD.f = e.target.value; drawAdmList(el); };
@@ -487,13 +493,20 @@ function drawAdmList(el){
   $("pjReload").onclick = renderAdm;
   el.querySelectorAll("tr[data-id]").forEach(tr => { const go = () => { AD.id = +tr.dataset.id; AD.edits = {}; renderAdm(); window.scrollTo(0, 0); };
     tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; });
+  if ($("pjBeta")) $("pjBeta").onchange = async e => {
+    const c = e.target, val = c.checked;
+    if (!confirm(val ? "Buka Versi Beta untuk semua akun Outbranch yang aktif?" : "Tutup Versi Beta? Outbranch yang bukan penguji tidak bisa membuat atau mengubah pengajuan sampai 1 Januari 2027.")) { c.checked = !val; return; }
+    c.disabled = true;
+    try { await sb("/rest/v1/rpc/raja_set_beta", {method:"POST", body:{val}}); T.logAct("atur beta pengajuan", val ? "dibuka" : "ditutup"); renderAdm(); }
+    catch(err){ alert("Gagal menyimpan: " + err.message); c.checked = !val; c.disabled = false; }
+  };
   el.querySelectorAll("[data-peng]").forEach(c => c.onchange = async () => {
     c.disabled = true;
     try { await sb("/rest/v1/rpc/raja_set_penguji", {method:"POST", body:{uid:c.dataset.peng, val:c.checked}});
           const o = AD.ob.find(x => x.id === c.dataset.peng); o.penguji = c.checked; T.logAct("atur penguji pengajuan", `${o.username}: ${c.checked ? "ya" : "tidak"}`); }
     catch(e){ alert("Gagal menyimpan: " + e.message); c.checked = !c.checked; }
     c.disabled = false;
-    const s = el.querySelector(".pj-peng summary span"); if (s) s.textContent = s.textContent.replace(/^\d+/, AD.ob.filter(x => x.penguji).length);
+    drawAdmList(el);
   });
 }
 

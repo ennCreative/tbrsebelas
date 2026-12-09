@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Transaction Banking Retail Region XI</title>
+<title>Dashboard Data R11 [ Area Denpasar x Region ]</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -15,9 +15,8 @@
 <!-- ============ LOGIN ============ -->
 <section id="login" class="login">
   <div class="login-brand">
-    <div class="mark">TBR</div>
-    <h1>Transaction Banking Retail</h1>
-    <p>Kinerja ATM &amp; CRM, EDC Merchant, dan Livin' Merchant<br>Region XI — Bali &amp; Nusa Tenggara</p>
+    <div class="wordmark lg"><b>Dashboard Data <em>R11</em></b><span>[ Area Denpasar x Region ]</span></div>
+    <p>Data TBR dan ATF Region XI, pengajuan EDC &amp; Payment Link Outbranch<br>Bali &amp; Nusa Tenggara</p>
     <ul class="login-areas"><li>Denpasar</li><li>Kuta</li><li>Mataram</li><li>Kupang</li></ul>
     <p class="xmas-greet" id="xmasGreet" hidden><svg class="xm-tree" viewBox="0 0 40 48" width="34" height="41" aria-hidden="true"><path d="M20 2.5l1.6 3.4 3.7.4-2.8 2.5.8 3.6L20 10.6l-3.3 1.8.8-3.6-2.8-2.5 3.7-.4z" fill="#F5B800"/><path d="M20 11 9 25h6L6 37h28l-9-12h6z" fill="#2E8B57"/><path d="M20 11 9 25h6L6 37h14z" fill="#24744A"/><rect x="17" y="37" width="6" height="7" rx="1" fill="#8A5A36"/><circle cx="16" cy="22" r="1.9" fill="#E63946"/><circle cx="24.5" cy="28" r="1.9" fill="#F5B800"/><circle cx="13" cy="33" r="1.9" fill="#F5B800"/><circle cx="27.5" cy="33.5" r="1.9" fill="#E63946"/><circle cx="21" cy="17.5" r="1.6" fill="#7FD3F7"/><circle cx="19" cy="30" r="1.6" fill="#7FD3F7"/></svg><span>Selamat Hari Natal 2026 dan Tahun Baru 2027</span></p>
   </div>
@@ -57,8 +56,8 @@
       </div>
       <label for="suPeran">Jenis pengguna</label>
       <select id="suPeran">
-        <option value="user">Pegawai Bank Mandiri</option>
-        <option value="yokke">Marketing Yokke</option>
+        <option value="user">Pengguna TBR</option>
+        <option value="user_atf">Pengguna ATF</option>
         <option value="outbranch">Outbranch</option>
       </select>
       <label for="suNama">Nama pegawai</label>
@@ -90,11 +89,11 @@
 </section>
 
 <!-- ============ APP ============ -->
+<header id="obBar" class="ob-bar" hidden><div class="wordmark sm"><b>Dashboard Data <em>R11</em></b><span>[ Area Denpasar x Region ]</span></div><span class="ob-bar-r">Outbranch</span></header>
 <div id="app" class="shell" hidden>
   <aside class="side">
     <div class="side-brand">
-      <div class="mark sm">TBR</div>
-      <div><b>Transaction Banking Retail</b><span>Region XI</span></div>
+      <div class="wordmark"><b>Dashboard Data <em>R11</em></b><span>[ Area Denpasar x Region ]</span></div>
     </div>
     <div class="xmas-card" id="xmasCard" hidden><svg class="xm-tree" viewBox="0 0 40 48" width="34" height="41" aria-hidden="true"><path d="M20 2.5l1.6 3.4 3.7.4-2.8 2.5.8 3.6L20 10.6l-3.3 1.8.8-3.6-2.8-2.5 3.7-.4z" fill="#F5B800"/><path d="M20 11 9 25h6L6 37h28l-9-12h6z" fill="#2E8B57"/><path d="M20 11 9 25h6L6 37h14z" fill="#24744A"/><rect x="17" y="37" width="6" height="7" rx="1" fill="#8A5A36"/><circle cx="16" cy="22" r="1.9" fill="#E63946"/><circle cx="24.5" cy="28" r="1.9" fill="#F5B800"/><circle cx="13" cy="33" r="1.9" fill="#F5B800"/><circle cx="27.5" cy="33.5" r="1.9" fill="#E63946"/><circle cx="21" cy="17.5" r="1.6" fill="#7FD3F7"/><circle cx="19" cy="30" r="1.6" fill="#7FD3F7"/></svg><div><b>Selamat Hari Natal</b><span>dan Tahun Baru 2027</span></div></div>
     <nav id="tabs" class="side-nav">
@@ -452,7 +451,7 @@
         <button class="btn-sm" id="usReload">Muat ulang</button>
       </div>
       <div class="panel" id="pwReqPanel" hidden><div class="panel-head"><h3>Permintaan lupa password</h3><p>Atur ulang password akun yang sama, sehingga riwayat dan data pengguna tetap utuh. Admin memberi password sementara; pengguna wajib membuat password baru saat masuk. Akun Admin, Admin Ratu, dan Admin Raja hanya bisa diatur ulang oleh Admin Raja.</p></div><div id="pwReqList"></div></div>
-      <div class="panel"><div class="panel-head"><h3>Daftar pengguna</h3><p>Setujui pendaftaran dengan mengubah status menjadi Aktif, pilih akses (seluruh Region atau satu area) dan peran, lalu klik Simpan. Peran <b>Pengguna</b> dan <b>Admin</b> membuka seluruh dashboard; <b>Marketing Yokke</b> hanya bisa membuka menu Pencarian merchant; <b>Outbranch</b> membuka Pencarian merchant dan Pengajuan EDC &amp; Payment Link.</p></div><div id="usList"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Daftar pengguna</h3><p>Setujui pendaftaran dengan mengubah status menjadi Aktif, pilih akses (seluruh Region atau satu area) dan peran, lalu klik Simpan. <b>Pengguna TBR</b> melihat data TBR; <b>Admin TBR</b> juga mengupload data TBR dan memproses Pengajuan EDC &amp; Payment Link. <b>Pengguna ATF</b> melihat data Akuisisi New CIF; <b>Admin ATF</b> juga mengupload data tersebut. <b>Admin Ratu</b> dan <b>Admin Raja</b> membuka semua fitur. <b>Outbranch</b> membuka Pengajuan EDC &amp; Payment Link dan Pencarian merchant.</p></div><div id="usList"></div></div>
     </section>
 
     <!-- WPR -->
@@ -486,6 +485,7 @@
   </div>
 </div>
 
+<div id="pjNotif" class="pj-notif" role="status" hidden></div>
 <nav id="obNav" class="ob-nav" aria-label="Menu Outbranch" hidden>
   <button data-ob="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Beranda</span></button>
   <button data-ob="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ajukan</span></button>

@@ -31,7 +31,20 @@
       <input id="lgPass" name="password" type="password" autocomplete="current-password" required>
       <button type="submit" id="loginBtn">Masuk</button>
       <p id="loginMsg" class="login-msg" role="alert"></p>
+      <p class="switch"><button type="button" class="linkish" data-go-form="forgot">Lupa password?</button></p>
       <p class="switch">Belum punya akun? <button type="button" class="linkish" data-go-form="signup">Daftar di sini</button></p>
+    </form>
+
+    <form id="forgotForm" autocomplete="off" hidden>
+      <h2>Lupa password</h2>
+      <p class="hint">Kirim permintaan ke admin. Akun Anda tetap sama, jadi riwayat dan data tidak hilang. Admin akan memberi password sementara, lalu Anda membuat password baru saat masuk.</p>
+      <label for="fpUser">Username</label>
+      <input id="fpUser" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label for="fpNote">Nomor WhatsApp atau catatan untuk admin (opsional)</label>
+      <input id="fpNote" type="text" maxlength="200" placeholder="mis. 0812xxxxxxx">
+      <button type="submit" id="fpBtn">Kirim permintaan</button>
+      <p id="fpMsg" class="login-msg" role="alert"></p>
+      <p class="switch">Sudah ingat? <button type="button" class="linkish" data-go-form="login">Kembali ke halaman masuk</button></p>
     </form>
 
     <form id="signupForm" autocomplete="off" hidden>
@@ -435,6 +448,7 @@
         <label>Status <select id="usStatus"><option value="">Semua</option><option value="menunggu" selected>Menunggu persetujuan</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></label>
         <button class="btn-sm" id="usReload">Muat ulang</button>
       </div>
+      <div class="panel" id="pwReqPanel" hidden><div class="panel-head"><h3>Permintaan lupa password</h3><p>Atur ulang password akun yang sama, sehingga riwayat dan data pengguna tetap utuh. Admin memberi password sementara; pengguna wajib membuat password baru saat masuk. Akun Admin, Admin Ratu, dan Admin Raja hanya bisa diatur ulang oleh Admin Raja.</p></div><div id="pwReqList"></div></div>
       <div class="panel"><div class="panel-head"><h3>Daftar pengguna</h3><p>Setujui pendaftaran dengan mengubah status menjadi Aktif, pilih akses (seluruh Region atau satu area) dan peran, lalu klik Simpan. Peran <b>Pengguna</b> dan <b>Admin</b> membuka seluruh dashboard; <b>Marketing Yokke</b> hanya bisa membuka menu Pencarian merchant; <b>Outbranch</b> membuka Pencarian merchant dan Pengajuan EDC &amp; Payment Link.</p></div><div id="usList"></div></div>
     </section>
 

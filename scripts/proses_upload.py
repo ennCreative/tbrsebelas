@@ -97,6 +97,20 @@ def remove_objects(r):
         print(f"  (gagal menghapus file lama {r['nama_file']}: {e})")
 
 
+def isi_wpr_pengajuan(path):
+    """Isi performance WPR untuk pengajuan Outbranch yang sudah punya MID (dibaca Outbranch di aplikasinya)."""
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as fh:
+        w = json.load(fh)
+    pj = call("GET", "/rest/v1/pengajuan?mid=not.is.null&select=id,mid") or []
+    for r in pj:
+        m = w["mids"].get(r["mid"]) or w["mids"].get(r["mid"].lstrip("0"))
+        val = dict(src="mid", year=w["year"], weeks=w["weeks"], file=w["file"], **m) if m else dict(src="kosong", year=w["year"], weeks=w["weeks"], file=w["file"])
+        call("PATCH", f"/rest/v1/pengajuan?id=eq.{r['id']}", dict(wpr=val, wpr_at=now()), headers={"Prefer": "return=minimal"})
+    print(f"Performance WPR diperbarui untuk {len(pj)} pengajuan.")
+
+
 def check():
     pend = rows("status=eq.menunggu&select=id")
     output(pending="true" if pend else "false")
@@ -144,8 +158,13 @@ def build():
             fh.write(k1.strip())
         with open(os.path.join(sec, "data_key_cari.txt"), "w") as fh:
             fh.write(k2.strip())
+        k3 = keys.get(3) or {r["id"]: r["k"] for r in (call("GET", "/rest/v1/app_keys?select=id,k&id=eq.3") or [])}.get(3, "")
+        if k3:
+            with open(os.path.join(sec, "data_key_cif.txt"), "w") as fh:
+                fh.write(k3.strip())
+        mid_out = os.path.join(work, "wpr_mid.json")
         p = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "build_data.py"),
-                            "--source", src, "--secret", sec, "--out", os.path.join(REPO, "data")],
+                            "--source", src, "--secret", sec, "--out", os.path.join(REPO, "data"), "--mid-out", mid_out],
                            capture_output=True, text=True)
         log = (p.stdout + "\n" + p.stderr).strip()
         # repo publik: log Actions bisa dibaca siapa saja, jadi rincian hanya disimpan di riwayat upload (khusus admin)
@@ -162,6 +181,10 @@ def build():
     baris = [l.replace("[build]", "", 1).rstrip() for l in log.splitlines() if l.startswith("[build]")]
     ringkas = [l.strip() for l in baris if l.strip() and not l.strip().startswith("SELESAI")][:25]
     patch(ids, status="aktif", pesan="Berhasil diolah.\n" + "\n".join(ringkas)[:1800], processed_at=now())
+    try:
+        isi_wpr_pengajuan(mid_out)
+    except Exception as e:  # tidak fatal
+        print(f"Performance WPR pengajuan tidak diperbarui: {str(e)[:120]}")
     # upload lama untuk jenis yang sama diganti; upload menunggu yang lebih lama juga diganti oleh yang terbaru
     pakai_ids = {r["id"] for r in pakai.values()}
     lama = [r for r in aktif + pend if r["jenis"] in {x["jenis"] for x in pend} and r["id"] not in pakai_ids]

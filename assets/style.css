@@ -1066,3 +1066,13 @@ body.ob-mode[data-tab=merchant] .head{margin-bottom:12px}
 .pj-beta{display:flex;gap:12px;align-items:flex-start;border:1.5px solid #f0d58a;background:#fffaeb;border-radius:12px;padding:12px 14px;margin-top:12px;cursor:pointer}
 .pj-beta input{width:18px;height:18px;margin-top:2px;accent-color:var(--ink);flex:none}
 .pj-beta b{display:block;color:var(--ink);font-size:14px}.pj-beta small{display:block;font-size:12.5px;color:var(--text-2);margin-top:2px}
+
+/* --- Lupa password --- */
+.login-msg.ok{color:var(--good)}
+.pw-force{margin:0 0 4px;padding:12px 14px;border-radius:10px;background:#fff4cc;border-left:4px solid var(--gold);font-size:13.5px;color:#5b4300}
+.us-pw{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:#fff3cc;color:#8a5a00;font-size:11px;font-weight:700;white-space:nowrap}
+.rp-row{display:flex;gap:8px;margin-top:6px}
+.rp-row input{flex:1;font-family:ui-monospace,Consolas,monospace;letter-spacing:.04em}
+.rp-show{text-align:center;margin:6px 0 4px}
+.rp-show code{display:inline-block;font-size:22px;font-weight:700;letter-spacing:.08em;padding:12px 20px;border-radius:10px;background:#f1f4f8;border:1px dashed #b6c3d1;color:var(--ink);user-select:all}
+#rpWa{text-decoration:none;display:inline-flex;align-items:center}

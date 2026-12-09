@@ -51,7 +51,8 @@ async function openBox(dk, box){
 let DK = null, DK2 = null;                 // DK: dashboard lengkap, DK2: data Pencarian merchant
 const LIMITED_ROLES = {yokke:"Marketing Yokke", outbranch:"Outbranch"};
 const isAdm = () => !!USER && ["admin","ratu","raja"].includes(USER.role);   // Admin Ratu = admin + Meja Kerja; Admin Raja = semua fitur
-const isRatu = () => !!USER && (USER.role === "ratu" || USER.role === "raja");   // akses Meja Kerja   // peran khusus: hanya menu Pencarian merchant
+const isRatu = () => !!USER && (USER.role === "ratu" || USER.role === "raja");
+const isAtf = () => !!USER && USER.role === "atf";   // akses Meja Kerja   // peran khusus: hanya menu Pencarian merchant
 const BOX = {}, BOX_P = {};
 function loadBox(name){            // file data terenkripsi tambahan, dimuat saat dibutuhkan
   if (BOX[name]) return Promise.resolve(BOX[name]);
@@ -1087,7 +1088,7 @@ async function renderUsers(){
   try { await loadUsers(); } catch(e){ $("usList").innerHTML = `<p class="note">Gagal memuat: ${esc(e.message)}</p>`; return; }
   drawUsers();
 }
-const ROLE_OPTS = [["user","Pengguna"],["yokke","Marketing Yokke"],["outbranch","Outbranch"],["admin","Admin"],["ratu","Admin Ratu"],["raja","Admin Raja"]];
+const ROLE_OPTS = [["user","Pengguna"],["yokke","Marketing Yokke"],["outbranch","Outbranch"],["admin","Admin"],["ratu","Admin Ratu"],["raja","Admin Raja"],["atf","Admin ATF"]];
 function drawUsers(){
   drawPwReq();
   const st = $("usStatus").value, rows = US_ROWS.filter(u => !st || u.status === st);
@@ -2634,6 +2635,37 @@ $("rsUpBtn").addEventListener("click", () => { $("rsUpFile").value = ""; $("rsUp
 $("rsUpFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) rsBulkFile(f); });
 
 
+/* ================================================================== AKUISISI NEW CIF 3P + I (unit ATF, khusus Area Denpasar) */
+let CIF_SEG = 5;
+function renderCif(){
+  const C = D.cif, box = $("cifBody");
+  if (!C){ box.innerHTML = `<p class="note">Data Akuisisi New CIF belum diupload. Admin ATF mengupload lewat menu Update data.</p>`; return; }
+  if (AREA !== "AREA DENPASAR"){ box.innerHTML = `<p class="note">Data ini khusus Area Denpasar. Pilih <b>Denpasar</b> pada filter area di atas.</p>`; return; }
+  // seg: [NTB, Endbal Rp M, Target, %Acv, Gap, CIF Trx]
+  const S = C.seg, A = C.area || S.map((_, i) => C.cab.reduce((t, c) => { const s = c[3][i]; return [t[0]+s[0], t[1]+s[1], t[2]+s[2], 0, t[4]+s[4], (t[5]||0)+(s[5]||0)]; }, [0,0,0,0,0,0]));
+  const acv = s => s[2] ? s[0] / s[2] : null;
+  const fM = v => (v || 0).toLocaleString("id-ID", {maximumFractionDigits:2});
+  box.innerHTML = `
+    <div class="kpis cif-kpis">${S.map((nm, i) => { const s = A[i], p = acv(s); return `<button class="kpi cif-k${i===CIF_SEG?" on":""}" data-s="${i}">
+      <div class="lbl">${esc(nm)}</div><div class="val">${fN(s[0])} <small>NTB</small></div>
+      <div class="cmp">Target ${fN(Math.round(s[2]))}, capaian ${pctHtml(p)}<br>Gap ${fN(Math.round(s[4]))}, endbal Rp ${fM(s[1])} M${s[5]!=null?`<br>CIF trx ${fN(s[5])}`:""}</div>
+      <div class="bar"><i style="width:${Math.min(100, Math.max(0, (p||0)*100))}%"></i></div></button>`; }).join("")}</div>
+    <div class="grid g2">
+      <div class="panel"><div class="panel-head"><h3>Capaian per segmen</h3><p>NTB dibanding target MtD, Area Denpasar</p></div>
+        <div class="cif-bars">${S.map((nm, i) => { const p = acv(A[i]); return `<div class="cif-row"><span>${esc(nm)}</span><div class="cif-track"><i class="${pctCls(p)}" style="width:${Math.min(100,(p||0)*100)}%"></i></div><b>${p==null?"–":fP(p)}</b></div>`; }).join("")}</div></div>
+      <div class="panel"><div class="panel-head"><h3>Capaian per cabang: ${esc(S[CIF_SEG])}</h3><p>Diurutkan dari capaian tertinggi. Klik kartu di atas untuk ganti segmen.</p></div>
+        <div class="cif-bars cif-scroll">${C.cab.map(c => ({nm:c[2], p:acv(c[3][CIF_SEG])})).sort((a,b) => (b.p??-1) - (a.p??-1)).map(r => `<div class="cif-row"><span title="${esc(r.nm)}">${esc(r.nm.replace(/^KCP? /,""))}</span><div class="cif-track"><i class="${pctCls(r.p)}" style="width:${Math.min(100,(r.p||0)*100)}%"></i></div><b>${r.p==null?"–":fP(r.p)}</b></div>`).join("")}</div></div>
+    </div>
+    <div class="panel"><div class="panel-head"><h3>Per cabang: ${esc(S[CIF_SEG])}</h3><p>Klik judul kolom untuk mengurutkan. Endbal dalam Rp juta.</p></div><div id="tCif"></div></div>`;
+  box.querySelectorAll(".cif-k").forEach(b => b.onclick = () => { CIF_SEG = +b.dataset.s; renderCif(); });
+  const rows = C.cab.map(c => { const s = c[3][CIF_SEG]; return {kd:c[0], kl:c[1]||"–", nm:c[2], n:s[0], t:s[2], p:acv(s), g:s[4], e:s[1], x:s[5]}; });
+  const ind = C.cab.length && C.cab[0][3][CIF_SEG][5] != null;
+  table($("tCif"), {csv:`akuisisi_new_cif_${S[CIF_SEG].toLowerCase().replace(/\s+/g,"_")}`, sort:"p", page:30, rows, cols:[
+    {k:"kd",l:"Kode"}, {k:"nm",l:"Cabang"}, {k:"kl",l:"Kelas"}, {k:"n",l:"NTB",num:1,f:fN},
+    ...(ind ? [{k:"x",l:"CIF trx",num:1,f:fN}] : []),
+    {k:"t",l:"Target MtD",num:1,f:v=>fN(Math.round(v))}, {k:"p",l:"% capaian",num:1,f:pctHtml}, {k:"g",l:"Gap",num:1,f:v=>fN(Math.round(v))}, {k:"e",l:"Endbal (Rp M)",num:1,f:fM}]});
+}
+
 /* ================================================================== UPDATE DATA (admin) */
 const UP_JENIS = [
   // [kode, nama, kata kunci yang ditampilkan, wajib, pengenal nama file]
@@ -2645,9 +2677,10 @@ const UP_JENIS = [
   ["usak","GMM USAK Livin' Merchant","USAK",0, n => n.includes("USAK") && !n.includes("DUTA")],
   ["senator","Monitoring Senator","Senator",0, n => n.includes("SENATOR")],
   ["akuisisi","Akuisisi EDC","Akuisisi EDC",0, n => n.includes("AKUISISI EDC")],
-  ["klik","Experience KLIK Livin' Food","KLIK",0, n => /(^|[^A-Z])KLIK([^A-Z]|$)/.test(n)]];
+  ["klik","Experience KLIK Livin' Food","KLIK",0, n => /(^|[^A-Z])KLIK([^A-Z]|$)/.test(n)],
+  ["cif","Akuisisi New CIF 3P + I (ATF, Area Denpasar)","CIF",0, n => /(^|[^A-Z])CIF([^A-Z]|$)/.test(n)]];
 const UPJ = Object.fromEntries(UP_JENIS.map(j => [j[0], j]));
-const upDetect = name => { const n = name.toUpperCase(); const hit = UP_JENIS.filter(j => j[4](n)); return hit.length === 1 ? hit[0][0] : hit.length > 1 ? "ganda" : ""; };
+const upDetect = name => { const n = name.toUpperCase(); const hit = UP_JENIS.filter(j => j[4](n)); const k = hit.length === 1 ? hit[0][0] : hit.length > 1 ? "ganda" : ""; return isAtf() && k !== "cif" ? "" : k; };
 const fMB = b => (b/1048576).toLocaleString("id-ID", {maximumFractionDigits:1}) + " MB";
 const UP = {files:[], rows:null, timer:null, busy:false};
 const UP_CHUNK = 45 * 1048576;
@@ -2744,7 +2777,7 @@ function upRenderTables(){
     {k:"ps",l:"Keterangan",f:v=>v?`<span class="up-msg" title="${esc(v)}">${esc(v.split("\n")[0])}</span>`:"–"}, {k:"pr",l:"Selesai diolah",f:v=>v?rsTime(v):"–"}]});
 }
 function renderUpload(){
-  if (!isAdm()){ goTab("ringkasan"); return; }
+  if (!isAdm() && !isAtf()){ goTab("ringkasan"); return; }
   upRenderList();
   if (UP.rows) upRenderTables();
   upLoad();
@@ -2761,7 +2794,7 @@ window.addEventListener("beforeunload", e => { if (UP.busy){ e.preventDefault();
 /* ------------------------------------------------------------------ Log aktivitas (khusus admin) */
 const AL_AKSI = {"login":"Login", "lanjut sesi":"Buka ulang (sesi tersimpan)", "logout":"Logout", "buka halaman":"Buka halaman",
   "unduh":"Unduh file", "salin":"Salin teks", "reason":"Input reason", "upload data":"Upload data", "rekap usak":"Simpan rekap USAK", "ubah password":"Ubah password"};
-const AL_PERAN = {user:"Pengguna", admin:"Admin", ratu:"Admin Ratu", raja:"Admin Raja", yokke:"Marketing Yokke", outbranch:"Outbranch"};
+const AL_PERAN = {user:"Pengguna", admin:"Admin", ratu:"Admin Ratu", raja:"Admin Raja", yokke:"Marketing Yokke", outbranch:"Outbranch", atf:"Admin ATF"};
 const AL = {rows:null, key:"", err:"", busy:false};
 const alWita = v => new Date(v).toLocaleString("id-ID", {timeZone:"Asia/Makassar", day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"});
 const alDay = v => new Date(v).toLocaleDateString("sv-SE", {timeZone:"Asia/Makassar"});      // 2026-11-30
@@ -2874,9 +2907,9 @@ $("alPer").addEventListener("change", () => { $("alRange").hidden = $("alPer").v
 $("alReload").addEventListener("click", async () => { await alLoad(true); alDraw(); });
 $("alXls").addEventListener("click", alExcel);
 
-const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, pjob:() => window.PJ && window.PJ.renderOb(), pengajuan:() => window.PJ && window.PJ.renderAdm(), wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, meja:renderMeja, reason:renderReason, upload:renderUpload, log:renderLog};
+const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, pjob:() => window.PJ && window.PJ.renderOb(), pengajuan:() => window.PJ && window.PJ.renderAdm(), wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, cif:renderCif, meja:renderMeja, reason:renderReason, upload:renderUpload, log:renderLog};
 let TAB = "ringkasan";
-const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", meja:"Meja Kerja", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan EDC & Payment Link", pengajuan:"Pengajuan EDC & Payment Link"};
+const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", cif:"Akuisisi New CIF 3P + I", meja:"Meja Kerja", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan EDC & Payment Link", pengajuan:"Pengajuan EDC & Payment Link"};
 const PARENT = {duta:"ringkasan", usak:"lvm", reason:"ringkasan"};        // halaman turunan: tidak punya menu sendiri
 function subTitle(){
   if (USER.lim) return TAB === "pjob" ? "" : `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya`;
@@ -2890,6 +2923,7 @@ function subTitle(){
     merchant: USER.lim ? `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya` : `Cari merchant e-Channel, Livin' Merchant, atau mesin ATM, lalu lihat performance lengkapnya`,
     users:`Setujui pendaftaran, atur akses area, dan nonaktifkan akun`,
     pengajuan: "Khusus Admin Raja. Antrian pengajuan EDC dan Payment Link dari Outbranch: buka, periksa setiap dokumen, beri keterangan, lalu ubah statusnya.",
+    cif: D.cif ? `Monitoring akuisisi New CIF Tabungan All Segmen 3P + I, Area Denpasar, posisi ${D.cif.posisi}. Data unit ATF.` : "",
     meja: "Khusus Admin Ratu dan Admin Raja. Jalan pintas pekerjaan harian, rekap manual USAK, dan update Cakra merchant nihil.",
     log: "Khusus admin. Siapa membuka dashboard, halaman apa, dan file apa yang diunduh. Waktu dalam WITA.",
     upload: "Khusus admin. Upload file Excel terbaru; data diolah otomatis lalu dashboard terupdate untuk semua pengguna.",
@@ -3175,7 +3209,10 @@ function renderPills(scope){
   const list = scope ? [scope] : ["", ...D.areas];
   $("areaPills").innerHTML = list.map(a => `<button data-a="${a}" class="${a===AREA?"on":""}" ${scope?"disabled":""}>${a ? title(a).replace("Area ","") : "Region XI"}</button>`).join("");
   $("areaPills").querySelectorAll("button").forEach(b => b.onclick = () => { if (scope) return; AREA = b.dataset.a; renderPills(scope); renderTab(); });
+  cifNav();
 }
+// menu Akuisisi New CIF (unit ATF) hanya muncul saat filter Area Denpasar
+function cifNav(){ const n = $("navCif"); if (n) n.hidden = !(D && D.cif && USER && !USER.lim && AREA === "AREA DENPASAR"); }
 function start(){
   const lim = USER.lim;
   const ORD = ["AREA DENPASAR","AREA KUTA","AREA MATARAM","AREA KUPANG"];
@@ -3199,13 +3236,14 @@ function start(){
   $("roleLine").textContent = [lim ? LIMITED_ROLES[USER.role] : USER.jabatan, USER.unit].filter(Boolean).join(", ");
   $("meFoto").outerHTML = avatarHtml(USER.foto, USER.nama, "sm").replace('class="avatar sm"', 'class="avatar sm" id="meFoto"');
   $("navUsers").hidden = !isAdm();
-  $("navUpload").hidden = !isAdm();
+  $("navUpload").hidden = !isAdm() && !isAtf();
   $("navLog").hidden = !isAdm();
   $("navMeja").hidden = !isRatu();
   $("navPj").hidden = USER.role !== "raja";
   $("navWeekly").hidden = lim || !(D.duta || D.usak || D.senator || D.akuisisi || D.klik);
   if (isAdm()) loadUsers().catch(e => console.warn(e));
-  else if (TAB === "users" || TAB === "upload" || TAB === "log") TAB = "ringkasan";
+  else if (TAB === "users" || (TAB === "upload" && !isAtf()) || TAB === "log") TAB = "ringkasan";
+  cifNav();
   if (TAB === "meja" && !isRatu()) TAB = "ringkasan";
   if (USER.role === "ratu" && !start._ratu) { start._ratu = 1; TAB = "meja"; }
   if (lim) { TAB = USER.role === "outbranch" ? "pjob" : "merchant"; MS.sel = null; }

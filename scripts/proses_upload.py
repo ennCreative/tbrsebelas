@@ -183,7 +183,7 @@ def build():
     patch(ids, status="aktif", pesan="Berhasil diolah.\n" + "\n".join(ringkas)[:1800], processed_at=now())
     try:
         isi_wpr_pengajuan(mid_out)
-    except Exception as e:  # tidak fatal
+    except (Exception, SystemExit) as e:  # tidak fatal
         print(f"Performance WPR pengajuan tidak diperbarui: {str(e)[:120]}")
     # upload lama untuk jenis yang sama diganti; upload menunggu yang lebih lama juga diganti oleh yang terbaru
     pakai_ids = {r["id"] for r in pakai.values()}

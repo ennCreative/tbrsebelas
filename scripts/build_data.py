@@ -497,8 +497,15 @@ def build_wpr(path, branch_names):
     series = {k: [[r(v) for v in sums[f"_{kk}_{w}"]] for w in weeks] for k, kk in (("sv", "SV"), ("fq", "FREQ"), ("fb", "FBI"))}
     ytd = {k: [r(v) for v in sums[f"_{kk}_YTD"]] for k, kk in (("sv", "SV"), ("fq", "FREQ"), ("fb", "FBI"))}
     log(f"WPR: {len(df)} MID dipivot menjadi {len(out['nm'])} merchant (nama sama digabung)")
+    # performance per MID (tidak ikut file dashboard): dipakai untuk pengajuan Outbranch yang sudah punya MID
+    pm = df[df["_mid"] != ""].groupby("_mid", sort=False)
+    psum = pm[[c for c in df.columns if c.startswith(("_SV_", "_FREQ_", "_FBI_"))]].sum().to_dict("index")
+    pnm, pc = pm["_nm"].first().to_dict(), pm["_c"].first().to_dict()
+    per_mid = {m: dict(nm=pnm.get(m, ""), c=pc.get(m, ""),
+                       sv=[r(v[f"_SV_{w}"]) for w in weeks], fq=[r(v[f"_FREQ_{w}"]) for w in weeks], fb=[r(v[f"_FBI_{w}"]) for w in weeks],
+                       svy=r(v["_SV_YTD"]), fqy=r(v["_FREQ_YTD"]), fby=r(v["_FBI_YTD"])) for m, v in psum.items()}
     return dict(year=yr, weeks=wk, n=len(out["nm"]), nmids=len(df), **out, sv=series["sv"], fq=series["fq"], fb=series["fb"],
-                svy=ytd["sv"], fqy=ytd["fq"], fby=ytd["fb"])
+                svy=ytd["sv"], fqy=ytd["fq"], fby=ytd["fb"], _mid=per_mid)
 
 
 # ----------------------------------------------------------------- ENKRIPSI
@@ -1005,6 +1012,7 @@ def main():
     ap.add_argument("--secret", default=os.path.join(os.path.dirname(REPO), "_rahasia"),
                     help="Folder kunci data (DI LUAR folder repo, jangan pernah di-upload)")
     ap.add_argument("--out", default=os.path.join(REPO, "data"))
+    ap.add_argument("--mid-out", default="", help="Tulis performance WPR per MID ke file JSON ini (tidak terenkripsi; JANGAN di folder repo)")
     a = ap.parse_args()
 
     OTHER = ("USAK", "DUTA", "SENATOR", "AKUISISI EDC", "KLIK", "CIF")
@@ -1044,7 +1052,13 @@ def main():
     payload["senator"], sen_uni = (sen if sen else (None, []))
     payload["akuisisi"] = build_akuisisi_edc(akq_f) if akq_f else None
     payload["klik"] = build_klik(klik_f) if klik_f else None
-    payload["cif"] = build_cif(cif_f) if cif_f else None
+    cif = build_cif(cif_f) if cif_f else None          # data unit ATF: file terpisah cif.enc.json dengan kunci id 3
+    if wpr and a.mid_out:
+        with open(a.mid_out, "w", encoding="utf-8") as f:
+            json.dump(dict(year=wpr["year"], weeks=wpr["weeks"], file=os.path.basename(wpr_f), mids=wpr["_mid"]), f, separators=(",", ":"))
+        log(f"WPR per MID: {len(wpr['_mid'])} MID")
+    if wpr:
+        wpr.pop("_mid", None)
     dk, dk2 = load_data_key(a.secret)
     enc, h = encrypt(payload, [], dk)
     menc, mh = seal(dk2, merchants)
@@ -1066,7 +1080,19 @@ def main():
         os.makedirs(a.out, exist_ok=True)
         with open(os.path.join(a.out, "senator.enc.json"), "w", encoding="utf-8") as f:
             json.dump(senc, f, separators=(",", ":"))
-    h = hashlib.sha256((h + mh + lh + wh + ch + sh).encode()).hexdigest()[:16]
+    xh = ""
+    kf = os.path.join(a.secret, "data_key_cif.txt")
+    if cif and os.path.exists(kf):
+        with open(kf, encoding="utf-8") as f:
+            dk3 = base64.b64decode(f.read().strip())
+        xenc, xh = seal(dk3, dict(title=payload["title"], generated=payload["generated"], areas=payload["areas"],
+                                  sources=dict(cif=payload["sources"]["cif"]), cif=cif))
+        os.makedirs(a.out, exist_ok=True)
+        with open(os.path.join(a.out, "cif.enc.json"), "w", encoding="utf-8") as f:
+            json.dump(xenc, f, separators=(",", ":"))
+    elif cif:
+        log("PERINGATAN: kunci data CIF (data_key_cif.txt / app_keys id 3) tidak ada; data Akuisisi New CIF tidak diterbitkan.")
+    h = hashlib.sha256((h + mh + lh + wh + ch + sh + xh).encode()).hexdigest()[:16]
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.out, "cari.enc.json"), "w", encoding="utf-8") as f:
         json.dump(cenc, f, separators=(",", ":"))

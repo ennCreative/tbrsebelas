@@ -10,6 +10,7 @@ import datetime as dt, os, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import proses_upload as P   # memakai koneksi & secret yang sama (SB_SERVICE_KEY)
+import pj_worker             # pengajuan: email ke MTI, balasan MTI, hapus dokumen setelah MID terbit
 
 MENIT = int(os.environ.get("PANTAU_MENIT", "50"))
 TENANG = 90        # detik: tunggu sampai upload terakhir berumur 90 detik, supaya beberapa file sekaligus diolah bersama
@@ -39,6 +40,7 @@ def main():
             if ids != terakhir and umur >= TENANG and jalankan("deploy.yml"):
                 print(f"{len(ids)} upload baru -> pengolahan dijalankan")
                 terakhir = ids
+        pj_worker.tick()
         jeda = 60 if 6 <= dt.datetime.now(WITA).hour < 22 else 300
         if time.time() + jeda > akhir:
             break

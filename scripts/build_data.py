@@ -890,7 +890,7 @@ def build_klik(path):
 CIF_SEG = [("Prioritas", 5, None), ("Payroll", 13, None), ("Pebisnis", 21, None), ("Pebisnis Merchant", 29, None), ("Individu", 37, 1), ("Total", 46, None)]
 
 def build_cif(path):
-    """Akuisisi New CIF Tabungan 3P + I (unit ATF): sheet All Segmen, hanya Area Denpasar (kode 145xx)."""
+    """Akuisisi New CIF Tabungan 3P + I (unit ATF): sheet All Segmen, seluruh cabang Region XI."""
     log("Akuisisi New CIF:", os.path.basename(path))
     names = sheet_names(path)
     sh = next((n for n in names if n.strip().upper() == "ALL SEGMEN"), None) or names[0]
@@ -908,19 +908,20 @@ def build_cif(path):
             o = 1 if trx else 0          # Individu punya kolom CIF Trx sesudah NTB
             out.append([int(g(j)), round(g(j + 1 + o), 4), round(g(j + 2 + o), 2), round(g(j + 3 + o), 4), round(g(j + 5 + o), 2), int(g(j + 1)) if trx else None])
         return out                   # [NTB, Endbal Rp M, Target, %Acv, Gap, CIF Trx]
-    cab, area = [], None
+    cab, area, region = [], {}, None
     for r in rows:
         k = code(r[1]) if len(r) > 1 else ""
-        if len(k) == 5 and k.startswith("145") and str(r[3]).strip() not in ("", "nan"):
+        if len(k) == 5 and k[:3] in AREA_BY_CODE and str(r[3]).strip() not in ("", "nan"):
             if not any(c[0] == k for c in cab):
-                cab.append([k, str(r[2] or "").strip().replace(".", ""), str(r[3]).strip(), segs(r)])
-        elif k == "145" and area is None:
-            area = segs(r)
+                cab.append([k, str(r[2] or "").strip().replace(".", ""), str(r[3]).strip(), segs(r), AREA_BY_CODE[k[:3]]])
+        elif k in AREA_BY_CODE and AREA_BY_CODE[k] not in area:
+            area[AREA_BY_CODE[k]] = segs(r)
+        elif k == "11" and region is None:
+            region = segs(r)
     if not cab:
-        raise RuntimeError(f"Sheet {sh} di {os.path.basename(path)} tidak berisi cabang Area Denpasar (kode 145xx di kolom B).")
-    log(f"  {len(cab)} cabang Area Denpasar, NTB total {area[-1][0] if area else '-'}, posisi {posisi}")
-    return dict(posisi=posisi, seg=[x[0] for x in CIF_SEG], area=area, cab=cab, file=os.path.basename(path))
-
+        raise RuntimeError(f"Sheet {sh} di {os.path.basename(path)} tidak berisi baris cabang (kode cabang 5 digit di kolom B).")
+    log(f"  {len(cab)} cabang, NTB total {region[-1][0] if region else '-'}, posisi {posisi}")
+    return dict(posisi=posisi, seg=[x[0] for x in CIF_SEG], region=region, areas=area, cab=cab, file=os.path.basename(path))
 
 def load_codes(path):
     if not os.path.exists(path):

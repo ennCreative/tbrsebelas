@@ -174,6 +174,7 @@ async function enterDashboard(p){
   DK = dk; DK2 = dk2; for (const k in BOX) delete BOX[k]; for (const k in BOX_P) delete BOX_P[k];
   VERSION = await fetchVersion();
   start();
+  if (p.wajib_ganti_pw) openPwForm({force:true, old:PW_LOGIN});
 }
 function busy(on){ $("loading").hidden = !on; $("loginBtn").disabled = on; $("signupBtn").disabled = on; }
 async function doLogin(username, password){
@@ -188,13 +189,14 @@ async function doLogin(username, password){
       if (t.includes("invalid") || e.status === 400 || e.status === 401) throw new AuthErr("Username atau password salah. Pastikan akun sudah didaftarkan lewat \"Daftar di sini\" dan huruf besar/kecil password sama persis.");
       throw new AuthErr("Login gagal: " + e.message);
     }
+    PW_LOGIN = password;
     await enterDashboard(await loadProfile());
     logAct("login"); if (window.PJ) window.PJ.onLogin();
   } catch(e){
     console.error(e); setSession(null);
     $("loginMsg").textContent = e instanceof AuthErr ? e.message : "Gagal membuka dashboard: " + e.message;
     showLogin();
-  } finally { busy(false); }
+  } finally { busy(false); PW_LOGIN = null; }
 }
 async function resume(){            // lanjutkan sesi setelah halaman di-refresh
   const rt = sessionStorage.getItem("tbr_rt"); if (!rt) return;
@@ -206,8 +208,10 @@ async function resume(){            // lanjutkan sesi setelah halaman di-refresh
 function showLogin(){ $("login").hidden = false; $("app").hidden = true; }
 function showForm(which){
   $("loginForm").hidden = which !== "login"; $("signupForm").hidden = which !== "signup"; $("signupDone").hidden = which !== "done";
+  $("forgotForm").hidden = which !== "forgot";
   $("loginMsg").textContent = ""; $("signupMsg").textContent = "";
-  const f = which === "signup" ? $("suNama") : which === "login" ? $("lgUser") : null; if (f) f.focus();
+  if (which === "forgot") { $("fpMsg").textContent = ""; $("fpMsg").className = "login-msg"; if (!$("fpUser").value) $("fpUser").value = $("lgUser").value.trim(); }
+  const f = which === "signup" ? $("suNama") : which === "login" ? $("lgUser") : which === "forgot" ? $("fpUser") : null; if (f) f.focus();
 }
 document.querySelectorAll("[data-go-form]").forEach(b => b.addEventListener("click", () => showForm(b.dataset.goForm)));
 
@@ -256,6 +260,22 @@ $("signupForm").addEventListener("submit", async e => {
   } finally { busy(false); }
 });
 
+/* ---- lupa password: kirim permintaan ke admin (tanpa login) ---- */
+$("forgotForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const u = $("fpUser").value.trim().toLowerCase(), msg = $("fpMsg"), btn = $("fpBtn");
+  msg.className = "login-msg"; msg.textContent = "";
+  if (!USER_RE.test(u)) { msg.textContent = "Isi username akun Anda (huruf kecil, angka, titik, atau garis bawah)."; $("fpUser").focus(); return; }
+  btn.disabled = true; btn.textContent = "Mengirim…";
+  try {
+    await sb("/rest/v1/rpc/minta_reset_pw", {method:"POST", auth:false, body:{p_username:u, p_catatan:$("fpNote").value.trim().slice(0, 200) || null}});
+    msg.className = "login-msg ok";
+    msg.textContent = "Permintaan terkirim. Bila username terdaftar, admin akan mengatur ulang password dan memberi Anda password sementara. Setelah masuk, Anda diminta membuat password baru.";
+    $("fpNote").value = "";
+    setTimeout(() => { btn.disabled = false; btn.textContent = "Kirim permintaan"; }, 30000);
+    btn.textContent = "Terkirim";
+  } catch(err){ msg.textContent = "Permintaan gagal dikirim: " + err.message; btn.disabled = false; btn.textContent = "Kirim permintaan"; }
+});
 $("loginForm").addEventListener("submit", e => { e.preventDefault(); doLogin($("lgUser").value, $("lgPass").value); });
 $("logoutBtn").addEventListener("click", async () => {
   await logAct("logout");
@@ -989,10 +1009,77 @@ let US_ROWS = [];
 const avatarHtml = (foto, nama, cls="") => foto
   ? `<span class="avatar ${cls}" style="background-image:url(${foto})"></span>`
   : `<span class="avatar ${cls}"><span>${esc(String(nama||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase())}</span></span>`;
-async function loadUsers(){
-  US_ROWS = await sb("/rest/v1/profiles?select=id,username,nama,jabatan,unit_kerja,foto,status,role,akses,created_at&order=created_at.desc") || [];
-  const pend = US_ROWS.filter(u => u.status === "menunggu").length;
+let PW_REQ = [];
+function usBadge(){
+  const pend = US_ROWS.filter(u => u.status === "menunggu").length + PW_REQ.length;
   $("pendBadge").hidden = !pend; $("pendBadge").textContent = pend;
+  $("pendBadge").title = "Pendaftaran menunggu dan permintaan lupa password";
+}
+async function loadUsers(){
+  US_ROWS = await sb("/rest/v1/profiles?select=id,username,nama,jabatan,unit_kerja,foto,status,role,akses,created_at,wajib_ganti_pw,pw_reset_at&order=created_at.desc") || [];
+  try { PW_REQ = await sb("/rest/v1/pw_request?status=eq.menunggu&select=*&order=created_at.asc") || []; } catch(e){ PW_REQ = []; }
+  usBadge();
+}
+const canResetPw = u => !!USER && u.id !== (SESSION && SESSION.user && SESSION.user.id) && (USER.role === "raja" || !["admin","ratu","raja"].includes(u.role));
+function tempPw(){
+  const L = "ABCDEFGHJKMNPQRSTUVWXYZ", l = "abcdefghjkmnpqrstuvwxyz", d = "23456789", r = new Uint32Array(8); crypto.getRandomValues(r);
+  return "Tbr" + [l,l,L,l,d,d,d,d].map((s, i) => s[r[i] % s.length]).join("");
+}
+function openResetPw(u, req){
+  dlgOpen("Atur ulang password", `Akun ${u.username} (${u.nama})`, `
+    <form id="rpForm" class="rs-form" autocomplete="off">
+      <p class="rs-by">Password akun yang sama diganti dengan password sementara. Riwayat, pengajuan, dan data akun tetap utuh. Semua sesi akun ini di perangkat lain akan dikeluarkan, dan pengguna wajib membuat password baru saat masuk.</p>
+      ${req && req.catatan ? `<p class="rs-by"><b>Catatan dari pengguna:</b> ${esc(req.catatan)}</p>` : ""}
+      <label>Password sementara<div class="rp-row"><input type="text" id="rpPw" value="${tempPw()}" minlength="8" maxlength="40" spellcheck="false" autocapitalize="none" required><button type="button" class="kc-dl rs-back" id="rpGen">Buat acak</button></div></label>
+      <p class="rs-err" id="rpErr" role="alert"></p>
+      <div class="rs-btns"><button type="button" class="kc-dl rs-back" id="rpCancel">Batal</button><button type="submit" class="head-btn" id="rpSave">Atur ulang password</button></div>
+    </form>`);
+  $("rpGen").onclick = () => { $("rpPw").value = tempPw(); };
+  $("rpCancel").onclick = dlgClose;
+  $("rpForm").onsubmit = async ev => {
+    ev.preventDefault();
+    const pw = $("rpPw").value.trim(), err = $("rpErr"), btn = $("rpSave");
+    err.textContent = "";
+    if (pw.length < 8 || !/[a-zA-Z]/.test(pw) || !/\d/.test(pw)) { err.textContent = "Password sementara minimal 8 karakter, berisi huruf dan angka."; return; }
+    btn.disabled = true; btn.textContent = "Menyimpan…";
+    try {
+      await sb("/rest/v1/rpc/admin_reset_password", {method:"POST", body:{uid:u.id, temp_pw:pw}});
+      logAct("atur ulang password", u.username);
+      u.wajib_ganti_pw = true; PW_REQ = PW_REQ.filter(r => r.user_id !== u.id); usBadge(); drawUsers();
+      const pesan = `Halo ${u.nama}, password akun Dashboard TBR Region XI Anda (username: ${u.username}) sudah diatur ulang.\nPassword sementara: ${pw}\nBuka https://enncreative.github.io/tbrsebelas/ lalu masuk. Anda akan diminta membuat password baru. Jangan bagikan password ini ke orang lain.`;
+      const hp = req && req.catatan ? (req.catatan.replace(/[\s.()-]/g, "").match(/(\+?62|0)8\d{7,12}/) || [])[0] : null;
+      const wa = hp ? "62" + hp.replace(/^\+?62|^0/, "") : "";
+      $("mDlgBody").innerHTML = `<div class="rs-form">
+        <p class="rs-err rs-ok">Password ${esc(u.username)} sudah diatur ulang.</p>
+        <p class="rs-by">Kirim password sementara ini ke pengguna lewat jalur pribadi. Password ini tidak disimpan dan tidak bisa dilihat lagi setelah jendela ditutup.</p>
+        <div class="rp-show"><code>${esc(pw)}</code></div>
+        <div class="rs-btns"><button type="button" class="kc-dl rs-back" id="rpCopy">Salin pesan</button>
+        <a class="head-btn" id="rpWa" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(pesan)}">Kirim lewat WhatsApp${hp ? ` ke ${esc(hp)}` : ""}</a></div>
+      </div>`;
+      $("rpCopy").onclick = async () => { try { await navigator.clipboard.writeText(pesan); $("rpCopy").textContent = "Tersalin"; } catch(e){ prompt("Salin pesan ini:", pesan); } };
+    } catch(e){ err.textContent = "Gagal: " + e.message; btn.disabled = false; btn.textContent = "Atur ulang password"; }
+  };
+}
+function drawPwReq(){
+  const box = $("pwReqPanel"); if (!box) return;
+  box.hidden = !PW_REQ.length;
+  if (!PW_REQ.length) return;
+  $("pwReqList").innerHTML = `<div class="tbl-wrap full"><table class="us-tbl"><thead><tr><th>Pegawai</th><th>Username</th><th>Peran</th><th>Diminta</th><th>Catatan</th><th></th></tr></thead><tbody>
+    ${PW_REQ.map(r => { const u = US_ROWS.find(x => x.id === r.user_id) || {nama:"–", username:"–"}; const ok = u.id && canResetPw(u);
+      return `<tr data-r="${r.id}"><td><div class="us-who">${avatarHtml(u.foto, u.nama, "sm")}<b>${esc(u.nama)}</b></div></td><td>${esc(u.username)}</td>
+      <td>${esc((ROLE_OPTS.find(x => x[0] === u.role) || ["", u.role || "–"])[1])}</td>
+      <td>${new Date(r.created_at).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td>${esc(r.catatan || "–")}</td>
+      <td class="us-act"><button class="btn-sm pri" data-act="rp"${ok ? "" : ' disabled title="Akun admin hanya bisa diatur ulang oleh Admin Raja"'}>Atur ulang password</button><button class="btn-sm" data-act="tolak">Tolak</button></td></tr>`; }).join("")}</tbody></table></div>`;
+  $("pwReqList").querySelectorAll("tr[data-r]").forEach(tr => {
+    const r = PW_REQ.find(x => String(x.id) === tr.dataset.r), u = US_ROWS.find(x => x.id === r.user_id);
+    tr.querySelector('[data-act="rp"]').onclick = () => u && openResetPw(u, r);
+    tr.querySelector('[data-act="tolak"]').onclick = async () => {
+      if (!confirm(`Tolak permintaan lupa password dari ${u ? u.username : "akun ini"}?`)) return;
+      try { await sb("/rest/v1/rpc/admin_tolak_reset", {method:"POST", body:{req_id:r.id}}); logAct("tolak permintaan lupa password", u ? u.username : "");
+            PW_REQ = PW_REQ.filter(x => x.id !== r.id); usBadge(); drawPwReq(); }
+      catch(e){ alert("Gagal: " + e.message); }
+    };
+  });
 }
 async function renderUsers(){
   if (!isAdm()) { $("usList").innerHTML = `<p class="note">Menu ini hanya untuk admin.</p>`; return; }
@@ -1002,19 +1089,20 @@ async function renderUsers(){
 }
 const ROLE_OPTS = [["user","Pengguna"],["yokke","Marketing Yokke"],["outbranch","Outbranch"],["admin","Admin"],["ratu","Admin Ratu"],["raja","Admin Raja"]];
 function drawUsers(){
+  drawPwReq();
   const st = $("usStatus").value, rows = US_ROWS.filter(u => !st || u.status === st);
   const opt = (vals, cur) => vals.map(([v,l]) => `<option value="${v}" ${v===cur?"selected":""}>${l}</option>`).join("");
   const AKS = [["REGION","Seluruh Region XI"], ...D.areas.map(a=>[a, title(a)])];
   $("usList").innerHTML = !rows.length ? `<p class="note">Tidak ada pengguna dengan status ini.</p>` :
     `<div class="tbl-wrap full"><table class="us-tbl"><thead><tr><th>Pegawai</th><th>Jabatan</th><th>Unit kerja</th><th>Username</th><th>Terdaftar</th><th>Status</th><th>Akses</th><th>Peran</th><th></th></tr></thead><tbody>
     ${rows.map(u => { const lk = u.role === "raja" && USER.role !== "raja" ? " disabled" : ""; return `<tr data-id="${u.id}"${lk?' title="Akun Admin Raja hanya bisa diubah oleh Admin Raja"':""}>
-      <td><div class="us-who">${avatarHtml(u.foto, u.nama, "sm")}<b>${esc(u.nama)}</b></div></td>
+      <td><div class="us-who">${avatarHtml(u.foto, u.nama, "sm")}<b>${esc(u.nama)}</b>${u.wajib_ganti_pw ? `<span class="us-pw" title="Diatur ulang ${u.pw_reset_at ? new Date(u.pw_reset_at).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : ""}">Belum ganti password</span>` : ""}</div></td>
       <td>${esc(u.jabatan||"–")}</td><td>${esc(u.unit_kerja||"–")}</td><td>${esc(u.username)}</td>
       <td>${new Date(u.created_at).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}</td>
       <td><select data-f="status" class="st-${u.status}"${lk}>${opt([["menunggu","Menunggu"],["aktif","Aktif"],["nonaktif","Nonaktif"]], u.status)}</select></td>
       <td><select data-f="akses"${lk}>${opt(AKS, u.akses)}</select></td>
       <td><select data-f="role"${lk}>${opt(ROLE_OPTS, u.role)}</select></td>
-      <td class="us-act"><button class="btn-sm pri" data-act="save"${lk}>Simpan</button><button class="btn-sm danger" data-act="del" title="Hapus akun"${lk}>Hapus</button></td>
+      <td class="us-act"><button class="btn-sm pri" data-act="save"${lk}>Simpan</button><button class="btn-sm" data-act="rp" title="Atur ulang password akun ini"${canResetPw(u) && !lk ? "" : " disabled"}>Reset password</button><button class="btn-sm danger" data-act="del" title="Hapus akun"${lk}>Hapus</button></td>
     </tr>`; }).join("")}</tbody></table></div>`;
   $("usList").querySelectorAll("tr[data-id]").forEach(tr => {
     const id = tr.dataset.id, u = US_ROWS.find(x => x.id === id);
@@ -1023,10 +1111,11 @@ function drawUsers(){
       b.disabled = true; b.textContent = "Menyimpan…";
       try { await sb("/rest/v1/rpc/admin_set_user", {method:"POST", body:{uid:id, p_status:val("status"), p_akses:val("akses"), p_role:val("role")}});
             Object.assign(u, {status:val("status"), akses:val("akses"), role:val("role")}); b.textContent = "Tersimpan";
-            const pend = US_ROWS.filter(x => x.status === "menunggu").length; $("pendBadge").hidden = !pend; $("pendBadge").textContent = pend;
+            usBadge();
             setTimeout(drawUsers, 700); }
       catch(e){ alert("Gagal menyimpan: " + e.message); b.disabled = false; b.textContent = "Simpan"; }
     };
+    tr.querySelector('[data-act="rp"]').onclick = () => openResetPw(u, PW_REQ.find(r => r.user_id === u.id));
     tr.querySelector('[data-act="del"]').onclick = async () => {
       if (!confirm(`Hapus akun ${u.username} (${u.nama})? Akun yang dihapus tidak bisa dikembalikan.`)) return;
       try { await sb("/rest/v1/rpc/admin_delete_user", {method:"POST", body:{uid:id}}); US_ROWS = US_ROWS.filter(x => x.id !== id); drawUsers(); }
@@ -2097,13 +2186,18 @@ function dlgOpen(t, sub, html){
   $("mDlgT").textContent = t; $("mDlgS").textContent = sub || ""; $("mDlgBody").innerHTML = html;
   const d = $("mDlg"); if (!d.open) d.showModal();
 }
-function dlgClose(){ const d = $("mDlg"); if (d.open) d.close(); }
-/* ---- ubah password sendiri: verifikasi password lama dulu, lalu simpan password baru */
-function openPwForm(){
-  dlgOpen("Ubah password", `Akun ${USER.username}`, `
+function dlgClose(){ if (PW_LOCK) return; const d = $("mDlg"); if (d.open) d.close(); }
+/* ---- ubah password sendiri: verifikasi password lama dulu, lalu simpan password baru.
+   force: password baru saja diatur ulang admin, pengguna wajib membuat password baru dulu */
+let PW_LOGIN = null, PW_LOCK = false;
+function openPwForm(opt={}){
+  const force = !!opt.force, old0 = force && opt.old ? opt.old : "";
+  PW_LOCK = force;
+  dlgOpen(force ? "Buat password baru" : "Ubah password", `Akun ${USER.username}`, `
     <form id="pwForm" class="rs-form" autocomplete="on">
+      ${force ? `<p class="pw-force">Password akun ini baru diatur ulang admin. Buat password baru untuk melanjutkan. Riwayat dan data akun Anda tetap utuh.</p>` : ""}
       <input type="text" name="username" autocomplete="username" value="${esc(USER.username)}" hidden>
-      <label>Password lama<input type="password" id="pwOld" autocomplete="current-password" required></label>
+      <label${old0 ? " hidden" : ""}>${force ? "Password sementara dari admin" : "Password lama"}<input type="password" id="pwOld" autocomplete="current-password" value="${esc(old0)}" required></label>
       <div class="rs-2">
         <label>Password baru<input type="password" id="pwNew" autocomplete="new-password" minlength="8" required></label>
         <label>Ulangi password baru<input type="password" id="pwNew2" autocomplete="new-password" minlength="8" required></label>
@@ -2112,13 +2206,14 @@ function openPwForm(){
       <p class="rs-by">Minimal 8 karakter, gunakan kombinasi huruf dan angka. Setelah diganti, login berikutnya memakai password baru.</p>
       <p class="rs-err" id="pwErr" role="alert"></p>
       <div class="rs-btns">
-        <button type="button" class="kc-dl rs-back" id="pwCancel">Batal</button>
+        <button type="button" class="kc-dl rs-back" id="pwCancel">${force ? "Keluar" : "Batal"}</button>
         <button type="submit" class="head-btn" id="pwSave">Simpan password</button>
       </div>
     </form>`);
-  $("pwOld").focus();
+  $("mDlgX").hidden = force;
+  (old0 ? $("pwNew") : $("pwOld")).focus();
   $("pwShow").onchange = e => ["pwOld","pwNew","pwNew2"].forEach(id => $(id).type = e.target.checked ? "text" : "password");
-  $("pwCancel").onclick = dlgClose;
+  $("pwCancel").onclick = () => { if (!force) return dlgClose(); PW_LOCK = false; $("mDlgX").hidden = false; dlgClose(); $("logoutBtn").click(); };
   $("pwForm").onsubmit = async ev => {
     ev.preventDefault();
     const old = $("pwOld").value, nw = $("pwNew").value, err = $("pwErr"), btn = $("pwSave");
@@ -2138,7 +2233,9 @@ function openPwForm(){
         if (t.includes("weak") || t.includes("at least")) throw new AuthErr("Password baru terlalu lemah: " + e.message);
         throw new AuthErr("Gagal menyimpan password baru: " + e.message);
       }
-      logAct("ubah password");
+      logAct(force ? "buat password baru setelah diatur ulang" : "ubah password");
+      try { await sb("/rest/v1/rpc/pw_sudah_diganti", {method:"POST", body:{}}); } catch(e){ console.warn(e); }
+      PW_LOCK = false; $("mDlgX").hidden = false;
       $("pwForm").reset(); err.className = "rs-err rs-ok"; err.textContent = "Password berhasil diganti. Gunakan password baru saat login berikutnya.";
       btn.textContent = "Tersimpan"; setTimeout(() => { if ($("pwForm")) dlgClose(); }, 2500);
     } catch(e){ err.textContent = e.message; btn.disabled = false; btn.textContent = "Simpan password"; }
@@ -2147,6 +2244,7 @@ function openPwForm(){
 $("pwBtn").addEventListener("click", () => { if (USER) openPwForm(); });
 $("mDlgX").addEventListener("click", dlgClose);
 $("mDlg").addEventListener("click", e => { if (e.target === $("mDlg")) dlgClose(); });
+$("mDlg").addEventListener("cancel", e => { if (PW_LOCK) e.preventDefault(); });
 
 // klik merchant di Merchant W46 -> pilihan Detail / Reason
 async function openMerchantMenu(mid, nm){

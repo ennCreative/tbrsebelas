@@ -887,6 +887,41 @@ def build_klik(path):
     return dict(posisi=posisi, live=live_lbl, dtd=dtd_lbl, cab=cab, file=os.path.basename(path))
 
 
+CIF_SEG = [("Prioritas", 5, None), ("Payroll", 13, None), ("Pebisnis", 21, None), ("Pebisnis Merchant", 29, None), ("Individu", 37, 1), ("Total", 46, None)]
+
+def build_cif(path):
+    """Akuisisi New CIF Tabungan 3P + I (unit ATF): sheet All Segmen, hanya Area Denpasar (kode 145xx)."""
+    log("Akuisisi New CIF:", os.path.basename(path))
+    names = sheet_names(path)
+    sh = next((n for n in names if n.strip().upper() == "ALL SEGMEN"), None) or names[0]
+    rows = _rows(path, sh)
+    posisi = ""
+    for r in rows[:12]:
+        for v in r:
+            t = str(v).strip() if v is not None and str(v) != "nan" else ""
+            if not posisi and t.upper().startswith("POSISI") and ":" in t:
+                posisi = t.split(":", 1)[-1].strip()
+    def segs(r):
+        out = []
+        for _, j, trx in CIF_SEG:
+            g = lambda k: _n(r[k]) if k < len(r) else 0.0
+            o = 1 if trx else 0          # Individu punya kolom CIF Trx sesudah NTB
+            out.append([int(g(j)), round(g(j + 1 + o), 4), round(g(j + 2 + o), 2), round(g(j + 3 + o), 4), round(g(j + 5 + o), 2), int(g(j + 1)) if trx else None])
+        return out                   # [NTB, Endbal Rp M, Target, %Acv, Gap, CIF Trx]
+    cab, area = [], None
+    for r in rows:
+        k = code(r[1]) if len(r) > 1 else ""
+        if len(k) == 5 and k.startswith("145") and str(r[3]).strip() not in ("", "nan"):
+            if not any(c[0] == k for c in cab):
+                cab.append([k, str(r[2] or "").strip().replace(".", ""), str(r[3]).strip(), segs(r)])
+        elif k == "145" and area is None:
+            area = segs(r)
+    if not cab:
+        raise RuntimeError(f"Sheet {sh} di {os.path.basename(path)} tidak berisi cabang Area Denpasar (kode 145xx di kolom B).")
+    log(f"  {len(cab)} cabang Area Denpasar, NTB total {area[-1][0] if area else '-'}, posisi {posisi}")
+    return dict(posisi=posisi, seg=[x[0] for x in CIF_SEG], area=area, cab=cab, file=os.path.basename(path))
+
+
 def load_codes(path):
     if not os.path.exists(path):
         rows = [("REGION", "Admin Region XI")] + [(a, a.title()) for a in AREA_BY_CODE.values()]
@@ -971,7 +1006,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(REPO, "data"))
     a = ap.parse_args()
 
-    OTHER = ("USAK", "DUTA", "SENATOR", "AKUISISI EDC", "KLIK")
+    OTHER = ("USAK", "DUTA", "SENATOR", "AKUISISI EDC", "KLIK", "CIF")
     lvm_f = find_file(a.source, "LVM", exclude=OTHER)
     edc_f = find_file(a.source, "Merchant", exclude=("LVM",) + OTHER)
     atm_f = find_file(a.source, "ATM", exclude=("LVM", "Merchant", "WPR") + OTHER)
@@ -981,6 +1016,7 @@ def main():
     sen_f = find_file(a.source, "Senator", required=False)
     akq_f = find_file(a.source, "Akuisisi EDC", required=False)
     klik_f = find_file(a.source, "KLIK", required=False)
+    cif_f = find_file(a.source, "CIF", required=False)
     targets = build_targets(lvm_f)
     names = {k: v["nama"] for k, v in targets.items()}
     payload = dict(
@@ -989,7 +1025,7 @@ def main():
         sources=dict(atm=os.path.basename(atm_f), edc=os.path.basename(edc_f), lvm=os.path.basename(lvm_f), wpr=os.path.basename(wpr_f) if wpr_f else "",
                      duta=os.path.basename(duta_f) if duta_f else "", usak=os.path.basename(usak_f) if usak_f else "",
                      senator=os.path.basename(sen_f) if sen_f else "", akuisisi=os.path.basename(akq_f) if akq_f else "",
-                     klik=os.path.basename(klik_f) if klik_f else ""),
+                     klik=os.path.basename(klik_f) if klik_f else "", cif=os.path.basename(cif_f) if cif_f else ""),
         areas=sorted(set(AREA_BY_CODE.values())),
         atm=build_atm(atm_f, names),
         edc=None,
@@ -1007,6 +1043,7 @@ def main():
     payload["senator"], sen_uni = (sen if sen else (None, []))
     payload["akuisisi"] = build_akuisisi_edc(akq_f) if akq_f else None
     payload["klik"] = build_klik(klik_f) if klik_f else None
+    payload["cif"] = build_cif(cif_f) if cif_f else None
     dk, dk2 = load_data_key(a.secret)
     enc, h = encrypt(payload, [], dk)
     menc, mh = seal(dk2, merchants)

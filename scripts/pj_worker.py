@@ -1,5 +1,5 @@
 """
-Pekerja pengajuan EDC & Payment Link (dijalankan tiap menit oleh scripts/pantau_upload.py di GitHub Actions).
+Pekerja pengajuan Payment Link (dan EDC) (dijalankan tiap menit oleh scripts/pantau_upload.py di GitHub Actions).
 
 1. Kirim email dokumen pengajuan ke MTI   (pengajuan.email_status = 'antri', diantrikan admin dari dashboard)
 2. Baca balasan MTI di Gmail              (subjek berisi [PJ-....-....]; disimpan di tabel pengajuan_mti)
@@ -22,14 +22,15 @@ GMAIL_PW = re.sub(r"\s+", "", os.environ.get("GMAIL_APP_PASSWORD", ""))
 MAX_PART = 18 * 1024 * 1024            # batas lampiran per email (Gmail 25 MB setelah encoding)
 WITA = dt.timezone(dt.timedelta(hours=8))
 LBL = {
-    "formulir": "Formulir Aplikasi", "bds": "Capture BDS", "nib_sku": "NIB / SKU", "bapum": "Bapum", "ktp_pemilik": "KTP Pemilik",
+    "rekomendasi": "Surat Rekomendasi Cabang", "formulir": "Formulir Aplikasi", "bds": "Capture BDS", "nib_sku": "NIB / SKU", "bapum": "Bapum", "ktp_pemilik": "KTP Pemilik",
     "foto_lokasi": "Foto Lokasi", "npwp": "NPWP Perusahaan", "nib": "NIB", "akta": "Akta Pendirian / Perubahan Terakhir",
     "sk": "SK Pendirian / Perubahan Terakhir", "fds_pg": "FDS Payment Gateway", "overseas": "Surat Pernyataan Overseas",
     "akta_pendirian": "Akta Pendirian", "sk_pendirian": "SK Pendirian", "akta_perubahan": "Akta Perubahan Terakhir",
     "sk_perubahan": "SK Perubahan Terakhir", "sertifikat": "Sertifikat Standar", "ktp_direktur": "KTP Direktur",
     "ktp_pengurus": "KTP Pengurus", "pricelist": "Pricelist (IDR / Rp)", "invoice": "Invoice (IDR / Rp)"}
-URUT = ["formulir", "fds_pg", "overseas", "bds", "nib_sku", "bapum", "npwp", "nib", "akta", "sk", "akta_pendirian", "sk_pendirian",
+URUT = ["rekomendasi", "formulir", "fds_pg", "overseas", "bds", "nib_sku", "bapum", "npwp", "nib", "akta", "sk", "akta_pendirian", "sk_pendirian",
         "akta_perubahan", "sk_perubahan", "sertifikat", "ktp_pemilik", "ktp_direktur", "ktp_pengurus", "foto_lokasi", "pricelist", "invoice"]
+PG = {"doku": "Doku", "faspay": "Faspay", "reddot": "Reddot", "midtrans": "Midtrans"}
 _last = {"imap": 0.0, "yatim": 0.0}
 
 
@@ -63,6 +64,7 @@ def isi_email(p, docs, bagian, total):
     pr = p.get("profiles") or {}
     baris = [("Kode pengajuan", kode(p)), ("Produk", produk(p)), ("Nama merchant", p["nama_merchant"]),
              ("No. rekening", p.get("no_rek")), ("Jenis usaha sesuai NIB", p.get("jenis_usaha")), ("Kode cabang", p.get("kode_cabang")),
+             ("Payment Gateway", PG.get(p.get("pg") or "")),
              ("Izin usaha", {"ada": "Ada (NIB / SKU)", "tidak": "Tidak ada (Bapum)"}.get(p.get("izin") or "")),
              ("Diajukan oleh", f"{pr.get('nama') or '-'} (Outbranch{', ' + pr['unit_kerja'] if pr.get('unit_kerja') else ''})"),
              ("Tim Pengecekan", p.get("pemeriksa"))]

@@ -1,5 +1,6 @@
-/* Pengajuan EDC & Payment Link
- * Outbranch: mengisi data, mengupload dokumen PDF, mengirim, dan memantau status.
+/* Pengajuan Payment Link (Pengajuan EDC disembunyikan sementara, lihat EDC_ON)
+ * Outbranch: mengisi data, mengunduh template dokumen, mengisi Surat Pernyataan Overseas dari sistem,
+ * mengupload dokumen PDF, mengirim, dan memantau status. Admin mengupload template dokumen.
  * Admin TBR, Admin Ratu, Admin Raja: antrian pengajuan, Tim Pengecekan, pemeriksaan per dokumen, kirim email ke MTI,
  * balasan MTI, dan input MID. Setelah MID diisi, file dokumen dihapus dari sistem (riwayat tetap) dan performance WPR
  * merchant tampil di aplikasi Outbranch.
@@ -23,9 +24,22 @@ const STAT = [
 const TIM = ["Endri", "Intan", "Dedy"];
 const STEP_LBL = ["Masuk", "Dicek", "Selesai cek", "Ke MTI", "MID terbit"];
 const PROD = {edc:"EDC", plink:"Payment Link"};
+const EDC_ON = false;                 // Pengajuan EDC disembunyikan sementara. Ubah ke true untuk membukanya lagi.
+const FITUR = EDC_ON ? "Pengajuan EDC & Payment Link" : "Pengajuan Payment Link";
+const PRODUK_TXT = EDC_ON ? "EDC dan Payment Link" : "Payment Link";
+const PG = {doku:"Doku", faspay:"Faspay", reddot:"Reddot", midtrans:"Midtrans"};
+// template dokumen yang disediakan admin untuk Outbranch (kode sama dengan kode dokumen pengajuan)
+const TPL = [
+  {k:"rekomendasi", l:"Surat Rekomendasi Cabang", fmt:"word"},
+  {k:"formulir", l:"Formulir Aplikasi", fmt:"pdf"},
+  {k:"overseas", l:"Surat Pernyataan Overseas", fmt:"docx", isi:1},
+  ...Object.entries(PG).map(([g, n]) => ({k:"fds_pg", pg:g, l:`FDS Payment Gateway ${n}`, fmt:"pdf"})),
+  {k:"foto_lokasi", l:"Foto Lokasi", fmt:"word"}];
+const FMT = {pdf:{acc:".pdf,application/pdf", re:/\.pdf$/i, n:"PDF"}, word:{acc:".docx,.doc", re:/\.docx?$/i, n:"Word"}, docx:{acc:".docx", re:/\.docx$/i, n:"Word (.docx)"}};
+const MIME = {pdf:"application/pdf", docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc:"application/msword"};
 const JENIS = {perorangan:"Perorangan", badan:"Badan Usaha"};
 const LBL = {
-  formulir:"Formulir Aplikasi", bds:"Capture BDS", nib_sku:"NIB / SKU", bapum:"Bapum", ktp_pemilik:"KTP Pemilik", foto_lokasi:"Foto Lokasi",
+  rekomendasi:"Surat Rekomendasi Cabang", formulir:"Formulir Aplikasi", bds:"Capture BDS", nib_sku:"NIB / SKU", bapum:"Bapum", ktp_pemilik:"KTP Pemilik", foto_lokasi:"Foto Lokasi",
   npwp:"NPWP Perusahaan", nib:"NIB", akta:"Akta Pendirian / Perubahan Terakhir", sk:"SK Pendirian / Perubahan Terakhir",
   fds_pg:"FDS Payment Gateway", overseas:"Surat Pernyataan Overseas", akta_pendirian:"Akta Pendirian", sk_pendirian:"SK Pendirian",
   akta_perubahan:"Akta Perubahan Terakhir", sk_perubahan:"SK Perubahan Terakhir", sertifikat:"Sertifikat Standar", ktp_direktur:"KTP Direktur",
@@ -33,17 +47,17 @@ const LBL = {
 const AKSI = {login:"Login", buat:"Membuat pengajuan", upload:"Upload dokumen", ganti:"Ganti dokumen", "hapus dokumen":"Hapus dokumen",
   "ubah data":"Update data pengajuan", kirim:"Mengirim pengajuan", "kirim ulang":"Mengirim ulang pengajuan", status:"Status diubah admin", periksa:"Dokumen diperiksa admin",
   "tim pengecekan":"Tim Pengecekan", email:"Email ke MTI diantrikan", "email terkirim":"Email terkirim ke MTI", "email gagal":"Email ke MTI gagal",
-  "balasan mti":"Balasan dari MTI", mid:"MID diisi", "dokumen dihapus":"File dokumen dihapus dari sistem"};
+  "balasan mti":"Balasan dari MTI", mid:"MID diisi", "dokumen dihapus":"File dokumen dihapus dari sistem", "buat surat":"Membuat Surat Pernyataan Overseas"};
 const AKSI_OB = {status:"Status diperbarui", "email terkirim":"Dokumen dikirim ke MTI", mid:"MID terbit", "dokumen dihapus":"File dokumen dihapus dari sistem"};
 
 // daftar slot dokumen sesuai jenis pengajuan; urutan = urutan tampil
 function slots(p){
   const s = (k, o={}) => Object.assign({k, l:LBL[k]}, o);
-  if (p.produk === "plink") return [s("formulir"), s("fds_pg"), s("overseas"), s("akta_pendirian"), s("sk_pendirian"), s("akta_perubahan"), s("sk_perubahan"),
+  if (p.produk === "plink") return [s("rekomendasi", {tpl:1}), s("formulir", {tpl:1}), s("fds_pg", {tpl:1, pg:1}), s("overseas", {tpl:1, isi:1}), s("akta_pendirian"), s("sk_pendirian"), s("akta_perubahan"), s("sk_perubahan"),
     s("nib"), s("sertifikat", {opt:1, hint:"Jika ada"}), s("npwp"), s("ktp_direktur"), s("ktp_pengurus", {opt:1, multi:1, hint:"Jika ada. Tambahkan satu file untuk setiap pengurus."}),
     s("foto_lokasi", {tpl:1}), s("pricelist"), s("invoice")];
-  if (p.jenis === "badan") return [s("formulir"), s("npwp"), s("bds"), s("nib"), s("ktp_pemilik"), s("foto_lokasi", {tpl:1}), s("akta"), s("sk")];
-  return [s("formulir"), s("bds"), {k:"izin", l:"Izin usaha", choice:1}, s("ktp_pemilik"), s("foto_lokasi", {tpl:1})];
+  if (p.jenis === "badan") return [s("formulir", {tpl:1}), s("npwp"), s("bds"), s("nib"), s("ktp_pemilik"), s("foto_lokasi", {tpl:1}), s("akta"), s("sk")];
+  return [s("formulir", {tpl:1}), s("bds"), {k:"izin", l:"Izin usaha", choice:1}, s("ktp_pemilik"), s("foto_lokasi", {tpl:1})];
 }
 const izinKode = p => p.izin === "tidak" ? "bapum" : p.izin === "ada" ? "nib_sku" : null;
 function wajib(p){            // kode dokumen wajib (sama dengan fungsi pj_wajib di server)
@@ -113,6 +127,289 @@ function downloadFormatFoto(p){
   a.download = `Format_Foto_Lokasi_${String(p.nama_merchant || "Merchant").replace(/[^\w]+/g, "_").slice(0, 40)}.doc`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+
+/* ------------------------------------------------------------------ template dokumen (diupload admin) */
+let TPLS = null;
+const tplKey = (k, pg) => k + (pg ? ":" + pg : "");
+async function loadTpl(force){
+  if (TPLS && !force) return TPLS;
+  try { const r = await sb("/rest/v1/pj_template?select=*"); TPLS = {}; (r || []).forEach(t => TPLS[tplKey(t.kode, t.pg)] = t); }
+  catch(e){ TPLS = TPLS || {}; }
+  return TPLS;
+}
+const tplOf = (k, pg) => TPLS && TPLS[tplKey(k, pg)];
+const tplPath = path => `/storage/v1/object/pj_template/${enc(path)}`;
+const getTpl = path => raw(`/storage/v1/object/authenticated/pj_template/${enc(path)}`).then(r => r.blob());
+const delTplFile = path => raw(`/storage/v1/object/pj_template`, {method:"DELETE", headers:{"Content-Type":"application/json"}, body:JSON.stringify({prefixes:[path]})}).catch(() => {});
+function tplHint(s){
+  if (s.isi) return "Isi data surat dari sistem: Word dan PDF-nya dibuat otomatis. Bisa juga download template kosong.";
+  if (s.pg) return "Pilih Payment Gateway, download template FDS-nya, isi, lalu upload sebagai PDF.";
+  const t = TPL.find(x => x.k === s.k);
+  return t && t.fmt === "pdf" ? "Download template, isi, lalu upload sebagai PDF." : "Download template Word, isi, simpan sebagai PDF, lalu upload.";
+}
+function saveBlob(blob, name){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const safeNm = s => String(s || "Merchant").replace(/[^\w]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "Merchant";
+async function dlTpl(k, p, btn){
+  const pg = k === "fds_pg" ? p.pg : "";
+  if (k === "fds_pg" && !pg) { alert("Pilih Payment Gateway dulu, lalu download template FDS-nya."); return; }
+  const old = btn ? btn.innerHTML : ""; if (btn) { btn.disabled = true; btn.textContent = "Mengunduh…"; }
+  try {
+    await loadTpl(true);
+    const t = tplOf(k, pg);
+    if (t) saveBlob(await getTpl(t.path), t.nama_file || `${LBL[k]}.${t.path.split(".").pop()}`);
+    else if (k === "foto_lokasi") downloadFormatFoto(p);
+    else if (k === "overseas") saveBlob(await ovDefault(), "Template_Surat_Pernyataan_Overseas.docx");
+    else alert(`Template ${k === "fds_pg" ? `FDS Payment Gateway ${PG[pg]}` : LBL[k]} belum disediakan admin. Hubungi Admin TBR.`);
+  } catch(e){ alert("Template tidak bisa diunduh: " + e.message); }
+  if (btn) { btn.disabled = false; btn.innerHTML = old; }
+}
+
+/* ------------------------------------------------------------------ Surat Pernyataan Overseas: isi otomatis dari sistem */
+const LIB = {
+  jszip:"https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
+  docx:"https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js",
+  h2c:"https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js",
+  jspdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
+  ovdef:"assets/tpl_overseas.js?v=1"};
+const LIBP = {};
+const loadLib = k => LIBP[k] || (LIBP[k] = new Promise((ok, no) => {
+  const sc = document.createElement("script"); sc.src = LIB[k]; sc.async = true;
+  if (/^https:/.test(LIB[k])) sc.crossOrigin = "anonymous";
+  sc.onload = ok; sc.onerror = () => { delete LIBP[k]; sc.remove(); no(new Error("Komponen pembuat dokumen gagal dimuat. Periksa koneksi internet lalu coba lagi.")); };
+  document.head.appendChild(sc);
+}));
+async function ovDefault(){            // template bawaan: Surat Pernyataan Overseas yang diberikan TBR
+  if (!window.TPL_OVERSEAS) await loadLib("ovdef");
+  const b = atob(window.TPL_OVERSEAS), u = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  return new Blob([u], {type:MIME.docx});
+}
+async function ovTemplate(){ await loadTpl(true); const t = tplOf("overseas"); return t ? getTpl(t.path) : ovDefault(); }
+const tglID = iso => new Date(iso + "T00:00:00").toLocaleDateString("id-ID", {day:"numeric", month:"long", year:"numeric"});
+const cabNm = s => String(s || "").toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace(/\b(Kc|Kcp|Kk)\b/g, m => m.toUpperCase());
+
+// isi template Word: titik-titik yang diberi komentar Word diisi sesuai komentarnya
+// (Nama Direktur, Nama Cabang, Nama Perusahaan / PT, Tempat, Tanggal Bulan Tahun); titik-titik tanpa komentar diisi nama PT.
+const DOTS = /[.…]{3,}/g;
+const WNS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+function ovVal(lbl, v){
+  if (/tempat|tanggal|tgl/i.test(lbl)) return {tt:1};
+  if (/direktur|bertanda/i.test(lbl)) return v.dir;
+  if (/cabang/i.test(lbl)) return v.cab;
+  if (/perusahaan|\bpt\b|merchant|badan usaha/i.test(lbl)) return v.pt;
+  return null;
+}
+function replaceIn(nodes, fn){          // ganti teks lintas beberapa w:t tanpa merusak format run
+  const txt = nodes.map(n => n.textContent), orig = txt.map(t => t.length), off = [];
+  let o = 0; orig.forEach(l => { off.push(o); o += l; });
+  const reps = fn(txt.join("")); if (!reps.length) return;
+  for (const r of reps.slice().reverse()) {
+    let put = false;
+    for (let i = 0; i < nodes.length; i++) {
+      const ns = off[i], ne = ns + orig[i], a = Math.max(r.s, ns), b = Math.min(r.e, ne);
+      if (a > b || (a === b && !(r.s === r.e && r.s >= ns && r.s <= ne))) continue;
+      const v = put ? "" : r.v; put = true;
+      txt[i] = txt[i].slice(0, a - ns) + v + txt[i].slice(b - ns);
+    }
+  }
+  nodes.forEach((n, i) => { if (n.textContent !== txt[i]) { n.textContent = txt[i]; n.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve"); } });
+}
+async function fillDocx(src, v){
+  await loadLib("jszip");
+  const zip = await window.JSZip.loadAsync(src);
+  const dx = zip.file("word/document.xml"); if (!dx) throw new Error("Template bukan file Word .docx yang valid.");
+  const P = new DOMParser(), doc = P.parseFromString(await dx.async("string"), "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error("Isi template Word tidak bisa dibaca.");
+  const cm = {}, cf = zip.file("word/comments.xml");
+  if (cf) { const cd = P.parseFromString(await cf.async("string"), "application/xml");
+    for (const c of cd.getElementsByTagNameNS(WNS, "comment")) cm[c.getAttributeNS(WNS, "id")] = c.textContent.trim(); }
+  // kelompokkan teks: per komentar, atau per potongan paragraf di luar komentar
+  const groups = new Map(), act = [];
+  let par = 0, seg = 0;
+  for (const e of [...doc.getElementsByTagNameNS(WNS, "*")]) {
+    const n = e.localName, id = e.getAttributeNS(WNS, "id");
+    if (n === "commentRangeStart") { act.push(id); seg++; }
+    else if (n === "commentRangeEnd") { const i = act.lastIndexOf(id); if (i >= 0) act.splice(i, 1); seg++; }
+    else if (n === "p") { par++; seg++; }
+    else if (n === "t") {
+      const c = act[act.length - 1], key = c != null ? "c" + c : `p${par}_${seg}`;
+      if (!groups.has(key)) groups.set(key, {c, nodes:[]});
+      groups.get(key).nodes.push(e);
+    }
+  }
+  for (const g of groups.values()) {
+    const lbl = g.c != null ? cm[g.c] || "" : null, val = lbl == null ? v.pt : ovVal(lbl, v);
+    if (val == null) continue;
+    replaceIn(g.nodes, all => {
+      const m = [...all.matchAll(DOTS)].map(x => ({s:x.index, e:x.index + x[0].length}));
+      if (val.tt) {
+        if (m.length >= 2) return [{...m[0], v:v.tempat}, {...m[m.length - 1], v:v.tgl}, ...m.slice(1, -1).map(x => ({...x, v:""}))].sort((a, b) => a.s - b.s);
+        return m.length ? [{...m[0], v:`${v.tempat}, ${v.tgl}`}] : [{s:0, e:all.length, v:`${v.tempat}, ${v.tgl}`}];
+      }
+      if (m.length) return m.map(x => ({...x, v:val}));
+      return g.c != null && all.trim() ? [{s:0, e:all.length, v:val}] : [];
+    });
+  }
+  // hapus komentar agar dokumen bersih
+  for (const n of ["commentRangeStart", "commentRangeEnd"]) [...doc.getElementsByTagNameNS(WNS, n)].forEach(e => e.remove());
+  [...doc.getElementsByTagNameNS(WNS, "commentReference")].forEach(e => { const r = e.parentNode; (r && r.localName === "r" ? r : e).remove(); });
+  const parts = Object.keys(zip.files).filter(f => /^word\/comments[^/]*\.xml$/i.test(f));
+  parts.forEach(f => zip.remove(f));
+  const rel = zip.file("word/_rels/document.xml.rels");
+  if (rel) zip.file("word/_rels/document.xml.rels", (await rel.async("string")).replace(/<Relationship\b[^>]*Target="comments[^"]*"[^>]*\/>/gi, ""));
+  const ct = zip.file("[Content_Types].xml");
+  if (ct) zip.file("[Content_Types].xml", (await ct.async("string")).replace(/<Override\b[^>]*PartName="\/word\/comments[^"]*"[^>]*\/>/gi, ""));
+  // ukuran halaman untuk PDF (twip)
+  const sp = [...doc.getElementsByTagNameNS(WNS, "sectPr")].pop(), at = (el, a, d) => el ? +(el.getAttributeNS(WNS, a) || d) : d;
+  const sz = sp && sp.getElementsByTagNameNS(WNS, "pgSz")[0], mg = sp && sp.getElementsByTagNameNS(WNS, "pgMar")[0];
+  const page = {w:at(sz, "w", 11906), h:at(sz, "h", 16838), mt:Math.abs(at(mg, "top", 1440)), mb:Math.abs(at(mg, "bottom", 1440))};
+  let xml = new XMLSerializer().serializeToString(doc);
+  if (!/^<\?xml/.test(xml)) xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + xml;
+  zip.file("word/document.xml", xml);
+  return {blob:await zip.generateAsync({type:"blob", mimeType:MIME.docx, compression:"DEFLATE"}), page};
+}
+// Word -> PDF di browser: tampilkan dokumen, foto per halaman, susun menjadi PDF
+async function docxToPdf(d){
+  await loadLib("jszip"); await Promise.all([loadLib("docx"), loadLib("h2c"), loadLib("jspdf")]);
+  const pg = d.page, wrap = document.createElement("div"), host = document.createElement("div");
+  wrap.className = "ov-render"; wrap.setAttribute("aria-hidden", "true"); wrap.appendChild(host); document.body.appendChild(wrap);
+  try {
+    await window.docx.renderAsync(d.blob, host, null, {inWrapper:false, ignoreHeight:true, breakPages:true, renderHeaders:true, renderFooters:true, renderComments:false, experimental:true});
+    await (document.fonts ? document.fonts.ready : null);
+    const secs = [...host.querySelectorAll("section.docx")]; if (!secs.length) throw new Error("Dokumen kosong.");
+    const W = pg.w / 20, H = pg.h / 20;
+    const pdf = new window.jspdf.jsPDF({unit:"pt", format:[W, H], orientation:W > H ? "l" : "p", compress:true});
+    let first = true;
+    for (const sec of secs) {
+      sec.style.paddingTop = sec.style.paddingBottom = "0"; sec.style.minHeight = "0"; sec.style.marginBottom = "0"; sec.style.boxShadow = "none";
+      const cv = await window.html2canvas(sec, {scale:2, backgroundColor:"#ffffff", logging:false, scrollX:0, scrollY:0,
+        onclone:(cd) => { const w = cd.querySelector(".ov-render"); if (w) w.style.cssText = "position:absolute;left:0;top:0;opacity:1;overflow:visible;width:auto;height:auto"; }});
+      const k = cv.width / pg.w, step = Math.floor((pg.h - pg.mt - pg.mb) * k);
+      const ctx = cv.getContext("2d", {willReadFrequently:true});
+      const white = y => { const r = ctx.getImageData(0, y, cv.width, 1).data; for (let i = 0; i < r.length; i += 12) if (r[i] < 235 || r[i+1] < 235 || r[i+2] < 235) return false; return true; };
+      let y = 0;
+      while (y < cv.height) {
+        let end = Math.min(cv.height, y + step);
+        if (end < cv.height) { let c = end; while (c > y + step * 0.7 && !white(c)) c--; if (c > y + step * 0.7) end = c; }
+        const h = end - y; if (h < 4) break;
+        let blank = true; for (let r = y; r < end && blank; r += 3) blank = white(r);
+        if (!blank || first) {
+          const pc = document.createElement("canvas"); pc.width = cv.width; pc.height = h;
+          const px = pc.getContext("2d"); px.fillStyle = "#fff"; px.fillRect(0, 0, pc.width, h); px.drawImage(cv, 0, y, cv.width, h, 0, 0, cv.width, h);
+          if (!first) pdf.addPage([W, H], W > H ? "l" : "p");
+          pdf.addImage(pc.toDataURL("image/jpeg", 0.9), "JPEG", 0, pg.mt / 20, W, h / k / 20); first = false;
+        }
+        y = end;
+      }
+    }
+    return pdf.output("blob");
+  } finally { wrap.remove(); }
+}
+async function openOverseas(p, edit){
+  const today = new Date().toLocaleDateString("en-CA", {timeZone:"Asia/Makassar"});
+  const v = Object.assign({pt:p.nama_merchant || "", dir:"", cab:"", tempat:"", tgl:today}, p.ov || {});
+  if (!v.cab && p.kode_cabang) { try { const r = await sb(`/rest/v1/cabang?kode=eq.${encodeURIComponent(p.kode_cabang)}&select=nama`); if (r && r[0]) v.cab = cabNm(r[0].nama); } catch(e){} }
+  const f = (id, k, lbl, attrs, hint) => `<div><label for="${id}">${lbl}</label><input id="${id}" data-ov="${k}" value="${esc(v[k] || "")}" ${attrs}>${hint ? `<small class="ob-hint">${hint}</small>` : ""}</div>`;
+  T.dlgOpen("Isi Surat Pernyataan Overseas", `${kodePj(p)}, ${p.nama_merchant}`, `<form id="ovF" class="rs-form ob-form ov-form" novalidate>
+    <p class="ob-hint">Isian ini menggantikan titik-titik di surat. Titik-titik tanpa keterangan diisi nama perusahaan.</p>
+    ${f("ovPt", "pt", "Nama perusahaan (PT)", `required maxlength="150" autocomplete="off"`, "Tulis lengkap, mis. PT Maju Bersama Sejahtera.")}
+    ${f("ovDir", "dir", "Nama direktur", `required maxlength="100" autocomplete="off"`)}
+    ${f("ovCab", "cab", "Nama cabang Bank Mandiri", `required maxlength="100" autocomplete="off"`, "Cabang pada Perjanjian Kerjasama dengan perusahaan.")}
+    <div class="ov-2">${f("ovTempat", "tempat", "Tempat", `required maxlength="60" autocomplete="off" placeholder="Mis. Denpasar"`)}${f("ovTgl", "tgl", "Tanggal surat", `type="date" required`)}</div>
+    <p class="ob-err" id="ovErr" role="alert"></p>
+    <div class="ov-acts"><button class="ob-btn pri" type="submit">Download PDF</button><button class="ob-btn" type="button" data-act="word">Download Word</button>
+      ${edit ? `<button class="ob-btn" type="button" data-act="pakai">Simpan PDF ke pengajuan</button>` : ""}</div>
+    <small class="ob-hint">Bila surat perlu tanda tangan direktur, download PDF atau Word, tanda tangani, lalu upload hasil scan-nya di dokumen Surat Pernyataan Overseas.</small></form>`);
+  const form = $("ovF"), err = $("ovErr");
+  const read = () => { const o = {}; form.querySelectorAll("[data-ov]").forEach(i => o[i.dataset.ov] = i.value.trim()); return o; };
+  const go = async act => {
+    const o = read(); err.className = "ob-err"; err.textContent = "";
+    const miss = [["pt", "nama perusahaan"], ["dir", "nama direktur"], ["cab", "nama cabang"], ["tempat", "tempat"], ["tgl", "tanggal"]].filter(([k]) => !o[k]).map(x => x[1]);
+    if (miss.length) { err.textContent = "Lengkapi " + miss.join(", ") + "."; return; }
+    const bs = [...form.querySelectorAll("button")]; bs.forEach(b => b.disabled = true);
+    try {
+      if (edit && JSON.stringify(o) !== JSON.stringify(p.ov || {})) { await sb(`/rest/v1/pengajuan?id=eq.${p.id}`, {method:"PATCH", headers:{Prefer:"return=minimal"}, body:{ov:o}}); p.ov = o; }
+      err.textContent = "Menyiapkan surat…";
+      const d = await fillDocx(await ovTemplate(), {pt:o.pt, dir:o.dir, cab:o.cab, tempat:o.tempat, tgl:tglID(o.tgl)});
+      const nm = `Surat_Pernyataan_Overseas_${safeNm(o.pt)}`;
+      if (act === "word") { saveBlob(d.blob, nm + ".docx"); logPj("buat surat", "Download Word", p.id); err.className = "ob-err ok"; err.textContent = "File Word sudah diunduh."; }
+      else {
+        err.textContent = "Membuat PDF…";
+        const pdf = await docxToPdf(d);
+        if (act === "pakai") {
+          err.textContent = "Mengupload PDF ke pengajuan…";
+          await uploadDoc(p, "overseas", 0, new File([pdf], nm + ".pdf", {type:"application/pdf"}));
+          T.dlgClose(); renderOb(); return;
+        }
+        saveBlob(pdf, nm + ".pdf"); logPj("buat surat", "Download PDF", p.id); err.className = "ob-err ok"; err.textContent = "File PDF sudah diunduh.";
+      }
+    } catch(e){ console.error(e); err.className = "ob-err"; err.textContent = "Gagal membuat surat: " + errMsg(e); }
+    bs.forEach(b => b.disabled = false);
+  };
+  form.onsubmit = e => { e.preventDefault(); go("pdf"); };
+  form.querySelectorAll("button[data-act]").forEach(b => b.onclick = () => go(b.dataset.act));
+}
+
+/* ---- admin: kelola template dokumen */
+function drawTplAdm(box){
+  if (!box) return;
+  const n = TPL.filter(d => tplOf(d.k, d.pg)).length;
+  if ($("pjTplN")) $("pjTplN").textContent = `${n} dari ${TPL.length} template diupload`;
+  box.innerHTML = `<p class="note">Template di sini bisa diunduh Outbranch dari halaman pengajuan Payment Link, di dokumen yang sama. Maksimal ${MAX_MB} MB per file. Mengganti template tidak mengubah dokumen yang sudah diupload Outbranch.</p>
+    <div class="tbl-wrap"><table class="pj-tbl pj-tpl"><thead><tr><th>Dokumen</th><th>Format</th><th>File template</th><th>Diupload</th><th><span class="sr">Aksi</span></th></tr></thead><tbody>
+    ${TPL.map((d, i) => { const t = tplOf(d.k, d.pg);
+      return `<tr><td><b>${esc(d.l)}</b>${d.isi ? `<small class="pj-sub">Diisi otomatis dari sistem. Tandai isian titik-titik dengan komentar Word: Nama Direktur, Nama Cabang, Nama Perusahaan / PT, atau Tempat, Tanggal Bulan Tahun. Titik-titik tanpa komentar diisi nama PT.</small>` : ""}</td>
+        <td>${esc(FMT[d.fmt].n)}</td>
+        <td>${t ? `<button class="ob-link pj-tdl" data-tdl="${i}">${esc(t.nama_file || "template")}</button><small class="pj-sub">${fKB(t.ukuran)}</small>`
+          : d.k === "overseas" ? `<button class="ob-link pj-tdl" data-tdl="${i}">Template bawaan sistem</button><small class="pj-sub">Surat Pernyataan Overseas dari TBR</small>`
+          : d.k === "foto_lokasi" ? `<span class="pj-sub">Memakai format bawaan sistem</span>` : `<span class="pj-mt bad">Belum ada</span>`}</td>
+        <td>${t ? `${fT(t.uploaded_at)}${t.uploaded_by ? `<small class="pj-sub">${esc(t.uploaded_by)}</small>` : ""}` : "–"}</td>
+        <td class="pj-tpl-act"><button class="btn-sm ${t ? "" : "pri"}" data-tup="${i}">${t ? "Ganti" : "Upload"}</button>${t ? `<button class="btn-sm" data-tdel="${i}">Hapus</button>` : ""}<input type="file" hidden data-tin="${i}" accept="${FMT[d.fmt].acc}"></td></tr>`; }).join("")}
+    </tbody></table></div><p class="ob-err" id="pjTplMsg" role="alert"></p>`;
+  const msg = $("pjTplMsg"), say = (t, ok) => { msg.className = "ob-err" + (ok ? " ok" : ""); msg.textContent = t; };
+  const P = $("pjTplP"); if (P) P.ontoggle = () => { AD.tplOpen = P.open; };
+  box.querySelectorAll("[data-tdl]").forEach(b => b.onclick = async () => {
+    const d = TPL[+b.dataset.tdl], t = tplOf(d.k, d.pg);
+    try { if (t) saveBlob(await getTpl(t.path), t.nama_file || "template"); else saveBlob(await ovDefault(), "Template_Surat_Pernyataan_Overseas.docx"); }
+    catch(e){ say("Gagal mengunduh: " + e.message); }
+  });
+  box.querySelectorAll("[data-tup]").forEach(b => b.onclick = () => box.querySelector(`[data-tin="${b.dataset.tup}"]`).click());
+  box.querySelectorAll("[data-tin]").forEach(inp => inp.onchange = async () => {
+    const file = inp.files[0]; inp.value = ""; if (!file) return;
+    const d = TPL[+inp.dataset.tin];
+    say(`Mengupload ${file.name}…`, true);
+    try { await upTpl(d, file); await loadTpl(true); drawTplAdm(box); say(`Template ${d.l} tersimpan.`, true); }
+    catch(e){ say("Gagal mengupload: " + e.message); }
+  });
+  box.querySelectorAll("[data-tdel]").forEach(b => b.onclick = async () => {
+    const d = TPL[+b.dataset.tdel], t = tplOf(d.k, d.pg);
+    if (!t || !confirm(`Hapus template ${d.l} (${t.nama_file})?${d.k === "overseas" ? " Surat akan kembali memakai template bawaan sistem." : ""}`)) return;
+    try { await sb(`/rest/v1/pj_template?kode=eq.${d.k}&pg=eq.${d.pg || ""}`, {method:"DELETE"}); await delTplFile(t.path);
+          T.logAct("hapus template pengajuan", d.l); await loadTpl(true); drawTplAdm(box); say(`Template ${d.l} dihapus.`, true); }
+    catch(e){ say("Gagal menghapus: " + errMsg(e)); }
+  });
+}
+async function upTpl(d, file){
+  const f = FMT[d.fmt], ext = (file.name.split(".").pop() || "").toLowerCase();
+  if (!f.re.test(file.name)) throw new Error(`Template ${d.l} harus berformat ${f.n}.`);
+  if (!file.size) throw new Error("File kosong.");
+  if (file.size > MAX_MB * 1048576) throw new Error(`Ukuran file maksimal ${MAX_MB} MB. File ini ${fKB(file.size)}.`);
+  if (d.isi) {                         // pastikan template bisa diisi otomatis
+    try { await fillDocx(file, {pt:"PT Contoh", dir:"Nama Direktur", cab:"Cabang", tempat:"Denpasar", tgl:tglID("2026-12-10")}); }
+    catch(e){ throw new Error("File Word tidak bisa dibaca sistem. Buka di Word lalu simpan ulang sebagai .docx."); }
+  }
+  const path = `${d.k}${d.pg ? "-" + d.pg : ""}/${Date.now()}.${ext}`, old = tplOf(d.k, d.pg);
+  try { await raw(tplPath(path), {method:"POST", headers:{"Content-Type":MIME[ext] || "application/octet-stream", "x-upsert":"false"}, body:file}); }
+  catch(e){ throw new Error(/PDF|format/i.test(e.message) ? `Format file tidak diterima. Gunakan ${f.n}.` : e.message); }
+  try { await sb("/rest/v1/pj_template?on_conflict=kode,pg", {method:"POST", headers:{Prefer:"resolution=merge-duplicates,return=minimal"},
+          body:{kode:d.k, pg:d.pg || "", path, nama_file:file.name.slice(0, 200), ukuran:file.size}}); }
+  catch(e){ await delTplFile(path); throw new Error(errMsg(e)); }
+  if (old && old.path !== path) await delTplFile(old.path);
+  T.logAct("upload template pengajuan", `${d.l}: ${file.name}`);
 }
 
 /* ================================================================== OUTBRANCH */
@@ -200,8 +497,8 @@ function drawHome(el){
       <button data-flt="perbaikan" class="${n("perbaikan") ? "warn" : ""}"><b>${n("perbaikan")}</b><span>Perlu perbaikan</span></button>
       <button data-flt="selesai" class="${n("selesai") ? "good" : ""}"><b>${n("selesai")}</b><span>MID terbit</span></button>
     </div>
-    ${tutup ? `<div class="ob-card ob-soon"><b>Pengajuan EDC &amp; Payment Link dibuka 1 Januari 2027</b><p>Mulai tanggal itu Anda bisa mengajukan EDC dan Payment Link dari aplikasi ini. Sementara ini, menu Cari Merchant tetap bisa dipakai.</p></div>`
-      : `<button class="ob-cta" id="obNew"><span><b>Ajukan EDC atau Payment Link</b><small>Isi data merchant dan upload dokumen PDF</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`}
+    ${tutup ? `<div class="ob-card ob-soon"><b>${esc(FITUR)} dibuka 1 Januari 2027</b><p>Mulai tanggal itu Anda bisa mengajukan ${PRODUK_TXT} dari aplikasi ini. Sementara ini, menu Cari Merchant tetap bisa dipakai.</p></div>`
+      : `<button class="ob-cta" id="obNew"><span><b>Ajukan ${EDC_ON ? "EDC atau Payment Link" : "Payment Link"}</b><small>Isi data merchant dan upload dokumen PDF</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`}
     <div class="ob-sec-title"><h2 class="ob-h2">Pengajuan saya <span>${list.length}</span></h2></div>
     ${list.length ? `<div class="ob-chips" role="tablist" aria-label="Saring pengajuan">${Object.entries(OB_F).map(([k, [l]]) => `<button role="tab" aria-selected="${OB.flt === k}" class="${OB.flt === k ? "on" : ""}" data-flt="${k}">${esc(l)}<span>${n(k)}</span></button>`).join("")}</div>` : ""}
     ${rows.length ? `<div class="ob-list">${rows.map(cardPj).join("")}</div>`
@@ -250,12 +547,13 @@ function tlItem(l, inDetail){
 
 /* ---- buat pengajuan baru */
 function drawNew(el){
-  if (!buka()) { el.innerHTML = obHead("Ajukan", "") + `<div class="ob-card ob-soon"><b>Dibuka 1 Januari 2027</b><p>Pengajuan EDC &amp; Payment Link belum bisa dibuat sebelum tanggal tersebut.</p></div>`; return; }
+  if (!buka()) { el.innerHTML = obHead("Ajukan", "") + `<div class="ob-card ob-soon"><b>Dibuka 1 Januari 2027</b><p>${esc(FITUR)} belum bisa dibuat sebelum tanggal tersebut.</p></div>`; return; }
   const d = OB.draft;
-  el.innerHTML = obHead("Ajukan EDC atau Payment Link", "Langkah 1 dari 2: pilih produk dan isi data merchant", "home") + `
+  el.innerHTML = obHead(EDC_ON ? "Ajukan EDC atau Payment Link" : "Ajukan Payment Link", EDC_ON ? "Langkah 1 dari 2: pilih produk dan isi data merchant" : "Langkah 1 dari 2: isi data merchant", "home") + `
     <form class="ob-card ob-form" id="obForm" novalidate>
-      <label for="obProd">Produk yang diajukan</label>
-      <select id="obProd" required><option value="">Pilih produk</option><option value="edc">EDC</option><option value="plink">Payment Link</option></select>
+      ${EDC_ON ? `<label for="obProd">Produk yang diajukan</label>
+      <select id="obProd" required><option value="">Pilih produk</option><option value="edc">EDC</option><option value="plink">Payment Link</option></select>`
+      : `<input type="hidden" id="obProd" value="plink">`}
       <div id="obJenisW" hidden><label for="obJenis">Jenis pemilik usaha</label>
         <select id="obJenis"><option value="">Pilih jenis</option><option value="perorangan">Perorangan</option><option value="badan">Badan Usaha</option></select></div>
       <div id="obFields"></div>
@@ -263,7 +561,7 @@ function drawNew(el){
       <button class="ob-btn pri" id="obNext" type="submit" disabled>Lanjut ke upload dokumen</button>
     </form>
     <div class="ob-card ob-docs-pre" id="obPre" hidden></div>`;
-  $("obProd").value = d.produk || ""; $("obJenis").value = d.jenis || "";
+  $("obProd").value = EDC_ON ? d.produk || "" : "plink"; $("obJenis").value = d.jenis || "";
   const fields = () => {
     const p = $("obProd").value, j = $("obJenis").value;
     d.produk = p; d.jenis = j;
@@ -279,7 +577,7 @@ function drawNew(el){
     if (p && (p !== "edc" || j)) {
       const sl = slots({produk:p, jenis:j || null});
       pre.hidden = false;
-      pre.innerHTML = `<h3>Dokumen yang perlu disiapkan (PDF)</h3><ol class="ob-prelist">${sl.map(s => `<li>${s.choice ? "Izin usaha: NIB / SKU, atau Bapum bila tidak ada izin usaha" : esc(s.l)}${s.opt ? ` <em>${esc(s.hint || "Opsional")}</em>` : ""}</li>`).join("")}</ol>`;
+      pre.innerHTML = `<h3>Dokumen yang perlu disiapkan (PDF)</h3>${p === "plink" ? `<p class="ob-hint">Template Surat Rekomendasi Cabang, Formulir Aplikasi, FDS Payment Gateway, dan Foto Lokasi bisa diunduh di langkah berikutnya. Surat Pernyataan Overseas bisa diisi langsung dari sistem.</p>` : ""}<ol class="ob-prelist">${sl.map(s => `<li>${s.choice ? "Izin usaha: NIB / SKU, atau Bapum bila tidak ada izin usaha" : esc(s.l)}${s.opt ? ` <em>${esc(s.hint || "Opsional")}</em>` : ""}</li>`).join("")}</ol>`;
     } else pre.hidden = true;
     check();
   };
@@ -311,10 +609,12 @@ function drawNew(el){
 function drawDetail(el, p){
   const edit = p.status === 0 || p.status === 3;
   const w = wajib(p), ada = w.filter(k => docsOf(p, k).length).length;
+  const noPg = p.produk === "plink" && !p.pg, siap = ada === w.length && !noPg;
   const bad = (p.pengajuan_dok || []).filter(d => d.ok === false);
   const logs = OB.logs.filter(l => l.pengajuan_id === p.id);
   const info = [["Produk", prodLbl(p)], ["Nama merchant", p.nama_merchant], p.produk === "plink" ? ["No. rekening", p.no_rek] : null,
     p.produk === "plink" ? ["Jenis usaha sesuai NIB", p.jenis_usaha] : null, ["Kode cabang", p.kode_cabang],
+    p.produk === "plink" ? ["Payment Gateway", PG[p.pg] || "Belum dipilih"] : null,
     ["Dibuat", fT(p.created_at)], ["Dikirim", fT(p.submitted_at)], ["Update terakhir", fT(p.updated_at)]].filter(Boolean);
   el.innerHTML = obHead(p.nama_merchant, `${kodePj(p)}, ${esc(prodLbl(p))}`, "home") + `
     <section class="ob-card ob-status st-${STAT[p.status].c}">
@@ -337,14 +637,22 @@ function drawDetail(el, p){
       <div class="ob-docs">${slots(p).map((s, i) => docSlot(p, s, i + 1, edit)).join("")}</div>
     </section>
     ${edit ? `<div class="ob-submit"><p id="obSubMsg" class="ob-err" role="alert"></p>
-      <button class="ob-btn pri" id="obSend" ${ada < w.length ? "disabled" : ""}>${p.status === 3 ? "Kirim ulang pengajuan" : "Kirim pengajuan"}</button>
+      <button class="ob-btn pri" id="obSend" ${siap ? "" : "disabled"}>${p.status === 3 ? "Kirim ulang pengajuan" : "Kirim pengajuan"}</button>
       ${ada < w.length ? `<p class="ob-hint">Lengkapi ${w.length - ada} dokumen wajib lagi untuk bisa mengirim.</p>` : ""}
+      ${noPg ? `<p class="ob-hint">Pilih Payment Gateway di dokumen FDS Payment Gateway.</p>` : ""}
       ${p.status === 0 ? `<button class="ob-link danger" id="obDel">Hapus draf</button>` : ""}</div>` : ""}
     <section class="ob-card"><h3>Riwayat</h3>${logs.length ? `<ol class="ob-tl">${logs.map(l => tlItem(l, true)).join("")}</ol>` : `<p class="note">Belum ada riwayat.</p>`}</section>`;
   wireBack(el);
   el.querySelectorAll("[data-view]").forEach(b => b.onclick = () => openPdf((p.pengajuan_dok || []).find(d => d.id === +b.dataset.view)));
-  el.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => downloadFormatFoto(p));
+  el.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => dlTpl(b.dataset.tpl, p, b));
+  el.querySelectorAll("[data-isi]").forEach(b => b.onclick = () => openOverseas(p, edit));
   if (!edit) return;
+  el.querySelectorAll("select[data-pg]").forEach(sl => sl.onchange = async () => {
+    sl.disabled = true;
+    try { await sb(`/rest/v1/pengajuan?id=eq.${p.id}`, {method:"PATCH", headers:{Prefer:"return=minimal"}, body:{pg:sl.value || null}});
+          await logPj("ubah data", sl.value ? `Payment Gateway: ${PG[sl.value]}` : "Payment Gateway dikosongkan", p.id); renderOb(); }
+    catch(e){ sl.disabled = false; alert("Gagal menyimpan: " + errMsg(e)); }
+  });
   el.querySelectorAll("input[type=file][data-k]").forEach(inp => inp.onchange = async () => {
     const f = inp.files[0]; inp.value = ""; if (!f) return;
     const slot = inp.closest(".ob-doc"), msg = slot.querySelector(".ob-doc-msg");
@@ -392,7 +700,10 @@ function fileRow(d, edit, u){
 }
 function docSlot(p, s, no, edit){
   const fin = (k, u) => edit ? `<input type="file" accept="application/pdf,.pdf" data-k="${k}" data-u="${u}" hidden>` : "";
-  const tpl = s.tpl ? `<button class="ob-sm tpl" data-tpl="1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download format</button>` : "";
+  const tpl = s.tpl ? `<button class="ob-sm tpl" data-tpl="${s.k}" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>${s.isi ? "Template kosong" : "Download template"}</button>` : "";
+  const pgSel = s.pg ? `<label class="ob-pg"><span>Payment Gateway</span><select data-pg ${edit ? "" : "disabled"} aria-label="Payment Gateway"><option value="">Pilih PG</option>${Object.entries(PG).map(([k, n]) => `<option value="${k}" ${p.pg === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>` : "";
+  const isi = s.isi ? `<button class="ob-sm tpl isi" data-isi="1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>Isi surat dari sistem</button>` : "";
+  const tools = s.tpl ? `<p class="ob-hint">${esc(tplHint(s))}</p><div class="ob-doc-act ob-tools">${pgSel}${isi}${tpl}</div>` : "";
   if (s.choice){
     const k = izinKode(p), ds = k ? docsOf(p, k) : [];
     return `<div class="ob-doc ${ds.length ? "has" : ""}"><div class="ob-doc-h"><span class="ob-no">${no}</span><b>Izin usaha</b><span class="ob-tag">Wajib</span></div>
@@ -413,9 +724,8 @@ function docSlot(p, s, no, edit){
   }
   const d = ds[0];
   return `<div class="ob-doc ${d ? "has" : ""} ${d && d.ok === false ? "bad" : ""}"><div class="ob-doc-h"><span class="ob-no">${no}</span><b>${esc(s.l)}</b><span class="ob-tag ${s.opt ? "opt" : ""}">${s.opt ? esc(s.hint || "Opsional") : "Wajib"}</span></div>
-    ${s.tpl ? `<p class="ob-hint">Klik Download untuk mengambil format, isi fotonya, lalu upload sebagai PDF.</p>` : ""}
-    ${d ? fileRow(d, edit, 0) : `<div class="ob-doc-act">${edit ? `<button class="ob-up" data-pick="0">Upload PDF</button>` : `<p class="note">Belum diupload</p>`}${tpl}</div>`}
-    ${d && s.tpl ? `<div class="ob-doc-act">${tpl}</div>` : ""}
+    ${tools}
+    ${d ? fileRow(d, edit, 0) : `<div class="ob-doc-act">${edit ? `<button class="ob-up" data-pick="0">Upload PDF</button>` : `<p class="note">Belum diupload</p>`}</div>`}
     ${fin(s.k, 0)}<p class="ob-doc-msg"></p></div>`;
 }
 async function uploadDoc(p, kode, urut, file){
@@ -467,11 +777,11 @@ function drawAkun(el){
     <section class="ob-card ob-me">${T.avatarHtml(u.foto, u.nama, "lg")}<div><b>${esc(u.nama)}</b><span>${esc(u.username)}</span><span>Outbranch${u.unit ? ", " + esc(u.unit) : ""}</span></div></section>
     <section class="ob-card ob-menu">
       <button id="obPw"><span><b>Ubah password</b><small>Ganti password akun Anda</small></span></button>
-      <a href="https://wa.me/6281339800335?text=Halo%2C%20saya%20butuh%20bantuan%20terkait%20Pengajuan%20EDC%20%26%20Payment%20Link" target="_blank" rel="noopener"><span><b>Hubungi Developer</b><small>WhatsApp 0813 3980 0335</small></span></a>
+      <a href="https://wa.me/6281339800335?text=${encodeURIComponent("Halo, saya butuh bantuan terkait " + FITUR)}" target="_blank" rel="noopener"><span><b>Hubungi Developer</b><small>WhatsApp 0813 3980 0335</small></span></a>
       ${!$("xmasBtn").hidden ? `<button id="obXmas"><span><b>${esc($("xmasBtn").textContent)}</b><small>Tampilan khusus Natal dan Tahun Baru</small></span></button>` : ""}
       <button id="obOut" class="danger"><span><b>Keluar</b><small>Akhiri sesi di perangkat ini</small></span></button>
     </section>
-    <p class="ob-ver">Dashboard Data R11 [ Area Denpasar x Region ]<br>Pengajuan EDC &amp; Payment Link${isBeta() ? ", Versi Beta" : Date.now() < BUKA.getTime() ? ", dibuka 1 Januari 2027" : ""}</p>`;
+    <p class="ob-ver">Dashboard Data R11 [ Area Denpasar x Region ]<br>${esc(FITUR)}${isBeta() ? ", Versi Beta" : Date.now() < BUKA.getTime() ? ", dibuka 1 Januari 2027" : ""}</p>`;
   $("obPw").onclick = () => $("pwBtn").click();
   $("obOut").onclick = () => $("logoutBtn").click();
   if ($("obXmas")) $("obXmas").onclick = () => { $("xmasBtn").click(); drawAkun(el); };
@@ -603,7 +913,7 @@ async function renderAdm(){
     [AD.list, AD.mti, AD.set] = await Promise.all([
       sb(`/rest/v1/pengajuan?select=*,pengajuan_dok(id,kode,urut,ok,uploaded_at,reason_at,dihapus_at),profiles(nama,unit_kerja,username)&order=updated_at.desc`).then(r => r || []),
       sb(`/rest/v1/pengajuan_mti?select=id,pengajuan_id,dibaca,at&order=at.desc&limit=500`).then(r => r || []),
-      loadBeta()]);
+      loadBeta(), loadTpl(true)]);
     AD.ob = isRaRa() ? await sb(`/rest/v1/profiles?role=eq.outbranch&select=id,username,nama,unit_kerja,status,penguji&order=nama.asc`) || [] : [];
   } catch(e){ el.innerHTML = `<div class="panel"><p class="note bad">Gagal memuat: ${esc(e.message)}</p></div>`; return; }
   drawAdmList(el); adminBadge();
@@ -626,7 +936,7 @@ function drawAdmList(el){
     <div class="kpis pj-kpis">${[1,2,3,4,5,6].map(s => `<button class="kpi pj-k st-${STAT[s].c} ${String(AD.f) === String(s) ? "on" : ""}" data-f="${s}"><div class="lbl">${esc(STAT[s].n)}</div><div class="val">${cnt(s)}</div><div class="cmp">${s === 1 ? "antrian, terlama di atas" : s === 3 ? "menunggu perbaikan pengaju" : s === 4 ? "siap dikirim ke MTI" : s === 5 ? "menunggu MID" : "&nbsp;"}</div></button>`).join("")}</div>
     <div class="filters">
       <label>Status <select id="pjF">${Object.entries(F).map(([v,l]) => `<option value="${v}" ${String(AD.f) === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-      <label>Produk <select id="pjP"><option value="">Semua</option><option value="edc" ${AD.prod === "edc" ? "selected" : ""}>EDC</option><option value="plink" ${AD.prod === "plink" ? "selected" : ""}>Payment Link</option></select></label>
+      ${EDC_ON || AD.list.some(p => p.produk === "edc") ? `<label>Produk <select id="pjP"><option value="">Semua</option><option value="edc" ${AD.prod === "edc" ? "selected" : ""}>EDC</option><option value="plink" ${AD.prod === "plink" ? "selected" : ""}>Payment Link</option></select></label>` : ""}
       <label>Cari <input type="search" id="pjQ" placeholder="Kode, merchant, MID, pengaju, cabang" value="${esc(AD.q)}"></label>
       <button class="btn-sm" id="pjReload">Muat ulang</button>
     </div>
@@ -642,6 +952,7 @@ function drawAdmList(el){
           <td>${p.mid ? `<b>${esc(p.mid)}</b>` : "–"}</td>
           <td>${statHtml(p.status)}${re ? `<small class="pj-sub">kiriman ulang</small>` : ""}</td><td>${fT(p.updated_at)}</td></tr>`; }).join("")}</tbody></table></div>`
       : `<p class="note">Tidak ada pengajuan dengan filter ini.</p>`}</div>
+    <details class="panel pj-peng" id="pjTplP" ${AD.tplOpen ? "open" : ""}><summary><b>Template dokumen untuk Outbranch</b><span id="pjTplN">${TPL.filter(d => tplOf(d.k, d.pg)).length} dari ${TPL.length} template diupload</span></summary><div id="pjTpl"></div></details>
     <details class="panel pj-peng" ${st.email_mti ? "" : "open"}><summary><b>Pengaturan email ke MTI</b><span>${st.email_mti ? `Dikirim ke ${esc(st.email_mti)}${st.email_cc ? `, cc ${esc(st.email_cc)}` : ""}` : "Alamat email MTI belum diatur"}</span></summary>
       <form class="pj-mail" id="pjMail"><p class="note">Email dikirim dari <b>tbr.areadenpasar145@gmail.com</b> dengan semua dokumen PDF sebagai lampiran. Balasan MTI ke email tersebut otomatis tampil di pengajuan terkait.</p>
         <label>Email MTI (penerima) <input type="email" id="pjMailTo" required value="${esc(st.email_mti || "")}" placeholder="nama@mti.co.id"></label>
@@ -649,14 +960,15 @@ function drawAdmList(el){
         <button class="btn-sm pri" type="submit">Simpan alamat email</button><span class="ob-err" id="pjMailMsg"></span></form>
     </details>
     ${isRaRa() ? `<details class="panel pj-peng"><summary><b>Versi Beta untuk Outbranch</b><span>${sebelum ? (st.beta ? `Beta dibuka untuk ${AD.ob.filter(o => o.status === "aktif").length} akun Outbranch aktif` : `Beta ditutup, ${nPeng} akun penguji`) : "Fitur sudah resmi dibuka untuk semua Outbranch"}</span></summary>
-      ${sebelum ? `<label class="pj-beta"><input type="checkbox" id="pjBeta" ${st.beta ? "checked" : ""}><span><b>Buka Versi Beta untuk semua Outbranch terdaftar</b><small>Semua akun Outbranch yang aktif bisa mengajukan EDC dan Payment Link sebelum 1 Januari 2027. Akun baru ikut bisa setelah disetujui di Kelola pengguna.${st.updated_by ? ` Terakhir diubah ${esc(st.updated_by)}, ${fT(st.updated_at)}.` : ""}</small></span></label>
+      ${sebelum ? `<label class="pj-beta"><input type="checkbox" id="pjBeta" ${st.beta ? "checked" : ""}><span><b>Buka Versi Beta untuk semua Outbranch terdaftar</b><small>Semua akun Outbranch yang aktif bisa mengajukan ${PRODUK_TXT} sebelum 1 Januari 2027. Akun baru ikut bisa setelah disetujui di Kelola pengguna.${st.updated_by ? ` Terakhir diubah ${esc(st.updated_by)}, ${fT(st.updated_at)}.` : ""}</small></span></label>
       <p class="note">${st.beta ? "Centang penguji di bawah hanya berlaku bila beta ditutup." : "Beta ditutup: hanya akun yang dicentang sebagai penguji yang bisa mengajukan."}</p>` : ""}
       ${AD.ob.length ? `<div class="pj-peng-list">${AD.ob.map(o => { const n = AD.list.filter(p => p.user_id === o.id && p.status > 0).length;
         return `<label class="${o.status !== "aktif" ? "off" : ""}"><input type="checkbox" data-peng="${o.id}" ${o.penguji ? "checked" : ""} ${sebelum ? "" : "disabled"}><span><b>${esc(o.nama)}</b><small>${esc(o.username)}${o.unit_kerja ? ", " + esc(o.unit_kerja) : ""}${o.status !== "aktif" ? `, ${esc(o.status)}` : ""}, ${n} pengajuan dikirim${o.penguji ? ", penguji" : ""}</small></span></label>`; }).join("")}</div>` : `<p class="note">Belum ada akun berperan Outbranch.</p>`}
     </details>` : ""}`;
   el.querySelectorAll(".pj-k, .pj-alert [data-f]").forEach(b => b.onclick = () => { AD.f = b.classList.contains("pj-k") && String(AD.f) === b.dataset.f ? "aktif" : b.dataset.f; drawAdmList(el); });
   $("pjF").onchange = e => { AD.f = e.target.value; drawAdmList(el); };
-  $("pjP").onchange = e => { AD.prod = e.target.value; drawAdmList(el); };
+  if ($("pjP")) $("pjP").onchange = e => { AD.prod = e.target.value; drawAdmList(el); };
+  drawTplAdm($("pjTpl"));
   let t; $("pjQ").oninput = e => { clearTimeout(t); t = setTimeout(() => { AD.q = e.target.value; drawAdmList(el); const i = $("pjQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
   $("pjReload").onclick = renderAdm;
   el.querySelectorAll("tr[data-id]").forEach(tr => { const go = () => { AD.id = +tr.dataset.id; AD.edits = {}; renderAdm(); window.scrollTo(0, 0); };
@@ -724,12 +1036,13 @@ async function drawAdmDetail(el){
     if (s.choice) { const k = izinKode(p); rows.push({no:i + 1, l:`Izin usaha: ${k ? LBL[k] : "belum dipilih"}`, d:k && docsOf(p, k)[0], req:1}); return; }
     const ds = docsOf(p, s.k);
     if (s.multi) { if (!ds.length) rows.push({no:i + 1, l:s.l, d:null, req:0, none:1}); ds.forEach(d => rows.push({no:i + 1, l:`${s.l} ${d.urut}`, d, req:0})); return; }
-    rows.push({no:i + 1, l:s.l, d:ds[0], req:!s.opt, none:s.opt && !ds[0]});
+    rows.push({no:i + 1, l:s.k === "fds_pg" && p.pg ? `${s.l} (${PG[p.pg]})` : s.l, d:ds[0], req:!s.opt, none:s.opt && !ds[0]});
   });
   const val = d => d.id in ed ? ed[d.id] : {ok:d.ok, reason:d.reason || ""};
   const info = [["Pengaju", `${pr.nama || "–"}${pr.username ? ` (${pr.username})` : ""}`], ["Unit kerja", pr.unit_kerja], ["Login terakhir pengaju", fT(p._login)],
     ["Produk", prodLbl(p)], ["Nama merchant", p.nama_merchant], p.produk === "plink" ? ["No. rekening", p.no_rek] : null,
     p.produk === "plink" ? ["Jenis usaha sesuai NIB", p.jenis_usaha] : null, ["Kode cabang", p.kode_cabang],
+    p.produk === "plink" ? ["Payment Gateway", PG[p.pg] || "–"] : null,
     p.produk === "edc" && p.jenis === "perorangan" ? ["Izin usaha", p.izin === "ada" ? "Ada (NIB / SKU)" : p.izin === "tidak" ? "Tidak ada (Bapum)" : "–"] : null,
     ["Dikirim pertama", fT(p.submitted_at)], ["Update terakhir", fT(p.updated_at)], ["Status diubah", `${fT(p.status_at)}${p.reviewer_nama ? ` oleh ${p.reviewer_nama}` : ""}`]].filter(Boolean);
   const locked = p.status === 0 || p.status >= 5;       // setelah dikirim ke MTI, hasil pemeriksaan dikunci

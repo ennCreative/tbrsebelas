@@ -15,7 +15,8 @@ import datetime as dt, json, os, shutil, subprocess, sys, tempfile, urllib.error
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUCKET = "data-upload"
 WAJIB = {"atm": "ATM & CRM", "merchant": "Merchant (e-Channel)", "lvm": "Livin' Merchant"}
-NAMA = dict(WAJIB, wpr="WPR", duta="Duta Transaksi", usak="USAK LVM pegawai", senator="Senator", akuisisi="Akuisisi EDC", klik="Experience KLIK Livin Food", cif="Akuisisi New CIF")
+NAMA = dict(WAJIB, wpr="WPR", duta="Duta Transaksi", usak="USAK LVM pegawai", senator="Senator", akuisisi="Akuisisi EDC", klik="Experience KLIK Livin Food", cif="Akuisisi New CIF",
+            kopra="Dashboard USAK Kopra", giro="Dashboard Giro New CIF")
 
 
 def env(k, required=True):

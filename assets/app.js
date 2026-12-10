@@ -55,14 +55,15 @@ const ROLE_LBL = {user:"Pengguna TBR", user_atf:"Pengguna ATF", outbranch:"Outbr
 const isAdm = () => !!USER && ["admin","ratu","raja"].includes(USER.role);   // Admin Ratu = admin + Meja Kerja; Admin Raja = semua fitur
 const isRatu = () => !!USER && (USER.role === "ratu" || USER.role === "raja");
 const isAtf = () => !!USER && USER.role === "atf";
-const upJenisOk = j => isRatu() || (isAtf() ? j === "cif" : isAdm() && j !== "cif");   // Admin TBR: data TBR, Admin ATF: data CIF, Raja/Ratu: semua   // akses Meja Kerja   // peran khusus: hanya menu Pencarian merchant
+const ATF_JENIS = ["cif","kopra","giro"];                     // data unit ATF (kunci id 3)
+const upJenisOk = j => isRatu() || (isAtf() ? ATF_JENIS.includes(j) : isAdm() && !ATF_JENIS.includes(j));   // Admin TBR: data TBR, Admin ATF: data CIF, Raja/Ratu: semua   // akses Meja Kerja   // peran khusus: hanya menu Pencarian merchant
 const BOX = {}, BOX_P = {};
 function loadBox(name){            // file data terenkripsi tambahan, dimuat saat dibutuhkan
   if (BOX[name]) return Promise.resolve(BOX[name]);
   if (!BOX_P[name]) BOX_P[name] = fetch(`data/${name}.enc.json?t=`+Date.now(),{cache:"no-store"})
     .then(r => { if (!r.ok) throw new Error(`file data/${name}.enc.json tidak ditemukan`); return r.json(); })
     .then(async box => {
-      if (name === "cif") return openBox(DK3, box);
+      if (name === "cif" || name === "kopra_nsb" || name === "giro_nsb") return openBox(DK3, box);
       const first = ["merchant","lvm"].includes(name) ? DK2 : DK, other = first === DK2 ? DK : DK2;
       try { return await openBox(first, box); }
       catch(e){                                   // file dari update lama bisa memakai kunci yang lain
@@ -177,8 +178,9 @@ async function enterDashboard(p){
   catch(e){ throw new AuthErr("Data dashboard tidak cocok dengan kunci di server. Hubungi Admin Raja."); }
   USER = {nama:p.nama, akses:p.akses || "REGION", role:p.role, lim, atf, jabatan:p.jabatan, unit:p.unit_kerja, kc:p.kode_cabang || "", foto:p.foto, username:p.username};
   DK = dk; DK2 = dk2; DK3 = dk3; for (const k in BOX) delete BOX[k]; for (const k in BOX_P) delete BOX_P[k];
-  if (!atf && !lim && dk3) { try { const c = await loadBox("cif"); D.cif = c.cif; D.sources = Object.assign({}, D.sources, c.sources); } catch(e){ D.cif = null; } }
-  else if (!atf) D.cif = null;
+  if (!atf && !lim && dk3) { try { const c = await loadBox("cif"); D.cif = c.cif; D.kopra = c.kopra || null; D.giro = c.giro || null; D.sources = Object.assign({}, D.sources, c.sources); } catch(e){ D.cif = D.kopra = D.giro = null; } }
+  else if (!atf) D.cif = D.kopra = D.giro = null;
+  KP.nsb = null; GR.nsb = null;
   VERSION = await fetchVersion();
   start();
   if (p.wajib_ganti_pw) openPwForm({force:true, old:PW_LOGIN});
@@ -2725,6 +2727,232 @@ function renderCif(){
     {k:"t",l:"Target MtD",num:1,f:v=>fN(Math.round(v))}, {k:"p",l:"% capaian",num:1,f:pctHtml}, {k:"g",l:"Gap",num:1,f:v=>fN(Math.round(v))}, {k:"e",l:"Endbal (Rp M)",num:1,f:fM}]});
 }
 
+/* ================================================================== DASHBOARD USAK KOPRA (unit ATF) */
+// rows: {n,t:'region|seg|sub|area|cab',k,s,a,L:[ureg,new,nonusak,nonelig,tot,usak,ideal,opt,freq,gtv,ebureg,uplift,ebusak,casa],tg,gap,km,gr,dl[],bb[],tr:[[tot,ureg]...],tk[]}
+const KP = {view:"cab", area:"", cab:"", nsb:null, nf:{tier:"", pip:"", q:""}};
+const KPI_ = (o, k) => o.L[KP_M.indexOf(k)] || 0;
+const KP_M = ["ureg","new","nonusak","nonelig","tot","usak","ideal","opt","freq","gtv","ebureg","uplift","ebusak","casa"];
+function kpSum(list){
+  const o = {L:KP_M.map(() => 0), tg:0, gap:0, km:0, gr:0, dl:[], bb:[], tr:[], tk:[]};
+  for (const r of list){
+    r.L.forEach((v, i) => o.L[i] += v || 0); o.tg += r.tg || 0; o.gap += r.gap || 0; o.km += r.km || 0; o.gr += r.gr || 0;
+    (r.dl||[]).forEach((v, i) => o.dl[i] = (o.dl[i] || 0) + (v || 0)); (r.bb||[]).forEach((v, i) => o.bb[i] = (o.bb[i] || 0) + (v || 0));
+    (r.tr||[]).forEach((v, i) => { o.tr[i] = o.tr[i] || [0, 0]; o.tr[i][0] += v[0] || 0; o.tr[i][1] += v[1] || 0; });
+    (r.tk||[]).forEach((v, i) => o.tk[i] = (o.tk[i] || 0) + (v || 0));
+  }
+  return o;
+}
+const kpName = nm => String(nm||"").replace(/^KCP?\s+/i, "");
+function renderKopra(){
+  const K = D.kopra, box = $("kopraBody");
+  if (!K){ box.innerHTML = `<p class="note">Data Dashboard USAK Kopra belum diupload. Admin ATF mengupload lewat menu Update data (nama file mengandung kata "Kopra").</p>`; return; }
+  const cabs = K.rows.filter(r => r.t === "cab"), areas = K.rows.filter(r => r.t === "area");
+  const region = K.rows.find(r => r.t === "region") || kpSum(cabs);
+  const sel = KP.cab && cabs.find(c => c.k === KP.cab); if (KP.cab && !sel) KP.cab = "";
+  const list = cabs.filter(c => !KP.area || c.a === KP.area);
+  const S = sel || (KP.area ? (areas.find(a => a.n.toUpperCase() === KP.area) || kpSum(list)) : region);
+  const scope = sel ? `${title(sel.n)} (${sel.k})` : KP.area ? title(KP.area) : "Region XI";
+  const g = k => KPI_(S, k), tgt = S.km || S.tg, ach = tgt ? g("tot") / tgt : null;
+  const fJt = v => fN(Math.round(v || 0));
+  const dl = (K.delta || []).map((l, i) => `${esc(l)}: <b class="${(S.dl[i]||0) >= 0 ? "up" : "down"}">${(S.dl[i]||0) >= 0 ? "+" : ""}${fN(S.dl[i]||0)}</b>`).join(" · ");
+  box.innerHTML = `
+    <div class="filters cif-f">
+      <label>Area <select id="kpArea"><option value="">Region XI</option>${areas.map(a => `<option value="${esc(a.n.toUpperCase())}" ${a.n.toUpperCase()===KP.area?"selected":""}>${esc(title(a.n))}</option>`).join("")}</select></label>
+      <label class="cif-q">Cari cabang <input type="search" id="kpQ" list="kpList" placeholder="Ketik nama atau kode cabang" value="${sel ? esc(`${title(sel.n)} (${sel.k})`) : ""}" autocomplete="off"></label>
+      <datalist id="kpList">${cabs.map(c => `<option value="${esc(`${title(c.n)} (${c.k})`)}">`).join("")}</datalist>
+      ${sel ? `<button class="btn-sm" id="kpClr">Tampilkan semua cabang</button>` : ""}
+      <span class="cif-scope">Menampilkan: <b>${esc(scope)}</b>, posisi ${esc(K.posisi || "–")} (YtD)</span>
+    </div>
+    <div class="kpis kp-kpis">
+      ${kpi("UREG", fN(g("ureg")), `New UREG ${fN(g("new"))}`)}
+      ${kpi("Total USAK", fN(g("tot")), `${tgt ? `${pctHtml(ach)} dari komitmen ${fN(Math.round(tgt))}<br>Gap ${fN(Math.round(g("tot") - tgt))}` : "Komitmen belum ada"}`, "", ach)}
+      ${kpi("USAK · Ideal · Optimal", `${fN(g("usak"))} <small>· ${fN(g("ideal"))} · ${fN(g("opt"))}</small>`, `USAK 1–79 trx, Ideal 80–199 trx, Optimal ≥200 trx`)}
+      ${kpi("Non USAK", fN(g("nonusak")), `Eligible ${fN(g("nonelig"))}`)}
+      ${kpi("Freq KOPRA", fN(g("freq")), `GTV ${fRp(g("gtv"))}`)}
+      ${kpi("EB Giro UREG", fRp(g("ebureg")), `USAK ${fRp(g("ebusak"))}<br>CASA KOPRA ${fRp(g("casa"))}`)}
+    </div>
+    ${dl ? `<p class="note kp-delta">Perubahan Total USAK: ${dl}</p>` : ""}
+    ${sel ? `<div class="panel"><div class="panel-head"><h3>${esc(title(sel.n))}</h3><p>Kode ${esc(sel.k)}, ${esc(title(sel.a))}, sales ${esc(sel.s || "–")}. Peringkat capaian komitmen: <b>${[...cabs].map(c => ({k:c.k, p:(c.km||c.tg) ? KPI_(c,"tot")/(c.km||c.tg) : -1})).sort((a,b) => b.p - a.p).findIndex(r => r.k === sel.k) + 1} dari ${cabs.length}</b> cabang.</p></div>
+      <div class="btn-row"><button class="btn-sm pri" id="kpNsbCab">Lihat daftar nasabah ${esc(kpName(title(sel.n)))}</button></div></div>` : ""}
+    <div class="grid g2">
+      <div class="panel"><div class="panel-head"><h3>Tren Total USAK dan UREG</h3><p>Posisi YtD tiap bulan, ${esc(scope)}. Garis putus-putus: komitmen bulanan.</p></div><div class="chart"><div id="kpTrend" class="mc"></div></div></div>
+      <div class="panel"><div class="panel-head"><h3>Sisa bahan baku Non USAK</h3><p>${esc(scope)}: nasabah UREG yang belum USAK, menurut status.</p></div>
+        <div class="cif-bars">${(K.bb||[]).map((l, i) => [l, S.bb[i]||0]).filter(([l]) => l.toUpperCase() !== "TOTAL").map(([l, v], _, arr) => { const t = arr.reduce((a, x) => a + x[1], 0) || 1; return `<div class="cif-row"><span>${esc(l)}</span><div class="cif-track"><i class="pct-mid" style="width:${v/t*100}%"></i></div><b>${fN(v)}</b></div>`; }).join("") || `<p class="note">Tidak ada data bahan baku.</p>`}</div>
+        ${K.rkap && !sel && !KP.area ? `<div class="panel-head" style="margin-top:18px"><h3>Target RKAP Region 11</h3><p>Dari sheet TARGET</p></div>
+        <div class="tbl-wrap"><table class="cif-tbl"><thead><tr><th>Bulan</th><th class="n">Target UREG</th><th class="n">Target USAK</th></tr></thead><tbody>
+        ${K.rkap.m.map((m, i) => `<tr><td>${esc(m)}</td><td class="n">${fN(K.rkap.ureg[i])}</td><td class="n">${fN(K.rkap.usak[i])}</td></tr>`).join("")}
+        <tr class="tot"><td>Realisasi ${esc(K.posisi)}</td><td class="n">${fN(g("ureg"))} <small>(${pctHtml(K.rkap.ureg.at(-1) ? g("ureg")/K.rkap.ureg.at(-1) : null)})</small></td><td class="n">${fN(g("tot"))} <small>(${pctHtml(K.rkap.usak.at(-1) ? g("tot")/K.rkap.usak.at(-1) : null)})</small></td></tr></tbody></table></div>` : ""}
+      </div>
+    </div>
+    <div class="panel"><div class="panel-head"><h3>Capaian komitmen USAK per cabang</h3><p>${KP.area ? esc(title(KP.area)) + ", " : ""}Total USAK dibanding komitmen ${esc(K.mon)}, diurutkan dari capaian tertinggi.</p></div>
+      <div class="cif-bars cif-scroll" id="kpBars">${list.map(c => ({k:c.k, nm:c.n, p:(c.km||c.tg) ? KPI_(c,"tot")/(c.km||c.tg) : null})).sort((a,b) => (b.p??-1) - (a.p??-1)).map(r => `<div class="cif-row${sel && r.k===sel.k?" me":""}" data-k="${r.k}"><span title="${esc(r.nm)}">${esc(kpName(title(r.nm)))}</span><div class="cif-track"><i class="${pctCls(r.p)}" style="width:${Math.min(100,(r.p||0)*100)}%"></i></div><b>${r.p==null?"–":fP(r.p)}</b></div>`).join("")}</div></div>
+    <div class="panel"><div class="panel-head"><h3>Rincian</h3><p>Pilih tampilan. Klik baris cabang untuk melihat performance-nya.</p></div>
+      <div class="seg-tabs" role="tablist">${[["cab","Per cabang"],["seg","Per segmen"],["sales","Per sales"],["nsb","Daftar nasabah"]].map(([k,l]) => `<button role="tab" aria-selected="${KP.view===k}" class="${KP.view===k?"on":""}" data-kv="${k}">${l}</button>`).join("")}</div>
+      <div id="kpTbl"></div></div>`;
+  const ser = K.months.map((_, i) => S.tr[i] || [0, 0]);
+  const labs = [...K.months, K.mon + "*"];
+  const kom = labs.map(l => { const j = (K.km||[]).indexOf(l.replace("*","")); return j >= 0 ? (S.tk[j] || null) : null; });
+  drawChart($("kpTrend"), {labels:labs, fmt:fN, series:[S_("Total USAK", [...ser.map(x => x[0]), g("tot")], C.s1), S_("UREG", [...ser.map(x => x[1]), g("ureg")], C.prev),
+    ...(kom.some(v => v) ? [S_("Komitmen USAK", kom, C.s2, {type:"line", dash:1})] : [])]});
+  const go = () => renderKopra();
+  $("kpArea").onchange = e => { KP.area = e.target.value; KP.cab = ""; go(); };
+  const pick = v => { const m = String(v||"").match(/\((\d{5})\)\s*$/) || String(v||"").trim().match(/^(\d{5})$/); const q = String(v||"").trim().toLowerCase();
+    const c = m ? cabs.find(x => x.k === m[1]) : (q.length >= 3 ? cabs.find(x => x.n.toLowerCase().includes(q)) : null);
+    if (c){ KP.cab = c.k; logAct("cari cabang Kopra", `${c.k} ${c.n}`); go(); window.scrollTo({top:0, behavior:"smooth"}); } };
+  $("kpQ").onchange = e => pick(e.target.value); $("kpQ").onkeydown = e => { if (e.key === "Enter") pick(e.target.value); };
+  if ($("kpClr")) $("kpClr").onclick = () => { KP.cab = ""; go(); };
+  if ($("kpNsbCab")) $("kpNsbCab").onclick = () => { KP.view = "nsb"; go(); $("kpTbl").scrollIntoView({behavior:"smooth"}); };
+  box.querySelectorAll("#kpBars [data-k]").forEach(r => r.onclick = () => { KP.cab = r.dataset.k; go(); window.scrollTo({top:0, behavior:"smooth"}); });
+  box.querySelectorAll("[data-kv]").forEach(b => b.onclick = () => { KP.view = b.dataset.kv; go(); $("kpTbl").scrollIntoView({block:"nearest"}); });
+  const me = box.querySelector("#kpBars .me"); if (me) me.scrollIntoView({block:"nearest"});
+  const T = $("kpTbl");
+  const metricCols = [{k:"ureg",l:"UREG",num:1,f:fN}, {k:"new",l:"New UREG",num:1,f:fN}, {k:"nonusak",l:"Non USAK",num:1,f:fN}, {k:"tot",l:"Total USAK",num:1,f:fN},
+    {k:"usak",l:"USAK",num:1,f:fN}, {k:"ideal",l:"Ideal",num:1,f:fN}, {k:"opt",l:"Optimal",num:1,f:fN}, {k:"km",l:"Komitmen",num:1,f:fJt}, {k:"p",l:"% capaian",num:1,f:pctHtml},
+    {k:"gap",l:"Gap",num:1,f:fJt}, ...(K.delta||[]).slice(0, 3).map((l, i) => ({k:"d"+i, l:"Δ " + esc(l), num:1, f:v => `<span class="${v>=0?"up":"down"}">${v>=0?"+":""}${fN(v)}</span>`})),
+    {k:"freq",l:"Freq KOPRA",num:1,f:fN}, {k:"gtv",l:"GTV",num:1,f:fC}, {k:"ebureg",l:"EB Giro UREG",num:1,f:fC}];
+  const flat = r => { const o = {}; KP_M.forEach(k => o[k] = KPI_(r, k)); const t = r.km || r.tg; Object.assign(o, {km:t, p:t ? o.tot/t : null, gap:t ? o.tot - t : 0});
+    (r.dl||[]).forEach((v, i) => o["d"+i] = v); return o; };
+  if (KP.view === "cab"){
+    table(T, {csv:`usak_kopra_cabang_${K.posisi}`, sort:"p", page:30, rows:list.map(c => ({kd:c.k, nm:title(c.n), ar:title(c.a).replace("Area ",""), sl:c.s, ...flat(c)})),
+      rowKey:r => r.kd, onRow:k => { KP.cab = k; go(); window.scrollTo({top:0, behavior:"smooth"}); }, freeze:2,
+      cols:[{k:"kd",l:"Kode"}, {k:"nm",l:"Cabang"}, {k:"ar",l:"Area"}, {k:"sl",l:"Sales"}, ...metricCols]});
+  } else if (KP.view === "seg"){
+    const segs = K.rows.filter(r => ["region","seg","sub","area"].includes(r.t));
+    table(T, {csv:`usak_kopra_segmen_${K.posisi}`, sort:null, page:60, search:false, rows:segs.map(r => ({nm:(r.t==="sub"?"  ↳ ":"") + title(r.n), tp:{region:"Region",seg:"Segmen",sub:"Sub segmen",area:"Area"}[r.t], ...flat(r)})),
+      cols:[{k:"nm",l:"Segmen / area"}, {k:"tp",l:"Jenis"}, ...metricCols]});
+  } else if (KP.view === "sales"){
+    const by = {}; for (const c of list) (by[c.s || "(tanpa sales)"] = by[c.s || "(tanpa sales)"] || []).push(c);
+    table(T, {csv:`usak_kopra_sales_${K.posisi}`, sort:"p", page:30, rows:Object.entries(by).map(([s, cs]) => ({sl:s, nc:cs.length, ...flat(kpSum(cs))})),
+      cols:[{k:"sl",l:"Sales"}, {k:"nc",l:"Jumlah cabang",num:1,f:fN}, ...metricCols]});
+  } else kpNasabah(T, sel, list);
+}
+async function kpNasabah(T, sel, list){
+  if (!KP.nsb){ T.innerHTML = `<p class="note">Memuat daftar nasabah…</p>`;
+    try { KP.nsb = await loadBox("kopra_nsb"); } catch(e){ T.innerHTML = `<p class="note bad">Daftar nasabah belum tersedia: ${esc(e.message)}</p>`; return; } }
+  const N = KP.nsb, ci = Object.fromEntries(N.c.map((k, i) => [k, i])), L = N.l || {};
+  const okCab = new Set((sel ? [sel] : list).map(c => c.k)), cnm = Object.fromEntries(D.kopra.rows.filter(r => r.t === "cab").map(r => [r.k, title(r.n)]));
+  const rows0 = N.r.filter(r => okCab.has(r[ci.kc]));
+  const tiers = [...new Set(rows0.map(r => r[ci.tier]).filter(Boolean))].sort(), pips = [...new Set(rows0.map(r => r[ci.pip]).filter(Boolean))].sort();
+  const rows = rows0.filter(r => (!KP.nf.tier || r[ci.tier] === KP.nf.tier) && (!KP.nf.pip || r[ci.pip] === KP.nf.pip));
+  T.innerHTML = `<div class="filters"><label>${esc(L.tier || "Tier")} <select id="kpnTier"><option value="">Semua</option>${tiers.map(t => `<option ${t===KP.nf.tier?"selected":""}>${esc(t)}</option>`).join("")}</select></label>
+    <label>Status pipeline <select id="kpnPip"><option value="">Semua</option>${pips.map(t => `<option ${t===KP.nf.pip?"selected":""}>${esc(t)}</option>`).join("")}</select></label>
+    <span class="cif-scope">${fN(rows.length)} nasabah${sel ? ` di ${esc(title(sel.n))}` : KP.area ? ` di ${esc(title(KP.area))}` : ""}</span></div><div id="kpnT"></div>`;
+  $("kpnTier").onchange = e => { KP.nf.tier = e.target.value; kpNasabah(T, sel, list); };
+  $("kpnPip").onchange = e => { KP.nf.pip = e.target.value; kpNasabah(T, sel, list); };
+  logAct("lihat nasabah Kopra", sel ? sel.k : (KP.area || "Region XI"));
+  table($("kpnT"), {csv:`nasabah_usak_kopra${sel ? "_" + sel.k : ""}`, sort:"fry", page:50, freeze:2,
+    rows:rows.map(r => ({cif:r[ci.cif], nm:r[ci.nm], kc:r[ci.kc], cb:kpName(cnm[r[ci.kc]] || r[ci.kc]), sl:r[ci.sales], sg:r[ci.seg], db:r[ci.deb], sc:r[ci.sec], tr:r[ci.tier], op:r[ci.opt], el:r[ci.elig], pp:r[ci.pip],
+      frm:r[ci.frm], fry:r[ci.fry], gty:r[ci.gty], cb2:r[ci.cbal], av:r[ci.avg]})),
+    cols:[{k:"cif",l:"CIF"}, {k:"nm",l:"Nama nasabah"}, {k:"kc",l:"Kode"}, {k:"cb",l:"Cabang"}, {k:"sl",l:"Sales"}, {k:"sg",l:"Segmen"}, {k:"db",l:"Debitur"}, {k:"sc",l:"Sektor"},
+      {k:"tr",l:esc(L.tier || "Tier")}, {k:"op",l:"Status USAK"}, {k:"el",l:"Non USAK eligible"}, {k:"pp",l:"Status pipeline"},
+      {k:"frm",l:esc(L.frm || "Freq bulan ini"),num:1,f:fN}, {k:"fry",l:esc(L.fry || "Freq YtD"),num:1,f:fN}, {k:"gty",l:esc(L.gty || "GTV YtD"),num:1,f:fC},
+      {k:"cb2",l:esc(L.cbal || "CBAL"),num:1,f:fC}, {k:"av",l:esc(L.avg || "AvgBal"),num:1,f:fC}]});
+}
+
+/* ================================================================== DASHBOARD GIRO NEW CIF (unit ATF) */
+// cab: [kode, nama, area, kelas, BM, PIC wholesale, sales, jm[12], end[12], elig, belum, nonureg, tgt[12]]; sales: [nama, jm[12], end[12], elig]
+const GR = {area:"", kls:"", cab:"", view:"cab", nsb:null, nf:{per:"mtd", flag:"", q:""}};
+function renderGiro(){
+  const G = D.giro, box = $("giroBody");
+  if (!G){ box.innerHTML = `<p class="note">Data Dashboard Giro New CIF belum diupload. Admin ATF mengupload lewat menu Update data (nama file mengandung kata "Giro").</p>`; return; }
+  const mi = G.mi, M = G.months, cabs = G.cab;
+  const sel = GR.cab && cabs.find(c => c[0] === GR.cab); if (GR.cab && !sel) GR.cab = "";
+  const list = cabs.filter(c => (!GR.area || c[2] === GR.area) && (!GR.kls || c[3] === GR.kls));
+  const scopeList = sel ? [sel] : list;
+  const scope = sel ? `${sel[1] || sel[0]} (${sel[0]})` : [GR.kls ? `Kelas ${GR.kls}` : "", GR.area ? title(GR.area) : "Region XI"].filter(Boolean).join(", ");
+
+  const add = idx => { const o = Array(12).fill(0); scopeList.forEach(c => c[idx].forEach((v, j) => o[j] += v || 0)); return o; };
+  const jm = add(7), en = add(8), tg = add(12);
+  const mtd = jm[mi-1], tmtd = tg[mi-1], ytd = jm.slice(0, mi).reduce((a,b)=>a+b,0), tytd = tg.slice(0, mi).reduce((a,b)=>a+b,0);
+  const belum = sum(scopeList, c => c[10]), nonureg = sum(scopeList, c => c[11]);
+  const areas = [...new Set(cabs.map(c => c[2]).filter(Boolean))].sort(), klss = [...new Set(cabs.map(c => c[3]).filter(Boolean))].sort();
+  const acvOf = c => c[12][mi-1] ? c[7][mi-1] / c[12][mi-1] : null;
+  const fJt = v => (v/1e6).toLocaleString("id-ID", {maximumFractionDigits:1});
+  box.innerHTML = `
+    <div class="filters cif-f">
+      <label>Area <select id="grArea"><option value="">Region XI</option>${areas.map(a => `<option value="${esc(a)}" ${a===GR.area?"selected":""}>${esc(title(a))}</option>`).join("")}</select></label>
+      <label>Kelas cabang <select id="grKls"><option value="">Semua</option>${klss.map(k => `<option ${k===GR.kls?"selected":""}>${esc(k)}</option>`).join("")}</select></label>
+      <label class="cif-q">Cari cabang <input type="search" id="grQ" list="grList" placeholder="Ketik nama atau kode cabang" value="${sel ? esc(`${sel[1]} (${sel[0]})`) : ""}" autocomplete="off"></label>
+      <datalist id="grList">${cabs.map(c => `<option value="${esc(`${c[1] || c[0]} (${c[0]})`)}">`).join("")}</datalist>
+      ${sel ? `<button class="btn-sm" id="grClr">Tampilkan semua cabang</button>` : ""}
+      <span class="cif-scope">Menampilkan: <b>${esc(scope)}</b>, posisi ${esc(G.posisi || "–")}</span>
+    </div>
+    <div class="kpis kp-kpis">
+      ${kpi(`J CIF MTD ${esc(M[mi-1])}`, fN(mtd), tmtd ? `${pctHtml(mtd/tmtd)} dari target ${fN(Math.round(tmtd))}<br>Gap ${fN(Math.round(mtd - tmtd))}` : "Target belum ada", "", tmtd ? mtd/tmtd : null)}
+      ${kpi("J CIF YTD", fN(ytd), tytd ? `${pctHtml(ytd/tytd)} dari target YTD ${fN(Math.round(tytd))}<br>Gap ${fN(Math.round(ytd - tytd))}` : "", "", tytd ? ytd/tytd : null)}
+      ${kpi("EndBal New CIF MTD", "Rp " + fJt(en[mi-1]) + " jt", `YTD Rp ${fJt(en.slice(0, mi).reduce((a,b)=>a+b,0))} jt`)}
+      ${kpi("Belum setoran", fN(belum), `New CIF ${M[0].slice(-3)} yang belum ada saldo`)}
+      ${kpi("Non UREG", fN(nonureg), "New CIF yang belum UREG Kopra")}
+      ${kpi("Cabang", fN(scopeList.length), sel ? `Kelas ${esc(sel[3] || "–")}, sales ${esc(sel[6] || "–")}` : `${fN(scopeList.filter(c => (acvOf(c)||0) >= 1).length)} cabang capai target MTD`)}
+    </div>
+    ${sel ? `<div class="panel"><div class="panel-head"><h3>${esc(sel[1] || sel[0])}</h3><p>Kode ${esc(sel[0])}, ${esc(title(sel[2]))}, kelas ${esc(sel[3] || "–")}. Branch manager ${esc(sel[4] || "–")}, PIC wholesale ${esc(sel[5] || "–")}, sales ${esc(sel[6] || "–")}.
+      Peringkat di kelas ${esc(sel[3] || "–")}: <b>${cabs.filter(c => c[3] === sel[3]).map(c => ({k:c[0], p:acvOf(c) ?? -1, n:c[7][mi-1]})).sort((a,b) => b.p - a.p || b.n - a.n).findIndex(r => r.k === sel[0]) + 1} dari ${cabs.filter(c => c[3] === sel[3]).length}</b>.</p></div>
+      <div class="btn-row"><button class="btn-sm pri" id="grNsbCab">Lihat daftar nasabah ${esc(kpName(sel[1] || sel[0]))}</button></div></div>` : ""}
+    <div class="grid g2">
+      <div class="panel"><div class="panel-head"><h3>J CIF per bulan</h3><p>${esc(scope)}. Garis putus-putus: target bulanan.</p></div><div class="chart"><div id="grTrend" class="mc"></div></div></div>
+      <div class="panel"><div class="panel-head"><h3>${esc(G.racing_title || "Racing")}</h3><p>Kategori, hadiah, dan pemenang program racing.</p></div>
+        <div class="tbl-wrap"><table class="cif-tbl"><thead><tr><th>Kategori</th><th>Hadiah</th><th>Pemenang</th><th>PIC</th><th>Status</th></tr></thead><tbody>
+        ${(G.racing||[]).map(r => `<tr class="${/^total/i.test(r[0])?"tot":""}"><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2]||"–")}</td><td>${esc(r[3]||"–")}</td><td>${esc(r[4]||"")}</td></tr>`).join("") || `<tr><td colspan="5" class="note">Tidak ada data racing</td></tr>`}</tbody></table></div></div>
+    </div>
+    <div class="panel"><div class="panel-head"><h3>Ranking cabang per kelas, MTD ${esc(M[mi-1])}</h3><p>${GR.area ? esc(title(GR.area)) + ". " : ""}Capaian J CIF MTD terhadap target. Klik cabang untuk melihat rinciannya.</p></div>
+      <div class="gr-rank">${klss.filter(k => !GR.kls || k === GR.kls).map(k => { const rs = cabs.filter(c => c[3] === k && (!GR.area || c[2] === GR.area)).map(c => ({k:c[0], nm:c[1] || c[0], n:c[7][mi-1], p:acvOf(c)})).sort((a,b) => (b.p??-1) - (a.p??-1) || b.n - a.n);
+        return `<div class="gr-col"><h4>Kelas ${esc(k)} <small>${rs.length} cabang</small></h4><ol>${rs.map(r => `<li class="${sel && r.k===sel[0]?"me":""}" data-k="${r.k}"><span title="${esc(r.nm)}">${esc(kpName(r.nm))}</span><b>${fN(r.n)}</b><em class="${pctCls(r.p)}">${r.p==null?"–":fP(r.p)}</em></li>`).join("")}</ol></div>`; }).join("")}</div></div>
+    <div class="panel"><div class="panel-head"><h3>Rincian</h3><p>Pilih tampilan. Klik baris cabang untuk melihat performance-nya.</p></div>
+      <div class="seg-tabs" role="tablist">${[["cab","Per cabang"],["sales","Per sales TB SVI"],["nsb","Daftar nasabah"]].map(([k,l]) => `<button role="tab" aria-selected="${GR.view===k}" class="${GR.view===k?"on":""}" data-gv="${k}">${l}</button>`).join("")}</div>
+      <div id="grTbl"></div></div>`;
+  drawChart($("grTrend"), {labels:M.map(m => m.slice(0, 3)), fmt:fN, series:[S_("J CIF", jm.map((v, i) => i < mi ? v : null), C.s1), S_("Target", tg.map(v => Math.round(v*10)/10), C.s2, {type:"line", dash:1})]});
+  const go = () => renderGiro();
+  $("grArea").onchange = e => { GR.area = e.target.value; GR.cab = ""; go(); };
+  $("grKls").onchange = e => { GR.kls = e.target.value; GR.cab = ""; go(); };
+  const pick = v => { const m = String(v||"").match(/\((\d{5})\)\s*$/) || String(v||"").trim().match(/^(\d{5})$/); const q = String(v||"").trim().toLowerCase();
+    const c = m ? cabs.find(x => x[0] === m[1]) : (q.length >= 3 ? cabs.find(x => String(x[1]).toLowerCase().includes(q)) : null);
+    if (c){ GR.cab = c[0]; logAct("cari cabang Giro", `${c[0]} ${c[1]}`); go(); window.scrollTo({top:0, behavior:"smooth"}); } };
+  $("grQ").onchange = e => pick(e.target.value); $("grQ").onkeydown = e => { if (e.key === "Enter") pick(e.target.value); };
+  if ($("grClr")) $("grClr").onclick = () => { GR.cab = ""; go(); };
+  if ($("grNsbCab")) $("grNsbCab").onclick = () => { GR.view = "nsb"; go(); $("grTbl").scrollIntoView({behavior:"smooth"}); };
+  box.querySelectorAll(".gr-rank [data-k]").forEach(r => r.onclick = () => { GR.cab = r.dataset.k; go(); window.scrollTo({top:0, behavior:"smooth"}); });
+  box.querySelectorAll("[data-gv]").forEach(b => b.onclick = () => { GR.view = b.dataset.gv; go(); $("grTbl").scrollIntoView({block:"nearest"}); });
+  const T = $("grTbl");
+  if (GR.view === "cab"){
+    table(T, {csv:`giro_new_cif_cabang_${G.posisi}`, sort:"p", page:30, freeze:2, rowKey:r => r.kd, onRow:k => { GR.cab = k; go(); window.scrollTo({top:0, behavior:"smooth"}); },
+      rows:list.map(c => { const y = c[7].slice(0, mi).reduce((a,b)=>a+b,0), ty = c[12].slice(0, mi).reduce((a,b)=>a+b,0);
+        return {kd:c[0], nm:c[1] || c[0], ar:title(c[2]).replace("Area ",""), kl:c[3], bm:c[4], pic:c[5], sl:c[6], m:c[7][mi-1], t:c[12][mi-1], p:acvOf(c), g:c[7][mi-1] - c[12][mi-1],
+          y, ty, py:ty ? y/ty : null, e:c[8][mi-1], b:c[10], nu:c[11]}; }),
+      cols:[{k:"kd",l:"Kode"}, {k:"nm",l:"Cabang"}, {k:"ar",l:"Area"}, {k:"kl",l:"Kelas"}, {k:"m",l:"J CIF MTD",num:1,f:fN}, {k:"t",l:"Target MTD",num:1,f:v=>fN(Math.round(v))},
+        {k:"p",l:"Acv MTD",num:1,f:pctHtml}, {k:"g",l:"Gap",num:1,f:v=>fN(Math.round(v))}, {k:"y",l:"J CIF YTD",num:1,f:fN}, {k:"ty",l:"Target YTD",num:1,f:v=>fN(Math.round(v))},
+        {k:"py",l:"Acv YTD",num:1,f:pctHtml}, {k:"e",l:"EndBal MTD (Rp jt)",num:1,f:fJt}, {k:"b",l:"Belum setoran",num:1,f:fN}, {k:"nu",l:"Non UREG",num:1,f:fN},
+        {k:"sl",l:"Sales"}, {k:"bm",l:"Branch manager"}, {k:"pic",l:"PIC wholesale"}]});
+  } else if (GR.view === "sales"){
+    const okSales = new Set(scopeList.map(c => c[6]));
+    const rows = (sel || GR.area || GR.kls ? G.sales.filter(s => okSales.has(s[0])) : G.sales).map(s => {
+      const o = {sl:s[0], m:s[1][mi-1], y:s[1].slice(0, mi).reduce((a,b)=>a+b,0), e:s[2][mi-1]}; M.slice(0, mi).forEach((_, i) => o["m"+i] = s[1][i]); return o; });
+    table(T, {csv:`giro_new_cif_sales_${G.posisi}`, sort:"m", page:30, search:false, rows,
+      cols:[{k:"sl",l:"Sales TB SVI"}, ...M.slice(0, mi).map((m, i) => ({k:"m"+i, l:m.slice(0, 3), num:1, f:fN})), {k:"y",l:"YTD",num:1,f:fN}, {k:"e",l:"EndBal MTD (Rp jt)",num:1,f:fJt}],
+      foot:r => ["Total", ...M.slice(0, mi).map((_, i) => fN(sum(r, x => x["m"+i]))), fN(sum(r, x => x.y)), fJt(sum(r, x => x.e))]});
+  } else grNasabah(T, sel, scopeList);
+}
+async function grNasabah(T, sel, scopeList){
+  if (!GR.nsb){ T.innerHTML = `<p class="note">Memuat daftar nasabah…</p>`;
+    try { GR.nsb = await loadBox("giro_nsb"); } catch(e){ T.innerHTML = `<p class="note bad">Daftar nasabah belum tersedia: ${esc(e.message)}</p>`; return; } }
+  const G = D.giro, N = GR.nsb, ci = Object.fromEntries(N.c.map((k, i) => [k, i])), mi = G.mi;
+  const ok = new Set(scopeList.map(c => c[0]));
+  const rows = N.r.filter(r => ok.has(r[ci.kc]) && (GR.nf.per === "ytd" || (GR.nf.per === "mtd" ? r[ci.mi] === mi : r[ci.mi] === +GR.nf.per))
+    && (!GR.nf.flag || (GR.nf.flag === "belum" ? r[ci.belum] : GR.nf.flag === "nonureg" ? String(r[ci.ureg]).toUpperCase() === "NON UREG" : !r[ci.elig])));
+  const cname = Object.fromEntries(G.cab.map(c => [c[0], c[1]]));
+  T.innerHTML = `<div class="filters"><label>Periode <select id="grnPer"><option value="mtd" ${GR.nf.per==="mtd"?"selected":""}>MTD ${esc(G.months[mi-1])}</option><option value="ytd" ${GR.nf.per==="ytd"?"selected":""}>YTD</option>${G.months.slice(0, mi).map((m, i) => `<option value="${i+1}" ${GR.nf.per===String(i+1)?"selected":""}>${esc(m)}</option>`).join("")}</select></label>
+    <label>Tampilkan <select id="grnFlag"><option value="">Semua New CIF</option><option value="belum" ${GR.nf.flag==="belum"?"selected":""}>Belum setoran</option><option value="nonureg" ${GR.nf.flag==="nonureg"?"selected":""}>Non UREG</option><option value="nonelig" ${GR.nf.flag==="nonelig"?"selected":""}>Tidak eligible racing</option></select></label>
+    <span class="cif-scope">${fN(rows.length)} nasabah${sel ? ` di ${esc(sel[1] || sel[0])}` : ""}</span></div><div id="grnT"></div>`;
+  $("grnPer").onchange = e => { GR.nf.per = e.target.value; grNasabah(T, sel, scopeList); };
+  $("grnFlag").onchange = e => { GR.nf.flag = e.target.value; grNasabah(T, sel, scopeList); };
+  logAct("lihat nasabah Giro", sel ? sel[0] : (GR.area || "Region XI"));
+  table($("grnT"), {csv:`nasabah_giro_new_cif${sel ? "_" + sel[0] : ""}`, sort:"e", page:50, freeze:2,
+    rows:rows.map(r => ({cif:r[ci.cif], nm:r[ci.nm], bl:G.months[r[ci.mi]-1] || "", kc:r[ci.kc], cb:kpName(cname[r[ci.kc]] || r[ci.kc]), sl:r[ci.sales], sg:r[ci.seg], kp:r[ci.kop],
+      ur:r[ci.ureg], bs:r[ci.belum] ? "Belum setoran" : "", s1:r[ci.s1], el:r[ci.elig] ? "Eligible" : "Tidak", st:r[ci.st], e:r[ci.end], a:r[ci.avg], tr:r[ci.tier]})),
+    cols:[{k:"cif",l:"CIF"}, {k:"nm",l:"Nama nasabah"}, {k:"bl",l:"Bulan buka"}, {k:"kc",l:"Kode"}, {k:"cb",l:"Cabang"}, {k:"sl",l:"Sales"}, {k:"sg",l:"Segmen"}, {k:"kp",l:"Kopra"},
+      {k:"ur",l:"UREG"}, {k:"bs",l:"Setoran"}, {k:"s1",l:"Setoran ≥1 jt"}, {k:"el",l:"Racing"}, {k:"st",l:"Status rekening"}, {k:"tr",l:"Tier USAK"},
+      {k:"e",l:`EndBal ${esc(G.posisi)}`,num:1,f:fC}, {k:"a",l:"AvgBal",num:1,f:fC}]});
+}
+
 /* ================================================================== UPDATE DATA (admin) */
 const UP_JENIS = [
   // [kode, nama, kata kunci yang ditampilkan, wajib, pengenal nama file]
@@ -2733,11 +2961,13 @@ const UP_JENIS = [
   ["lvm","Livin' Merchant","LVM",1, n => n.includes("LVM") && !/USAK|DUTA|SENATOR|AKUISISI EDC/.test(n)],
   ["wpr","WPR","WPR",0, n => n.includes("WPR") && !/USAK|DUTA|SENATOR|AKUISISI EDC/.test(n)],
   ["duta","GMM Duta Transaksi","Duta",0, n => n.includes("DUTA")],
-  ["usak","GMM USAK Livin' Merchant","USAK",0, n => n.includes("USAK") && !n.includes("DUTA")],
+  ["usak","GMM USAK Livin' Merchant","USAK",0, n => n.includes("USAK") && !/DUTA|KOPRA|GIRO/.test(n)],
   ["senator","Monitoring Senator","Senator",0, n => n.includes("SENATOR")],
   ["akuisisi","Akuisisi EDC","Akuisisi EDC",0, n => n.includes("AKUISISI EDC")],
   ["klik","Experience KLIK Livin' Food","KLIK",0, n => /(^|[^A-Z])KLIK([^A-Z]|$)/.test(n)],
-  ["cif","Akuisisi New CIF 3P + I (ATF)","CIF",0, n => /(^|[^A-Z])CIF([^A-Z]|$)/.test(n)]];
+  ["cif","Akuisisi New CIF 3P + I (ATF)","CIF",0, n => /(^|[^A-Z])CIF([^A-Z]|$)/.test(n) && !/KOPRA|GIRO/.test(n)],
+  ["kopra","Dashboard USAK Kopra (ATF)","Kopra",0, n => n.includes("KOPRA")],
+  ["giro","Dashboard Giro New CIF (ATF)","Giro",0, n => n.includes("GIRO") && !n.includes("KOPRA")]];
 const UPJ = Object.fromEntries(UP_JENIS.map(j => [j[0], j]));
 const upDetect = name => { const n = name.toUpperCase(); const hit = UP_JENIS.filter(j => j[4](n)); const k = hit.length === 1 ? hit[0][0] : hit.length > 1 ? "ganda" : ""; return k && k !== "ganda" && !upJenisOk(k) ? "" : k; };
 const fMB = b => (b/1048576).toLocaleString("id-ID", {maximumFractionDigits:1}) + " MB";
@@ -2784,7 +3014,7 @@ function upRenderList(){
 }
 function upAdd(list){
   for (const file of list){
-    if (!/\.xls[xm]?$/i.test(file.name)){ continue; }
+    if (!/\.xls[xmb]?$/i.test(file.name)){ continue; }
     UP.files = UP.files.filter(f => f.file.name !== file.name || f.st !== "siap");
     UP.files.push({file, jenis:upDetect(file.name), st:"siap", p:0});
   }
@@ -2966,12 +3196,14 @@ $("alPer").addEventListener("change", () => { $("alRange").hidden = $("alPer").v
 $("alReload").addEventListener("click", async () => { await alLoad(true); alDraw(); });
 $("alXls").addEventListener("click", alExcel);
 
-const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, pjob:() => window.PJ && window.PJ.renderOb(), pengajuan:() => window.PJ && window.PJ.renderAdm(), wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, cif:renderCif, meja:renderMeja, reason:renderReason, upload:renderUpload, log:renderLog};
+const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, pjob:() => window.PJ && window.PJ.renderOb(), pengajuan:() => window.PJ && window.PJ.renderAdm(), wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, cif:renderCif, kopra:renderKopra, giro:renderGiro, meja:renderMeja, reason:renderReason, upload:renderUpload, log:renderLog};
 let TAB = "ringkasan";
-const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", cif:"Akuisisi New CIF 3P + I", meja:"Meja Kerja", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan EDC & Payment Link", pengajuan:"Pengajuan EDC & Payment Link"};
+const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", cif:"Akuisisi New CIF 3P + I", kopra:"Dashboard USAK Kopra", giro:"Dashboard Giro New CIF", meja:"Meja Kerja", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan EDC & Payment Link", pengajuan:"Pengajuan EDC & Payment Link"};
 const PARENT = {duta:"ringkasan", usak:"lvm", reason:"ringkasan"};        // halaman turunan: tidak punya menu sendiri
 function subTitle(){
-  if (USER && USER.atf) return TAB === "upload" ? "Khusus Admin ATF. Upload file Akuisisi New CIF terbaru; data diolah otomatis lalu terupdate untuk Pengguna ATF."
+  if (USER && USER.atf) return TAB === "upload" ? "Khusus Admin ATF. Upload file Akuisisi New CIF, Dashboard USAK Kopra, atau Dashboard Giro New CIF terbaru; data diolah otomatis lalu terupdate untuk Pengguna ATF."
+    : TAB === "kopra" ? (D.kopra ? `Monitoring UREG dan USAK Kopra TB SVI Region XI, posisi ${D.kopra.posisi} (YtD). Data unit ATF.` : "")
+    : TAB === "giro" ? (D.giro ? `Monitoring akuisisi Giro New CIF Region XI (source TBW Group), posisi ${D.giro.posisi}. Data unit ATF.` : "")
     : D.cif ? `Monitoring akuisisi New CIF Tabungan All Segmen 3P + I, Region XI, posisi ${D.cif.posisi}. Data unit ATF.` : "";
   if (USER.lim) return TAB === "pjob" ? "" : `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya`;
   const {y,m,d} = D.lvm && D.lvm.asof ? lvmDate() : {};
@@ -2985,6 +3217,8 @@ function subTitle(){
     users:`Setujui pendaftaran, atur akses area, dan nonaktifkan akun`,
     pengajuan: "Admin TBR, Admin Ratu, Admin Raja. Antrian pengajuan EDC dan Payment Link dari Outbranch: periksa dokumen bersama Tim Pengecekan, kirim ke MTI lewat email, lalu isi MID.",
     cif: D.cif ? `Monitoring akuisisi New CIF Tabungan All Segmen 3P + I, Region XI, posisi ${D.cif.posisi}. Data unit ATF.` : "",
+    kopra: D.kopra ? `Monitoring UREG dan USAK Kopra TB SVI Region XI, posisi ${D.kopra.posisi} (YtD). Data unit ATF.` : "",
+    giro: D.giro ? `Monitoring akuisisi Giro New CIF Region XI (source TBW Group), posisi ${D.giro.posisi}. Data unit ATF.` : "",
     meja: "Khusus Admin Ratu dan Admin Raja. Jalan pintas pekerjaan harian, rekap manual USAK, dan update Cakra merchant nihil.",
     log: "Khusus admin. Siapa membuka dashboard, halaman apa, dan file apa yang diunduh. Waktu dalam WITA.",
     upload: USER && USER.atf ? "Khusus Admin ATF. Upload file Akuisisi New CIF terbaru; data diolah otomatis lalu terupdate untuk Pengguna ATF." : "Upload file Excel terbaru sesuai unit Anda; data diolah otomatis lalu dashboard terupdate untuk pengguna unit tersebut.",
@@ -3005,9 +3239,9 @@ function renderTab(){
 }
 function goTab(t){
   if (USER.lim && !(USER.role === "outbranch" && t === "pjob")) t = "merchant";
-  if (USER.atf && !(t === "cif" || (t === "upload" && isAtf()))) t = "cif";
+  if (USER.atf && !(ATF_TABS.includes(t) || (t === "upload" && isAtf()))) t = atfHome();
   TAB = t; document.body.dataset.tab = t;
-  $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja" || t === "pengajuan" || t === "pjob" || t === "cif";
+  $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja" || t === "pengajuan" || t === "pjob" || ATF_TABS.includes(t);
   const navT = document.querySelector(`#tabs button[data-tab="${t}"]`) ? t : (PARENT[t] || t);
   document.querySelectorAll("#tabs button[data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab===navT));
   if (["duta","usak","senator","akuisisi","klik"].includes(t)) setWeekly(true);
@@ -3274,7 +3508,10 @@ function renderPills(scope){
   cifNav();
 }
 // menu Akuisisi New CIF (unit ATF) hanya muncul saat filter Area Denpasar
-function cifNav(){ const n = $("navCif"); if (n) n.hidden = !(D && D.cif && USER && !USER.lim); }
+const ATF_TABS = ["cif","kopra","giro"];
+const atfHome = () => D && D.cif ? "cif" : D && D.kopra ? "kopra" : D && D.giro ? "giro" : "cif";
+function cifNav(){ const on = k => !!(D && D[k] && USER && !USER.lim) || (k === "cif" && USER && USER.atf);
+  [["navCif","cif"],["navKopra","kopra"],["navGiro","giro"]].forEach(([id, k]) => { const n = $(id); if (n) n.hidden = !on(k); }); }
 // Admin TBR, Admin Ratu, Admin Raja: pengelola Pengajuan EDC & Payment Link
 const isPjAdm = () => isAdm();
 function start(){
@@ -3285,7 +3522,7 @@ function start(){
   if (scope) AREA = scope; else if (!D.areas.includes(AREA)) AREA = "";
   renderPills(scope);
   const atf = USER.atf;
-  document.querySelectorAll("#tabs button").forEach(b => b.hidden = (lim && b.dataset.tab !== "merchant") || (atf && b.dataset.tab !== "cif" && !(b.dataset.tab === "upload" && isAtf())));
+  document.querySelectorAll("#tabs button").forEach(b => b.hidden = (lim && b.dataset.tab !== "merchant") || (atf && !ATF_TABS.includes(b.dataset.tab) && !(b.dataset.tab === "upload" && isAtf())));
   document.body.classList.toggle("atf-mode", !!atf);
   if (!lim && !atf){
     prep();
@@ -3313,7 +3550,7 @@ function start(){
   if (TAB === "meja" && !isRatu()) TAB = "ringkasan";
   if (USER.role === "ratu" && !start._ratu) { start._ratu = 1; TAB = "meja"; }
   if (lim) { TAB = USER.role === "outbranch" ? "pjob" : "merchant"; MS.sel = null; }
-  if (atf) TAB = "cif";
+  if (atf && !ATF_TABS.includes(TAB)) TAB = atfHome();
   if (TAB === "pengajuan" && !isPjAdm()) TAB = "ringkasan";
   if (window.PJ) window.PJ.onStart();
   $("footLine").textContent = `Data diperbarui ${D.generated}`;

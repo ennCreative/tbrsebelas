@@ -1291,3 +1291,23 @@ body.ob-mode .pj-notif{display:none}
 .gr-col li b{display:inline-block;width:32px;text-align:right;color:var(--ink)}
 .gr-col li em{display:inline-block;width:56px;text-align:right;font-style:normal;font-weight:700}
 .gr-col li.me{background:#fff4cc;border-radius:6px}
+/* Pengajuan Payment Link: template dokumen, Payment Gateway, Surat Pernyataan Overseas */
+.ob-tools{align-items:center;margin:4px 0 10px}
+.ob-pg{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:3px 4px 3px 10px;background:#fff;font-size:12.5px;font-weight:700;color:var(--text-2)}
+.ob-pg select{border:0;background:#f4f6f9;border-radius:7px;padding:5px 8px;font-size:13px;font-weight:700;color:var(--ink)}
+.ob-pg select:disabled{background:none;color:var(--ink);opacity:1}
+.ob-sm.isi{border-color:#b9d3f0;background:#eef5fd;color:var(--ink)}
+.ov-form .ov-2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.ov-form .ob-hint{display:block;margin-top:5px}
+.ov-acts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px}
+.ov-acts .ob-btn{flex:1 1 160px;width:auto;margin:0}
+.ov-render{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1}
+.ov-render section.docx{background:#fff;color:#000}
+.pj-tpl tbody tr{cursor:default}
+.pj-tpl tbody tr:hover td{background:none}
+.pj-tpl small.pj-sub{display:block;white-space:normal;max-width:420px;position:static}
+.pj-tpl-act{white-space:nowrap}
+.pj-tpl-act .btn-sm+.btn-sm{margin-left:6px}
+.pj-tdl{padding:0;text-align:left}
+@media (max-width:520px){.ov-form .ov-2{grid-template-columns:1fr}}
+.pj-tpl td{white-space:normal}.pj-tpl td:first-child{min-width:260px}.pj-tpl td.pj-tpl-act{white-space:nowrap}

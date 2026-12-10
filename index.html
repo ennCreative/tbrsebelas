@@ -64,8 +64,10 @@
       <input id="suNama" type="text" required maxlength="80">
       <label for="suJabatan">Jabatan</label>
       <input id="suJabatan" type="text" required maxlength="80">
-      <label for="suUnit">Unit kerja</label>
+      <label for="suUnit" id="suUnitL">Unit kerja</label>
       <input id="suUnit" type="text" required maxlength="80" placeholder="mis. Area Denpasar / KCP Kuta Raya">
+      <label for="suCabang" id="suCabangL" hidden>Kode cabang</label>
+      <select id="suCabang" hidden><option value="">Memuat daftar cabang…</option></select>
       <label for="suUser">Username</label>
       <input id="suUser" type="text" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="huruf kecil, angka, titik atau garis bawah">
       <label for="suPass">Password</label>
@@ -489,6 +491,7 @@
 <nav id="obNav" class="ob-nav" aria-label="Menu Outbranch" hidden>
   <button data-ob="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Beranda</span></button>
   <button data-ob="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ajukan</span></button>
+  <button data-ob="drop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6 6 4-4 8 8"/><path d="M21 11v5h-5"/></svg><span>SV Drop</span></button>
   <button data-ob="cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Cari Merchant</span></button>
   <button data-ob="akun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.4-6 8-6s6.8 2 8 6"/></svg><span>Akun</span></button>
 </nav>

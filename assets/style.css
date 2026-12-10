@@ -412,8 +412,8 @@ td.txt{max-width:280px;overflow:hidden;text-overflow:ellipsis}
 .tri .tbl-tools .note{font-size:11.5px}
 .tri .tbl-tools .btn{padding:3px 8px;font-size:11.5px}
 /* jenis pengguna saat daftar */
-#suPeran{width:100%;padding:12px 14px;margin:6px 0 16px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;background:#fafbfc;color:var(--text)}
-#suPeran:focus{outline:none;border-color:var(--data);background:#fff}
+#suPeran,#suCabang{width:100%;padding:12px 14px;margin:6px 0 16px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;background:#fafbfc;color:var(--text)}
+#suPeran:focus,#suCabang:focus{outline:none;border-color:var(--data);background:#fff}
 .us-tbl select{max-width:170px}
 .us-tbl td.us-act{display:table-cell;white-space:normal;min-width:84px}
 .us-tbl td.us-act .btn-sm{display:block;width:100%;margin:3px 0}
@@ -848,7 +848,7 @@ body.ob-mode .shell{grid-template-columns:1fr}
 body.ob-mode .main{padding:20px 18px calc(96px + env(safe-area-inset-bottom));max-width:980px;margin:0 auto;width:100%}
 body.ob-mode[data-tab=pjob] .head{display:none}
 body.ob-mode .to-top{bottom:calc(92px + env(safe-area-inset-bottom))}
-.ob-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:40;width:100%;max-width:640px;display:grid;grid-template-columns:repeat(4,1fr);
+.ob-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:40;width:100%;max-width:640px;display:grid;grid-template-columns:repeat(5,1fr);
   background:#fff;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px rgba(14,42,71,.08)}
 @media (min-width:700px){.ob-nav{bottom:16px;border:1px solid var(--line);border-radius:18px;padding:6px}}
 .ob-nav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;border-radius:12px;color:var(--muted);font-size:11.5px;font-weight:600}
@@ -1235,3 +1235,33 @@ body.ob-mode .pj-notif{display:none}
 .pj-midf input{width:100%;box-sizing:border-box;min-width:0}
 .pj-rev.no-prev{grid-template-columns:1fr}
 .pj-rev.no-prev .pj-prev{display:none}
+
+/* ---- Outbranch: SV Drop per kode cabang */
+.dp-prog{display:grid;gap:10px}
+.dp-prog > div:first-child{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.dp-prog > div:first-child b{font-size:20px;color:var(--ink)}
+.dp-prog > div:first-child span{font-size:13px;color:var(--text-2)}
+.dp-bar{height:8px;border-radius:999px;background:#eef2f6;overflow:hidden}
+.dp-bar i{display:block;height:100%;background:var(--good);border-radius:999px}
+.dp-prog p{margin:0;font-size:12.5px;color:var(--text-2)}
+.dp-card.todo{--sc:var(--bad)}
+.dp-card.ok{--sc:var(--good)}
+.dp-st{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.dp-st.todo{background:#fdecea;color:var(--bad)}
+.dp-st.ok{background:var(--good-bg);color:var(--good)}
+.dp-nums{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:2px}
+.dp-nums span{display:flex;justify-content:space-between;align-items:baseline;gap:8px;background:#f6f8fa;border-radius:10px;padding:6px 8px;min-width:0}
+.dp-nums small{font-size:10.5px;color:var(--text-2);font-weight:600}
+.dp-nums b{font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-nums .bad b{color:var(--bad)}
+@media (min-width:560px){.dp-nums{grid-template-columns:repeat(4,1fr)}}
+.ob-card h3 small{font-weight:600;font-size:12px;margin-left:6px}
+.dp-rs{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.dp-rs li{border:1px solid var(--grid);border-radius:12px;padding:10px 12px;position:relative;font-size:13px}
+.dp-rs p{margin:6px 0;color:var(--ink);line-height:1.45}
+.dp-rs small{color:var(--muted);font-size:11.5px}
+.dp-kat{display:inline-block;background:#eef2f6;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;color:var(--ink)}
+.dp-edit{position:absolute;top:8px;right:8px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 10px;font-size:12px;font-weight:700}
+.dp-lbl{display:block;font-size:13px;font-weight:700;margin:10px 0 6px}
+.dp-sel{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;background:#fff}
+.pf-k b.bad{color:var(--bad);font-size:14px}

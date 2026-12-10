@@ -147,10 +147,11 @@ document.querySelectorAll("#obNav [data-ob]").forEach(b => b.addEventListener("c
   const v = b.dataset.ob;
   if (v === "cari") { T.goTab("merchant"); navOn(); return; }
   if (v === "new") OB.draft = {};
+  if (v === "drop" && OB.view === "drop") OB.dflt = OB.dflt || "belum";
   obGo(v);
 }));
 function navOn(){
-  const cur = T.tab() === "merchant" ? "cari" : OB.view === "detail" ? "home" : OB.view;
+  const cur = T.tab() === "merchant" ? "cari" : OB.view === "detail" ? "home" : OB.view === "dropd" ? "drop" : OB.view;
   document.querySelectorAll("#obNav [data-ob]").forEach(b => { b.classList.toggle("on", b.dataset.ob === cur); b.setAttribute("aria-current", b.dataset.ob === cur ? "page" : "false"); });
 }
 
@@ -158,6 +159,7 @@ async function renderOb(){
   navOn();
   const el = $("pjOb"); if (!el) return;
   if (OB.view === "akun") return drawAkun(el);
+  if (OB.view === "drop" || OB.view === "dropd") return drawDrop(el);
   if (!OB.me) { el.innerHTML = `<p class="note">Memuat…</p>`; return; }
   if (OB.view === "new") return drawNew(el);
   el.innerHTML = `<div class="ob-load"><div class="spin"></div></div>`;
@@ -473,6 +475,101 @@ function drawAkun(el){
   $("obPw").onclick = () => $("pwBtn").click();
   $("obOut").onclick = () => $("logoutBtn").click();
   if ($("obXmas")) $("obXmas").onclick = () => { $("xmasBtn").click(); drawAkun(el); };
+}
+
+/* ================================================================== SV DROP (Outbranch)
+ * Merchant cabang sendiri (kode cabang akun) yang Sales Volume YTD-nya turun dibanding tahun lalu.
+ * Top 20 penurunan terbesar = sama dengan target Reason SV Drop di dashboard admin. Reason disimpan ke merchant_reasons. */
+const DROP_F = {belum:"Belum ada reason", sudah:"Sudah ada reason", semua:"Semua yang turun"};
+const dropKey = x => x.mid ? "mid:" + x.mid : "nm:" + x.nm;
+let DROP_HOOKED = false;
+async function drawDrop(el){
+  const u = T.user(), D = T.drop;
+  if (!D) { el.innerHTML = `<p class="note">Menu SV Drop belum tersedia. Muat ulang halaman.</p>`; return; }
+  if (!DROP_HOOKED) { DROP_HOOKED = true; D.hook(() => { if (T.tab() === "pjob" && (OB.view === "drop" || OB.view === "dropd")) drawDrop($("pjOb")); }); }
+  if (!u.kc) return drawSetCabang(el);
+  if (!OB.dropReady) el.innerHTML = obHead("SV Drop", `Cabang ${esc(u.kc)}`) + `<div class="ob-load"><div class="spin"></div></div>`;
+  try { await D.load(!OB.dropReady); OB.dropReady = true; }
+  catch(e){ el.innerHTML = obHead("SV Drop", "") + `<div class="ob-card"><p class="note bad">Gagal memuat data merchant: ${esc(e.message)}</p><button class="ob-btn" id="dpRetry">Coba lagi</button></div>`; $("dpRetry").onclick = () => drawDrop(el); return; }
+  const m = D.box();
+  if (!m) { el.innerHTML = obHead("SV Drop", "") + `<div class="ob-empty"><p>Data merchant belum tersedia.</p></div>`; return; }
+  const all = D.targets(u.kc, true).list, top = all.filter(x => x.rk <= 20);
+  const has = x => D.reasonsFor(x.mid, x.nm).length > 0;
+  if (OB.view === "dropd") { const x = all.find(t => dropKey(t) === OB.dk); if (x) return drawDropDetail(el, x); OB.view = "drop"; }
+  if (!DROP_F[OB.dflt]) OB.dflt = "belum";
+  const sets = {belum:top.filter(x => !has(x)), sudah:top.filter(has), semua:all};
+  const rows = sets[OB.dflt], wk = m.labels[m.labels.length - 1];
+  const sudah = sets.sudah.length, pct = top.length ? Math.round(sudah / top.length * 100) : 0;
+  el.innerHTML = obHead("SV Drop", `Cabang ${esc(u.kc)} ${esc(D.bn(u.kc))}, data ${esc(wk)}`) + `
+    <section class="ob-card dp-prog">
+      <div><b>${sudah} dari ${top.length}</b><span>merchant Top 20 SV drop sudah ada reason</span></div>
+      <div class="dp-bar" role="img" aria-label="${pct}% sudah ada reason"><i style="width:${pct}%"></i></div>
+      <p>Penurunan SV YTD Top 20: <b>${D.fRp(-top.reduce((a, x) => a + x.d, 0))}</b>. Ketuk merchant untuk melihat rincian dan mengisi reason.</p>
+    </section>
+    <div class="ob-chips" role="tablist" aria-label="Saring merchant">${Object.entries(DROP_F).map(([k, l]) => `<button role="tab" aria-selected="${OB.dflt === k}" class="${OB.dflt === k ? "on" : ""}" data-dflt="${k}">${esc(l)}<span>${sets[k].length}</span></button>`).join("")}</div>
+    ${rows.length ? `<div class="ob-list">${rows.map(x => cardDrop(x, has(x))).join("")}</div>`
+      : `<div class="ob-empty"><p>${OB.dflt === "belum" && top.length ? "Semua merchant Top 20 SV drop cabang Anda sudah ada reason." : all.length ? "Tidak ada merchant di kelompok ini." : "Tidak ada merchant cabang Anda yang Sales Volume YTD-nya turun."}</p></div>`}
+    <p class="ob-ver">Sumber: data Merchant EDC ${esc(wk)}. SV YTD tahun ini dibanding periode yang sama tahun lalu.</p>`;
+  el.querySelectorAll("[data-dflt]").forEach(b => b.onclick = () => { OB.dflt = b.dataset.dflt; drawDrop(el); });
+  el.querySelectorAll("[data-dk]").forEach(b => b.onclick = () => { OB.dk = b.dataset.dk; OB.view = "dropd"; drawDrop(el); navOn(); window.scrollTo(0, 0); });
+}
+function cardDrop(x, ok){
+  const D = T.drop, r = D.reasonsFor(x.mid, x.nm)[0];
+  return `<button class="ob-pj dp-card ${ok ? "ok" : "todo"}" data-dk="${esc(dropKey(x))}">
+    <div class="ob-pj-top"><span class="ob-kode">${x.rk <= 20 ? `#${x.rk}` : `Urutan ${x.rk}`}</span><span class="dp-st ${ok ? "ok" : "todo"}">${ok ? "Sudah ada reason" : "Belum ada reason"}</span></div>
+    <b class="ob-pj-nm">${esc(x.nm)}</b>
+    <span class="ob-pj-meta">${x.mid ? `MID ${esc(x.mid)}, ` : ""}${esc(D.title(x.seg || "–"))} ${D.edcTag(x.edc)}</span>
+    <span class="dp-nums"><span><small>YTD lalu</small><b>${D.fRp(x.prev)}</b></span><span><small>YTD kini</small><b>${D.fRp(x.cur)}</b></span><span class="bad"><small>Turun</small><b>${D.fRp(-x.d)}</b></span><span class="bad"><small>YoY</small><b>${x.g == null ? "–" : D.fP(x.g)}</b></span></span>
+    ${r ? `<span class="ob-pj-foot"><span>${r.kategori ? esc(r.kategori) + ": " : ""}${esc(r.alasan.length > 80 ? r.alasan.slice(0, 80) + "…" : r.alasan)}</span><span>${esc(D.rsDate(r.tgl_kontak))}</span></span>` : ""}
+  </button>`;
+}
+function drawDropDetail(el, x){
+  const D = T.drop, m = D.box(), L = m.labels.length, i = x.i, rs = D.reasonsFor(x.mid, x.nm), uid = T.uid();
+  const v = (k, j) => (m[k] && m[k][j] ? +m[k][j][i] || 0 : null);
+  const yrs = m.labels.slice(0, L - 4).map((l, j) => [l, v("sv", j)]).filter(a => a[1] != null).slice(-2);
+  el.innerHTML = obHead(x.nm, `${x.mid ? "MID " + esc(x.mid) + ", " : ""}cabang ${esc(x.c)}`, "drop") + `
+    <section class="ob-card"><h3>Penurunan sales volume</h3>
+      <div class="pf-k"><div><span>${esc(m.labels[L - 4])}</span><b>${D.fRp(x.prev)}</b></div><div><span>${esc(m.labels[L - 3])}</span><b>${D.fRp(x.cur)}</b></div><div><span>Turun</span><b class="bad">${D.fRp(-x.d)} (${x.g == null ? "–" : D.fP(x.g)})</b></div></div>
+      <dl class="ob-dl">
+        <div><dt>Transaksi YTD</dt><dd>${D.fN(v("tx", L - 4))} → ${D.fN(v("tx", L - 3))}</dd></div>
+        <div><dt>SV ${esc(m.labels[L - 2])}</dt><dd>${D.fRp(v("sv", L - 2))}</dd></div>
+        <div><dt>SV ${esc(m.labels[L - 1])}</dt><dd>${D.fRp(v("sv", L - 1))}</dd></div>
+        ${yrs.map(([l, a]) => `<div><dt>SV setahun ${esc(l)}</dt><dd>${D.fRp(a)}</dd></div>`).join("")}
+      </dl></section>
+    <section class="ob-card"><h3>Data merchant</h3><dl class="ob-dl">
+      <div><dt>Nama</dt><dd>${esc(x.nm)}</dd></div>
+      ${x.on && x.on !== x.nm ? `<div><dt>Nama resmi</dt><dd>${esc(x.on)}</dd></div>` : ""}
+      <div><dt>MID</dt><dd>${esc(x.mid || "–")}</dd></div>
+      <div><dt>Segmen</dt><dd>${esc(D.title(x.seg || "–"))}</dd></div>
+      <div><dt>Status EDC</dt><dd>${D.edcTag(x.edc, true)}</dd></div>
+      ${m.al && m.al[i] ? `<div><dt>Alamat</dt><dd>${esc(m.al[i])}</dd></div>` : ""}
+      <div><dt>Peringkat drop di cabang</dt><dd>${x.rk}${x.rk <= 20 ? " (Top 20)" : ""}</dd></div>
+    </dl></section>
+    <section class="ob-card"><h3>Reason ${rs.length ? `<small class="muted">${rs.length} tersimpan</small>` : ""}</h3>
+      ${rs.length ? `<ol class="dp-rs">${rs.map(r => `<li><div><b>${esc(D.rsDate(r.tgl_kontak))}</b>, ${esc(r.cara_kontak || "")}${r.kategori ? ` <span class="dp-kat">${esc(r.kategori)}</span>` : ""}</div><p>${esc(r.alasan)}</p>
+        <small>${esc(r.created_by_nama || "–")}${r.created_by_unit ? `, ${esc(r.created_by_unit)}` : ""}, ${esc(D.rsTime(r.created_at))}</small>
+        ${r.created_by === uid ? `<button class="dp-edit" data-rid="${r.id}">Ubah</button>` : ""}</li>`).join("")}</ol>`
+        : `<p class="note">Belum ada reason. Hubungi atau kunjungi merchant, lalu catat alasan penurunan transaksinya.</p>`}
+      <button class="ob-btn pri" id="dpAdd">${rs.length ? "Tambah reason" : "Isi reason"}</button>
+    </section>`;
+  wireBack(el);
+  const info = {...x, _back:() => T.dlgClose()};
+  $("dpAdd").onclick = () => D.form(info);
+  el.querySelectorAll("[data-rid]").forEach(b => b.onclick = () => D.form(info, rs.find(r => String(r.id) === b.dataset.rid)));
+}
+async function drawSetCabang(el){
+  const D = T.drop;
+  el.innerHTML = obHead("SV Drop", "") + `<section class="ob-card"><h3>Pilih kode cabang Anda</h3>
+    <p class="note">Menu SV Drop menampilkan merchant di cabang Anda. Akun ini belum punya kode cabang, pilih sekali di sini. Untuk mengubahnya nanti, hubungi admin.</p>
+    <label class="dp-lbl" for="dpCab">Kode cabang</label><select id="dpCab" class="dp-sel"><option value="">Memuat…</option></select>
+    <p class="note bad" id="dpErr" role="alert"></p><button class="ob-btn pri" id="dpSave">Simpan kode cabang</button></section>`;
+  try { $("dpCab").innerHTML = D.cabangOptions(await D.cabang()); } catch(e){ $("dpErr").textContent = "Daftar cabang gagal dimuat: " + e.message; }
+  $("dpSave").onclick = async () => {
+    const k = $("dpCab").value; if (!k) { $("dpErr").textContent = "Pilih kode cabang dulu."; return; }
+    $("dpSave").disabled = true; $("dpSave").textContent = "Menyimpan…";
+    try { const unit = await sb("/rest/v1/rpc/set_kode_cabang", {method:"POST", body:{k}}); const u = T.user(); u.kc = k; u.unit = unit || u.unit; T.logAct("kode cabang", k); drawDrop(el); }
+    catch(e){ $("dpErr").textContent = e.message; $("dpSave").disabled = false; $("dpSave").textContent = "Simpan kode cabang"; }
+  };
 }
 
 /* ================================================================== ADMIN PENGAJUAN (Admin TBR, Ratu, Raja) */

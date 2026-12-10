@@ -113,6 +113,8 @@
       </div>
       <button data-tab="ringkasan" class="active"><i class="dot d-all"></i>Overview</button>
       <button data-tab="cif" id="navCif" hidden><i class="dot d-cif"></i>Akuisisi New CIF</button>
+      <button data-tab="kopra" id="navKopra" hidden><i class="dot d-cif"></i>USAK Kopra</button>
+      <button data-tab="giro" id="navGiro" hidden><i class="dot d-cif"></i>Giro New CIF</button>
       <button data-tab="wpr" id="navWpr" hidden><i class="dot d-wpr"></i>WPR</button>
       <button data-tab="edc" id="navEdc"><i class="dot d-edc"></i>Merchant</button>
       <button data-tab="lvm"><i class="dot d-lvm"></i>Livin' Merchant</button>
@@ -349,6 +351,8 @@
 
     <!-- EXPERIENCE KLIK LIVIN' FOOD -->
     <section class="tab" id="tab-cif" hidden><div id="cifBody"></div></section>
+    <section class="tab" id="tab-kopra" hidden><div id="kopraBody"></div></section>
+    <section class="tab" id="tab-giro" hidden><div id="giroBody"></div></section>
 
     <section class="tab" id="tab-klik" hidden>
       <div class="filters">
@@ -417,7 +421,7 @@
       <div class="panel">
         <div class="panel-head"><h3>Upload file Excel</h3><p>Pilih satu atau beberapa file sekaligus. Jenis data dikenali dari nama file, jadi nama file harus mengandung kata kunci di tabel bawah. Setelah upload, data diolah otomatis oleh GitHub dan dashboard terupdate sekitar 5 menit kemudian (pukul 06.00–22.00 WITA; di luar jam itu bisa lebih lama).</p></div>
         <label class="up-drop" id="upDrop" for="upFile">
-          <input type="file" id="upFile" accept=".xlsx,.xlsm,.xls" multiple>
+          <input type="file" id="upFile" accept=".xlsx,.xlsm,.xls,.xlsb" multiple>
           <b>Pilih file Excel</b><span>atau tarik file ke sini</span>
         </label>
         <div id="upList"></div>

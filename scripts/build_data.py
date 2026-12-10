@@ -1015,17 +1015,19 @@ def main():
     ap.add_argument("--mid-out", default="", help="Tulis performance WPR per MID ke file JSON ini (tidak terenkripsi; JANGAN di folder repo)")
     a = ap.parse_args()
 
-    OTHER = ("USAK", "DUTA", "SENATOR", "AKUISISI EDC", "KLIK", "CIF")
+    OTHER = ("USAK", "DUTA", "SENATOR", "AKUISISI EDC", "KLIK", "CIF", "KOPRA", "GIRO")
     lvm_f = find_file(a.source, "LVM", exclude=OTHER)
     edc_f = find_file(a.source, "Merchant", exclude=("LVM",) + OTHER)
     atm_f = find_file(a.source, "ATM", exclude=("LVM", "Merchant", "WPR") + OTHER)
     wpr_f = find_file(a.source, "WPR", exclude=OTHER, required=False)
     duta_f = find_file(a.source, "Duta", required=False)
-    usak_f = find_file(a.source, "USAK", exclude=("DUTA",), required=False)
+    usak_f = find_file(a.source, "USAK", exclude=("DUTA", "KOPRA", "GIRO"), required=False)
     sen_f = find_file(a.source, "Senator", required=False)
     akq_f = find_file(a.source, "Akuisisi EDC", required=False)
     klik_f = find_file(a.source, "KLIK", required=False)
-    cif_f = find_file(a.source, "CIF", required=False)
+    cif_f = find_file(a.source, "CIF", exclude=("KOPRA", "GIRO"), required=False)
+    kopra_f = find_file(a.source, "KOPRA", required=False)       # unit ATF: Dashboard USAK Kopra
+    giro_f = find_file(a.source, "GIRO", exclude=("KOPRA",), required=False)   # unit ATF: Dashboard Giro New CIF
     targets = build_targets(lvm_f)
     names = {k: v["nama"] for k, v in targets.items()}
     payload = dict(
@@ -1034,7 +1036,8 @@ def main():
         sources=dict(atm=os.path.basename(atm_f), edc=os.path.basename(edc_f), lvm=os.path.basename(lvm_f), wpr=os.path.basename(wpr_f) if wpr_f else "",
                      duta=os.path.basename(duta_f) if duta_f else "", usak=os.path.basename(usak_f) if usak_f else "",
                      senator=os.path.basename(sen_f) if sen_f else "", akuisisi=os.path.basename(akq_f) if akq_f else "",
-                     klik=os.path.basename(klik_f) if klik_f else "", cif=os.path.basename(cif_f) if cif_f else ""),
+                     klik=os.path.basename(klik_f) if klik_f else "", cif=os.path.basename(cif_f) if cif_f else "",
+                     kopra=os.path.basename(kopra_f) if kopra_f else "", giro=os.path.basename(giro_f) if giro_f else ""),
         areas=sorted(set(AREA_BY_CODE.values())),
         atm=build_atm(atm_f, names),
         edc=None,
@@ -1053,6 +1056,9 @@ def main():
     payload["akuisisi"] = build_akuisisi_edc(akq_f) if akq_f else None
     payload["klik"] = build_klik(klik_f) if klik_f else None
     cif = build_cif(cif_f) if cif_f else None          # data unit ATF: file terpisah cif.enc.json dengan kunci id 3
+    import build_atf
+    kopra, kopra_nsb = build_atf.build_kopra(kopra_f) if kopra_f else (None, None)
+    giro, giro_nsb = build_atf.build_giro(giro_f) if giro_f else (None, None)
     if wpr and a.mid_out:
         with open(a.mid_out, "w", encoding="utf-8") as f:
             json.dump(dict(year=wpr["year"], weeks=wpr["weeks"], file=os.path.basename(wpr_f), mids=wpr["_mid"]), f, separators=(",", ":"))
@@ -1094,15 +1100,22 @@ def main():
             json.dump(senc, f, separators=(",", ":"))
     xh = ""
     kf = os.path.join(a.secret, "data_key_cif.txt")
-    if cif and os.path.exists(kf):
+    if (cif or kopra or giro) and os.path.exists(kf):
         with open(kf, encoding="utf-8") as f:
             dk3 = base64.b64decode(f.read().strip())
+        src = payload["sources"]
         xenc, xh = seal(dk3, dict(title=payload["title"], generated=payload["generated"], areas=payload["areas"],
-                                  sources=dict(cif=payload["sources"]["cif"]), cif=cif))
+                                  sources=dict(cif=src["cif"], kopra=src["kopra"], giro=src["giro"]), cif=cif, kopra=kopra, giro=giro))
         os.makedirs(a.out, exist_ok=True)
         with open(os.path.join(a.out, "cif.enc.json"), "w", encoding="utf-8") as f:
             json.dump(xenc, f, separators=(",", ":"))
-    elif cif:
+        for nm, box in (("kopra_nsb", kopra_nsb), ("giro_nsb", giro_nsb)):
+            if box:
+                benc, bh = seal(dk3, box)
+                xh += bh
+                with open(os.path.join(a.out, nm + ".enc.json"), "w", encoding="utf-8") as f:
+                    json.dump(benc, f, separators=(",", ":"))
+    elif cif or kopra or giro:
         log("PERINGATAN: kunci data CIF (data_key_cif.txt / app_keys id 3) tidak ada; data Akuisisi New CIF tidak diterbitkan.")
     h = hashlib.sha256((h + mh + lh + wh + ch + sh + xh).encode()).hexdigest()[:16]
     os.makedirs(a.out, exist_ok=True)

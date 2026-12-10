@@ -239,11 +239,12 @@ $("suFoto").addEventListener("change", async e => {
   try { SU_FOTO = await resizePhoto(f); $("suAvatar").style.backgroundImage = `url(${SU_FOTO})`; $("suAvatar").classList.add("has"); }
   catch(err){ $("signupMsg").textContent = err.message; }
 });
-/* Outbranch mendaftar dengan kode cabang (daftar dari tabel cabang, bisa dibaca tanpa login) */
+/* Outbranch mendaftar dengan kode cabang (daftar dari tabel cabang, bisa dibaca tanpa login). Hanya cabang Area Denpasar. */
+const OB_AREA = "AREA DENPASAR";
 let SU_CAB = null;
 async function suCabangList(){
   if (SU_CAB) return SU_CAB;
-  SU_CAB = await sb("/rest/v1/cabang?select=kode,nama,area&order=kode.asc", {auth:false}).catch(e => { SU_CAB = null; throw e; });
+  SU_CAB = await sb(`/rest/v1/cabang?select=kode,nama,area&area=eq.${encodeURIComponent(OB_AREA)}&order=kode.asc`, {auth:false}).catch(e => { SU_CAB = null; throw e; });
   return SU_CAB;
 }
 function cabangOptions(list, cur){

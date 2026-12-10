@@ -1059,6 +1059,18 @@ def main():
         log(f"WPR per MID: {len(wpr['_mid'])} MID")
     if wpr:
         wpr.pop("_mid", None)
+    if a.mid_out:      # daftar kode cabang untuk form daftar Outbranch (tabel cabang di Supabase)
+        def _nm(v):
+            v = str(v).strip()
+            v = v.title() if v.isupper() else v
+            return re.sub(r"^(KCP|Kcp)\s+", "", v)
+        try:
+            cab = [dict(kode=str(k), nama=_nm(v), area=AREA_BY_CODE.get(str(k)[:3], "")) for k, v in sorted(payload["branches"].items(), key=lambda kv: str(kv[0]))
+                   if re.fullmatch(r"\d{5}", str(k)) and str(v).strip()]
+            with open(os.path.splitext(a.mid_out)[0] + "_cabang.json", "w", encoding="utf-8") as f:
+                json.dump(cab, f, separators=(",", ":"))
+        except Exception as e:  # tidak fatal
+            print(f"Daftar cabang dilewati: {e}")
     dk, dk2 = load_data_key(a.secret)
     enc, h = encrypt(payload, [], dk)
     menc, mh = seal(dk2, merchants)

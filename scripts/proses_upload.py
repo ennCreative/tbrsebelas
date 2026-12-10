@@ -111,6 +111,17 @@ def isi_wpr_pengajuan(path):
     print(f"Performance WPR diperbarui untuk {len(pj)} pengajuan.")
 
 
+def isi_cabang(path):
+    """Perbarui tabel cabang (daftar kode cabang untuk form daftar Outbranch)."""
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as fh:
+        cab = json.load(fh)
+    if cab:
+        call("POST", "/rest/v1/cabang?on_conflict=kode", cab, headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+    print(f"Daftar cabang diperbarui: {len(cab)} cabang.")
+
+
 def check():
     pend = rows("status=eq.menunggu&select=id")
     output(pending="true" if pend else "false")
@@ -185,6 +196,10 @@ def build():
         isi_wpr_pengajuan(mid_out)
     except (Exception, SystemExit) as e:  # tidak fatal
         print(f"Performance WPR pengajuan tidak diperbarui: {str(e)[:120]}")
+    try:
+        isi_cabang(os.path.splitext(mid_out)[0] + "_cabang.json")
+    except (Exception, SystemExit) as e:  # tidak fatal
+        print(f"Daftar cabang tidak diperbarui: {str(e)[:120]}")
     # upload lama untuk jenis yang sama diganti; upload menunggu yang lebih lama juga diganti oleh yang terbaru
     pakai_ids = {r["id"] for r in pakai.values()}
     lama = [r for r in aktif + pend if r["jenis"] in {x["jenis"] for x in pend} and r["id"] not in pakai_ids]

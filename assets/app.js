@@ -175,7 +175,7 @@ async function enterDashboard(p){
   const enc = await fetch(`data/${file}.enc.json?t=`+Date.now(), {cache:"no-store"}).then(r => { if (!r.ok) throw new AuthErr(atf ? "Data Akuisisi New CIF belum tersedia. Admin ATF perlu mengupload datanya dulu." : "File data dashboard tidak ditemukan."); return r.json(); });
   try { D = await openBox(atf ? dk3 : lim ? dk2 : dk, enc); }
   catch(e){ throw new AuthErr("Data dashboard tidak cocok dengan kunci di server. Hubungi Admin Raja."); }
-  USER = {nama:p.nama, akses:p.akses || "REGION", role:p.role, lim, atf, jabatan:p.jabatan, unit:p.unit_kerja, foto:p.foto, username:p.username};
+  USER = {nama:p.nama, akses:p.akses || "REGION", role:p.role, lim, atf, jabatan:p.jabatan, unit:p.unit_kerja, kc:p.kode_cabang || "", foto:p.foto, username:p.username};
   DK = dk; DK2 = dk2; DK3 = dk3; for (const k in BOX) delete BOX[k]; for (const k in BOX_P) delete BOX_P[k];
   if (!atf && !lim && dk3) { try { const c = await loadBox("cif"); D.cif = c.cif; D.sources = Object.assign({}, D.sources, c.sources); } catch(e){ D.cif = null; } }
   else if (!atf) D.cif = null;
@@ -239,6 +239,28 @@ $("suFoto").addEventListener("change", async e => {
   try { SU_FOTO = await resizePhoto(f); $("suAvatar").style.backgroundImage = `url(${SU_FOTO})`; $("suAvatar").classList.add("has"); }
   catch(err){ $("signupMsg").textContent = err.message; }
 });
+/* Outbranch mendaftar dengan kode cabang (daftar dari tabel cabang, bisa dibaca tanpa login) */
+let SU_CAB = null;
+async function suCabangList(){
+  if (SU_CAB) return SU_CAB;
+  SU_CAB = await sb("/rest/v1/cabang?select=kode,nama,area&order=kode.asc", {auth:false}).catch(e => { SU_CAB = null; throw e; });
+  return SU_CAB;
+}
+function cabangOptions(list, cur){
+  const by = {}; for (const c of list) (by[c.area || "Lainnya"] || (by[c.area || "Lainnya"] = [])).push(c);
+  return `<option value="">Pilih kode cabang</option>` + Object.keys(by).sort().map(a => `<optgroup label="${esc(title(a))}">${by[a].map(c =>
+    `<option value="${esc(c.kode)}"${c.kode === cur ? " selected" : ""}>${esc(c.kode)} ${esc(c.nama)}</option>`).join("")}</optgroup>`).join("");
+}
+async function suPeranChange(){
+  const ob = $("suPeran").value === "outbranch";
+  $("suUnit").hidden = $("suUnitL").hidden = ob; $("suUnit").required = !ob;
+  $("suCabang").hidden = $("suCabangL").hidden = !ob; $("suCabang").required = ob;
+  if (!ob) return;
+  try { const l = await suCabangList(); $("suCabang").innerHTML = cabangOptions(l, $("suCabang").value); }
+  catch(e){ $("suCabang").innerHTML = `<option value="">Daftar cabang gagal dimuat, pilih ulang jenis pengguna</option>`; }
+}
+$("suPeran").addEventListener("change", suPeranChange);
+$("signupForm").addEventListener("reset", () => setTimeout(suPeranChange));
 $("signupForm").addEventListener("submit", async e => {
   e.preventDefault();
   const v = id => $(id).value.trim(), u = v("suUser").toLowerCase(), p = $("suPass").value;
@@ -246,10 +268,12 @@ $("signupForm").addEventListener("submit", async e => {
   if (!USER_RE.test(u)) { msg.textContent = "Username 3–30 karakter: huruf kecil, angka, titik, atau garis bawah, tanpa spasi."; $("suUser").focus(); return; }
   if (p.length < 6) { msg.textContent = "Password minimal 6 karakter."; $("suPass").focus(); return; }
   if (p !== $("suPass2").value) { msg.textContent = "Ulangi password tidak sama."; $("suPass2").focus(); return; }
+  const ob = $("suPeran").value === "outbranch", kc = $("suCabang").value;
+  if (ob && !kc) { msg.textContent = "Pilih kode cabang tempat Anda bertugas."; $("suCabang").focus(); return; }
   busy(true);
   try {
     const res = await sb("/auth/v1/signup", {method:"POST", auth:false,
-      body:{email:toEmail(u), password:p, data:{username:u, nama:v("suNama"), jabatan:v("suJabatan"), unit_kerja:v("suUnit"), peran:$("suPeran").value}}});
+      body:{email:toEmail(u), password:p, data:{username:u, nama:v("suNama"), jabatan:v("suJabatan"), unit_kerja:ob ? "" : v("suUnit"), kode_cabang:ob ? kc : "", peran:$("suPeran").value}}});
     if (SU_FOTO && res && res.access_token){
       setSession(res);
       try { await sb(`/rest/v1/profiles?id=eq.${res.user.id}`, {method:"PATCH", body:{foto:SU_FOTO}, headers:{Prefer:"return=minimal"}}); } catch(err){ console.warn(err); }
@@ -2297,7 +2321,7 @@ function openReasonForm(info, edit){
         <div><b>${esc(rsDate(r.tgl_kontak))}</b> · ${esc(r.cara_kontak||"")}${r.kategori?` <span class="tag mid">${esc(r.kategori)}</span>`:""}<p>${esc(r.alasan)}</p>
         <small class="muted">${esc(r.created_by_nama||"–")}${r.created_by_unit?`, ${esc(r.created_by_unit)}`:""}, diinput ${esc(rsTime(r.created_at))}${r.updated_at?`, diubah ${esc(rsTime(r.updated_at))}`:""}${r.minggu_data?`, data ${esc(r.minggu_data)}`:""}</small></div>
         ${canEdit(r) ? `<button class="kc-dl" data-edit="${r.id}">Ubah</button>` : ""}</div>`).join("")}</div>` : ""}`);
-  $("rfBack").onclick = () => edit ? openReasonForm(info) : openMerchantMenu(info.mid, info.nm);
+  $("rfBack").onclick = () => edit ? openReasonForm(info) : info._back ? info._back() : openMerchantMenu(info.mid, info.nm);
   document.querySelectorAll("#mDlgBody [data-edit]").forEach(b => b.onclick = () => openReasonForm(info, rs.find(r => String(r.id) === b.dataset.edit)));
   if ($("rfDel")) $("rfDel").onclick = async () => {
     if (!confirm("Hapus reason ini? Tindakan ini tidak bisa dibatalkan.")) return;
@@ -2327,15 +2351,16 @@ function openReasonForm(info, edit){
     }
   };
 }
-function afterReasonChange(){ if (TAB === "reason") renderReason(); else if (TAB === "edc") renderEdcRank(); }
+let REASON_HOOK = null;                  // dipasang aplikasi Outbranch (menu SV Drop)
+function afterReasonChange(){ if (REASON_HOOK) { try { REASON_HOOK(); } catch(e){ console.warn(e); } } if (TAB === "reason") renderReason(); else if (TAB === "edc") renderEdcRank(); }
 
 // halaman Reason SV Drop
-function dropTargets(){
+function dropTargets(only, all){          // only: satu kode cabang (Outbranch); all: semua merchant yang turun, bukan hanya Top 20
   const m = BOX.merchant, L = m.labels.length, iY = L-3, iP = L-4, by = {};
-  for (let i=0;i<m.n;i++) if (inArea(m.a[i])) (by[m.c[i]] || (by[m.c[i]] = [])).push(i);
+  for (let i=0;i<m.n;i++) if (only ? String(m.c[i]) === String(only) : inArea(m.a[i])) (by[m.c[i]] || (by[m.c[i]] = [])).push(i);
   const sv = (i,j) => mv(m,"sv",j,i)||0, out = [];
   for (const c in by){
-    by[c].filter(i => sv(i,iP) > 0 && sv(i,iY) < sv(i,iP)).sort((a,b) => (sv(a,iY)-sv(a,iP)) - (sv(b,iY)-sv(b,iP))).slice(0,20).forEach((i,n) => out.push({...merchantInfo(i), rk:n+1}));
+    by[c].filter(i => sv(i,iP) > 0 && sv(i,iY) < sv(i,iP)).sort((a,b) => (sv(a,iY)-sv(a,iP)) - (sv(b,iY)-sv(b,iP))).slice(0, all ? Infinity : 20).forEach((i,n) => out.push({...merchantInfo(i), rk:n+1}));
   }
   return {list:out, cabs:Object.keys(by)};
 }
@@ -3319,5 +3344,9 @@ toTop.addEventListener("click", () => window.scrollTo({top:0, behavior: matchMed
 // jembatan untuk assets/pengajuan.js (fitur Pengajuan EDC & Payment Link)
 window.TBR = {$, esc, sb, avatarHtml, goTab, logAct, dlgOpen, dlgClose, AuthErr, isPjAdm, wpr:() => loadBox("wpr"),
   user:() => USER, tab:() => TAB, token:() => SESSION && SESSION.access_token, uid:() => SESSION && SESSION.user && SESSION.user.id,
-  refresh:() => refreshSession(SESSION.refresh_token), base:SBU, key:CFG.supabaseAnonKey};
+  refresh:() => refreshSession(SESSION.refresh_token), base:SBU, key:CFG.supabaseAnonKey,
+  // menu SV Drop Outbranch: merchant cabang sendiri + reason
+  drop:{load:force => Promise.all([loadBox("merchant"), loadReasons(force)]), targets:dropTargets, reasonsFor, rsDate, rsTime, RS_KAT,
+    box:() => BOX.merchant, form:(info, edit) => openReasonForm(info, edit), hook:fn => { REASON_HOOK = fn; },
+    fC, fP, fRp, fN, edcTag, bn:c => bn(c), cabang:() => suCabangList(), cabangOptions, title}};
 })();

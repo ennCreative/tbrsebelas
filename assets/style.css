@@ -1342,3 +1342,33 @@ body.ob-mode .pj-notif{display:none}
 .ob-pj-del{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:12px;border:1px solid #f1d4d2;background:#fff7f6;display:grid;place-items:center;color:var(--bad)}
 .ob-pj-del svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ob-pj-del:hover{background:#fdecea}
+/* Kelolaan Outbranch: kunjungan & Pin Point */
+.km-akt{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.km-v{font-size:11.5px;font-weight:700;color:var(--text-2);background:#eef2f6;border-radius:999px;padding:2px 9px}
+.km-v.on{color:var(--good);background:#e5f5ec}
+.km-pin{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:700;color:#0E5A8A;background:#e6f1fa;border-radius:999px;padding:2px 9px}
+.km-pin svg,.km-pinbtn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}
+.km-vis{margin:0 0 10px;font-weight:600;color:var(--ink)}
+.km-last{margin:0 0 6px;font-size:13.5px;color:var(--text-2)}.km-last b{color:var(--ink)}
+.km-warn{margin:10px 0 4px;padding:11px 12px;border-radius:12px;background:#fff6dd;border:1px solid #f1d27a;font-size:13px;line-height:1.45;color:#6b4c00}
+.km-warn b{display:block;color:#5a3f00;margin-bottom:2px}
+.km-vf{margin-top:10px}
+.ob-form textarea{width:100%;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;background:#fafbfc;font:inherit;font-size:16px;resize:vertical;box-sizing:border-box}
+.ob-form label small{font-weight:500;color:var(--text-2)}
+.km-h4{margin:16px 0 6px;font-size:13px;color:var(--ink)}
+.km-hist{list-style:none;margin:0;padding:0}
+.km-hist li{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px solid var(--grid);font-size:13px}
+.km-hist li div{display:flex;flex-direction:column;gap:2px}.km-hist li span{color:var(--text-2);overflow-wrap:anywhere}
+.km-del{border:0;background:none;color:var(--bad);font-weight:700;font-size:12.5px;padding:4px 0;cursor:pointer}
+.km-del-pin{display:block;margin:8px auto 0}
+.km-pin-note{margin:0 0 10px;font-size:13px;line-height:1.5;color:var(--text-2);background:#f3f7fb;border-radius:12px;padding:10px 12px}
+.km-pin-note b{color:var(--ink)}
+.km-pinr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin:8px 0}
+.km-pinr.new{border-color:#9cc7e6;background:#f2f8fd}
+.km-pinr div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.km-pinr span,.km-pinr small{font-size:12px;color:var(--text-2)}
+.km-pinr b{font-size:14.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+.km-pinr a{flex:none;font-size:13px;font-weight:700;color:#0E5A8A}
+.km-pinbtn{display:flex;align-items:center;justify-content:center;gap:8px;border-color:#0E5A8A;color:#0E5A8A}
+.km-pinbtn svg{width:18px;height:18px}
+.ao-seg{margin:2px 0 14px}

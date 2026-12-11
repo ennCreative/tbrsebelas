@@ -4,14 +4,14 @@
  * Admin TBR, Admin Ratu, Admin Raja: antrian pengajuan, Tim Pengecekan, pemeriksaan per dokumen, kirim email ke MTI,
  * balasan MTI, dan input MID. Setelah MID diisi, file dokumen dihapus dari sistem (riwayat tetap) dan performance WPR
  * merchant tampil di aplikasi Outbranch.
- * Dibuka untuk semua Outbranch mulai 1 Januari 2027 00.00 WITA; sebelum itu Versi Beta / akun penguji.
+ * Dibuka untuk semua Outbranch mulai 14 Desember 2026 00.00 WITA; sebelum itu Versi Beta / akun penguji.
  */
 (() => {
 "use strict";
 const T = window.TBR; if (!T) return;
 const {$, esc, sb} = T;
 
-const BUKA = new Date("2027-01-01T00:00:00+08:00");
+const BUKA = new Date("2026-12-14T00:00:00+08:00");
 const MAX_MB = 10;
 const STAT = [
   {n:"Draf", d:"Belum dikirim. Lengkapi data dan dokumen, lalu kirim pengajuan.", c:"draft"},
@@ -515,7 +515,7 @@ function drawHome(el){
       <button data-flt="perbaikan" class="${n("perbaikan") ? "warn" : ""}"><b>${n("perbaikan")}</b><span>Perlu perbaikan</span></button>
       <button data-flt="selesai" class="${n("selesai") ? "good" : ""}"><b>${n("selesai")}</b><span>MID terbit</span></button>
     </div>
-    ${tutup ? `<div class="ob-card ob-soon"><b>${esc(FITUR)} dibuka 1 Januari 2027</b><p>Mulai tanggal itu Anda bisa mengajukan ${PRODUK_TXT} dari aplikasi ini. Sementara ini, menu Cari Merchant tetap bisa dipakai.</p></div>`
+    ${tutup ? `<div class="ob-card ob-soon"><b>${esc(FITUR)} dibuka 14 Desember 2026</b><p>Mulai tanggal itu Anda bisa mengajukan ${PRODUK_TXT} dari aplikasi ini. Sementara ini, menu Cari Merchant tetap bisa dipakai.</p></div>`
       : `<button class="ob-cta" id="obNew"><span><b>Ajukan ${EDC_ON ? "EDC atau Payment Link" : "Payment Link"}</b><small>Isi data merchant dan upload dokumen PDF</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`}
     <div class="ob-sec-title"><h2 class="ob-h2">Pengajuan saya <span>${list.length}</span></h2></div>
     ${list.length ? `<div class="ob-chips" role="tablist" aria-label="Saring pengajuan">${Object.entries(OB_F).map(([k, [l]]) => `<button role="tab" aria-selected="${OB.flt === k}" class="${OB.flt === k ? "on" : ""}" data-flt="${k}">${esc(l)}<span>${n(k)}</span></button>`).join("")}</div>` : ""}
@@ -581,7 +581,7 @@ function tlItem(l, inDetail){
 
 /* ---- buat pengajuan baru */
 function drawNew(el){
-  if (!buka()) { el.innerHTML = obHead("Ajukan", "") + `<div class="ob-card ob-soon"><b>Dibuka 1 Januari 2027</b><p>${esc(FITUR)} belum bisa dibuat sebelum tanggal tersebut.</p></div>`; return; }
+  if (!buka()) { el.innerHTML = obHead("Ajukan", "") + `<div class="ob-card ob-soon"><b>Dibuka 14 Desember 2026</b><p>${esc(FITUR)} belum bisa dibuat sebelum tanggal tersebut.</p></div>`; return; }
   const d = OB.draft;
   el.innerHTML = obHead(EDC_ON ? "Ajukan EDC atau Payment Link" : "Ajukan Payment Link", EDC_ON ? "Langkah 1 dari 2: pilih produk dan isi data merchant" : "Langkah 1 dari 2: isi data merchant", "home") + `
     <form class="ob-card ob-form" id="obForm" novalidate>
@@ -810,7 +810,7 @@ function drawAkun(el){
       ${!$("xmasBtn").hidden ? `<button id="obXmas"><span><b>${esc($("xmasBtn").textContent)}</b><small>Tampilan khusus Natal dan Tahun Baru</small></span></button>` : ""}
       <button id="obOut" class="danger"><span><b>Keluar</b><small>Akhiri sesi di perangkat ini</small></span></button>
     </section>
-    <p class="ob-ver">Dashboard Data - ${esc(OB.brand || "Outbranch")}<br>${esc(FITUR)}${isBeta() ? ", Versi Beta" : Date.now() < BUKA.getTime() ? ", dibuka 1 Januari 2027" : ""}</p>`;
+    <p class="ob-ver">Dashboard Data - ${esc(OB.brand || "Outbranch")}<br>${esc(FITUR)}${isBeta() ? ", Versi Beta" : Date.now() < BUKA.getTime() ? ", dibuka 14 Desember 2026" : ""}</p>`;
   $("obPw").onclick = () => $("pwBtn").click();
   $("obOut").onclick = () => $("logoutBtn").click();
   if ($("obXmas")) $("obXmas").onclick = () => { $("xmasBtn").click(); drawAkun(el); };
@@ -848,7 +848,7 @@ async function drawKelola(el){
     ? (() => { const svp = L.reduce((a, x) => a + x.svp, 0), aktif = L.filter(x => x.edc > 0).length, edc = L.reduce((a, x) => a + x.edc, 0);
         return `<div class="pf-k"><div><span>Jumlah MID</span><b>${fNum(L.length)}</b></div><div><span>SV YTD W${data.week}</span><b>${fRp(sv)}</b></div><div><span>Dibanding ${data.year - 1}</span><b>${grTag(grw(sv, svp))}</b></div></div>
           <p class="km-note">${fNum(aktif)} MID dengan EDC aktif, total ${fNum(edc)} EDC terpasang.</p>`; })()
-    : (() => { const fb = L.reduce((a, x) => a + x.fb, 0), fq = L.reduce((a, x) => a + x.fq, 0), trx = L.filter(x => /^transaksi|aktif/i.test(x.st)).length;
+    : (() => { const fb = L.reduce((a, x) => a + x.fb, 0), fq = L.reduce((a, x) => a + x.fq, 0), trx = L.filter(x => /^active$/i.test(x.st)).length;
         return `<div class="pf-k"><div><span>Jumlah merchant</span><b>${fNum(L.length)}</b></div><div><span>SV YTD</span><b>${fRp(sv)}</b></div><div><span>Fee based YTD</span><b>${fRp(fb)}</b></div></div>
           <p class="km-note">Frekuensi YTD ${fNum(fq)} transaksi${trx ? `, ${fNum(trx)} merchant berstatus transaksi` : ""}.</p>`; })();
   if (!KEL_SORT[OB.ks]) OB.ks = "sv";
@@ -878,6 +878,7 @@ async function drawKelola(el){
   list();
   if (OB.kscroll) { window.scrollTo(0, OB.kscroll); OB.kscroll = 0; }
 }
+const stLvm = s => ({ACTIVE:"Aktif bertransaksi", INACTIVE:"Tidak aktif"})[String(s || "").toUpperCase()] || s || "";
 const tglLvm = s => s ? new Date(s + "T00:00:00").toLocaleDateString("id-ID", {day:"numeric", month:"long", year:"numeric"}) : "–";
 function cardKelEdc(x, data){
   return `<button class="ob-pj km-card" data-ki="${x.i}">
@@ -891,7 +892,7 @@ function cardKelLvm(x){
   return `<button class="ob-pj km-card lv" data-ki="${x.i}">
     <div class="ob-pj-top"><span class="ob-kode">${esc(x.mid || x.mid2 || "Tanpa MID")}</span>${x.g ? `<span class="km-gr">${esc(x.g)}</span>` : ""}</div>
     <b class="ob-pj-nm">${esc(x.nm)}</b>
-    <span class="ob-pj-meta">${esc([x.st, x.kab].filter(Boolean).join(", ") || "–")}</span>
+    <span class="ob-pj-meta">${esc([stLvm(x.st), x.kab].filter(Boolean).join(", ") || "–")}</span>
     <span class="ob-pj-foot"><span>SV YTD <b>${fRp(x.sv)}</b></span><span>${fNum(x.fq)} trx YTD</span></span>
   </button>`;
 }
@@ -904,7 +905,7 @@ function drawKelDetail(el, k, x, data){
             ["Jumlah EDC", x.edc > 0 ? fNum(x.edc) : "Tidak aktif"], ["No. rekening", esc(x.rek || "–")], ["Alamat", esc(x.al || "–")]])}`
     : `<div class="pf-k"><div><span>SV YTD</span><b>${fRp(x.sv)}</b></div><div><span>Frekuensi YTD</span><b>${fNum(x.fq)}</b></div><div><span>Fee based YTD</span><b>${fRp(x.fb)}</b></div></div>
        <p class="km-note">Bulan berjalan: SV ${fRp(x.svm)}, ${fNum(x.fqm)} transaksi. Posisi ${esc(tglLvm(data.asof))}.</p>
-       ${dl([["MID static", esc(x.mid || "–")], ["MID dynamic", esc(x.mid2 || "–")], ["Grading", esc(x.g || "–")], ["Status transaksi", esc(x.st || "–")],
+       ${dl([["MID static", esc(x.mid || "–")], ["MID dynamic", esc(x.mid2 || "–")], ["Grading", esc(x.g || "–")], ["Status transaksi", esc(stLvm(x.st) || "–")],
             ["LOB", esc(x.lob || "–")], ["USAK", x.usak ? "Ya" : "Tidak"], ["Tanggal registrasi", x.reg ? esc(x.reg.split("-").reverse().join("-")) : "–"],
             ["Kabupaten/kota", esc(x.kab || "–")], ["Alamat", esc(x.al || "–")]])}`;
   el.innerHTML = obHead(x.nm, `${esc(KEL[k].l)}, cabang ${esc(T.user().kc)}`, "kelola") + `
@@ -1088,7 +1089,7 @@ function drawAdmList(el){
         <button class="btn-sm pri" type="submit">Simpan alamat email</button><span class="ob-err" id="pjMailMsg"></span></form>
     </details>
     ${isRaRa() ? `<details class="panel pj-peng"><summary><b>Versi Beta untuk Outbranch</b><span>${sebelum ? (st.beta ? `Beta dibuka untuk ${AD.ob.filter(o => o.status === "aktif").length} akun Outbranch aktif` : `Beta ditutup, ${nPeng} akun penguji`) : "Fitur sudah resmi dibuka untuk semua Outbranch"}</span></summary>
-      ${sebelum ? `<label class="pj-beta"><input type="checkbox" id="pjBeta" ${st.beta ? "checked" : ""}><span><b>Buka Versi Beta untuk semua Outbranch terdaftar</b><small>Semua akun Outbranch yang aktif bisa mengajukan ${PRODUK_TXT} sebelum 1 Januari 2027. Akun baru ikut bisa setelah disetujui di Kelola pengguna.${st.updated_by ? ` Terakhir diubah ${esc(st.updated_by)}, ${fT(st.updated_at)}.` : ""}</small></span></label>
+      ${sebelum ? `<label class="pj-beta"><input type="checkbox" id="pjBeta" ${st.beta ? "checked" : ""}><span><b>Buka Versi Beta untuk semua Outbranch terdaftar</b><small>Semua akun Outbranch yang aktif bisa mengajukan ${PRODUK_TXT} sebelum 14 Desember 2026. Akun baru ikut bisa setelah disetujui di Kelola pengguna.${st.updated_by ? ` Terakhir diubah ${esc(st.updated_by)}, ${fT(st.updated_at)}.` : ""}</small></span></label>
       <p class="note">${st.beta ? "Centang penguji di bawah hanya berlaku bila beta ditutup." : "Beta ditutup: hanya akun yang dicentang sebagai penguji yang bisa mengajukan."}</p>` : ""}
       ${AD.ob.length ? `<div class="pj-peng-list">${AD.ob.map(o => { const n = AD.list.filter(p => p.user_id === o.id && p.status > 0).length;
         return `<label class="${o.status !== "aktif" ? "off" : ""}"><input type="checkbox" data-peng="${o.id}" ${o.penguji ? "checked" : ""} ${sebelum ? "" : "disabled"}><span><b>${esc(o.nama)}</b><small>${esc(o.username)}${o.unit_kerja ? ", " + esc(o.unit_kerja) : ""}${o.status !== "aktif" ? `, ${esc(o.status)}` : ""}, ${n} pengajuan dikirim${o.penguji ? ", penguji" : ""}</small></span></label>`; }).join("")}</div>` : `<p class="note">Belum ada akun berperan Outbranch.</p>`}
@@ -1110,7 +1111,7 @@ function drawAdmList(el){
   };
   if ($("pjBeta")) $("pjBeta").onchange = async e => {
     const c = e.target, val = c.checked;
-    if (!confirm(val ? "Buka Versi Beta untuk semua akun Outbranch yang aktif?" : "Tutup Versi Beta? Outbranch yang bukan penguji tidak bisa membuat atau mengubah pengajuan sampai 1 Januari 2027.")) { c.checked = !val; return; }
+    if (!confirm(val ? "Buka Versi Beta untuk semua akun Outbranch yang aktif?" : "Tutup Versi Beta? Outbranch yang bukan penguji tidak bisa membuat atau mengubah pengajuan sampai 14 Desember 2026.")) { c.checked = !val; return; }
     c.disabled = true;
     try { await sb("/rest/v1/rpc/raja_set_beta", {method:"POST", body:{val}}); T.logAct("atur beta pengajuan", val ? "dibuka" : "ditutup"); renderAdm(); }
     catch(err){ alert("Gagal menyimpan: " + err.message); c.checked = !val; c.disabled = false; }

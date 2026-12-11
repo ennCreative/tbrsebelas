@@ -835,7 +835,7 @@ async function drawKelola(el){
   const sub = `Cabang ${esc(u.kc)} ${esc(T.drop.title(T.drop.bn(u.kc)))}`;
   const wire = () => el.querySelectorAll("[data-kk]").forEach(b => b.onclick = () => { if (OB.kk === b.dataset.kk) return; OB.kk = b.dataset.kk; OB.kq = ""; OB.kf = ""; OB.kn = KEL_PER; OB.view = "kelola"; drawKelola(el); });
   if (!OB.kReady || !OB.kReady[k]) { el.innerHTML = obHead("Merchant kelolaan", sub) + kelTabs(OB.kcnt) + `<div class="ob-load"><div class="spin"></div></div>`; wire(); }
-  try { await K.load(k); OB.kReady = Object.assign(OB.kReady || {}, {[k]:true}); }
+  try { await Promise.all([K.load(k), loadAkt(u.kc).catch(e => { AKT.err = e.message; AKT.rows = AKT.rows || []; })]); OB.kReady = Object.assign(OB.kReady || {}, {[k]:true}); }
   catch(e){ el.innerHTML = obHead("Merchant kelolaan", sub) + kelTabs(OB.kcnt) + `<div class="ob-card"><p class="note bad">Gagal memuat data ${esc(KEL[k].l)}: ${esc(e.message)}</p><button class="ob-btn" id="kRetry">Coba lagi</button></div>`;
     wire(); $("kRetry").onclick = () => drawKelola(el); return; }
   const data = K[k](u.kc);
@@ -847,7 +847,10 @@ async function drawKelola(el){
   const fOpts = [...L.reduce((m, x) => m.set(fKey(x), (m.get(fKey(x)) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "id"));
   if (OB.kf && !fOpts.some(([v]) => v === OB.kf)) OB.kf = "";
   const fName = v => v ? T.drop.title(v) : `Tanpa ${fLbl}`;
-  const sumOf = L => { const sv = L.reduce((a, x) => a + x.sv, 0); return k === "edc"
+  const visNote = L => { if (!AKT.rows || AKT.err) return ""; const v = L.filter(x => sameMonth((lastVisit(k, x) || {}).tgl)).length, pn = L.filter(x => lastPin(k, x)).length;
+    return `<p class="km-note km-vis">${fNum(v)} dari ${fNum(L.length)} merchant sudah dikunjungi ${esc(blnIni())}, ${fNum(pn)} sudah punya Pin Point.</p>`; };
+  const sumOf = L => visNote(L) + sumOf0(L);
+  const sumOf0 = L => { const sv = L.reduce((a, x) => a + x.sv, 0); return k === "edc"
     ? (() => { const svp = L.reduce((a, x) => a + x.svp, 0), aktif = L.filter(x => x.edc > 0).length, edc = L.reduce((a, x) => a + x.edc, 0);
         return `<div class="pf-k"><div><span>Jumlah MID</span><b>${fNum(L.length)}</b></div><div><span>SV YTD W${data.week}</span><b>${fRp(sv)}</b></div><div><span>Dibanding ${data.year - 1}</span><b>${grTag(grw(sv, svp))}</b></div></div>
           <p class="km-note">${fNum(aktif)} MID dengan EDC aktif, total ${fNum(edc)} EDC terpasang.</p>`; })()
@@ -860,20 +863,21 @@ async function drawKelola(el){
     <section class="ob-card km-sum"><h3>${esc(KEL[k].l)} <small id="kSumSub">${esc(KEL[k].d)}</small></h3><div id="kSum"></div></section>
     <div class="km-tools"><input type="search" id="kQ" placeholder="Cari nama merchant atau MID" value="${esc(OB.kq || "")}" aria-label="Cari merchant kelolaan" autocomplete="off">
       <select id="kSort" aria-label="Urutkan">${Object.entries(KEL_SORT).map(([s, l]) => `<option value="${s}" ${OB.ks === s ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      <select id="kVis" class="km-seg" aria-label="Filter kunjungan">${Object.entries(KEL_VIS).map(([v, l]) => `<option value="${v}" ${(OB.kv || "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
       ${fOpts.length > 1 ? `<select id="kSeg" class="km-seg" aria-label="Filter ${fLbl}"><option value="">Semua ${fLbl} (${fNum(L.length)})</option>${fOpts.map(([v, n]) => `<option value="${esc(v)}" ${OB.kf === v ? "selected" : ""}>${esc(fName(v))} (${fNum(n)})</option>`).join("")}</select>` : ""}</div>
     <div id="kList"></div>
     <p class="ob-ver">Sumber: ${esc(src)}. Ketuk merchant untuk melihat rinciannya.</p>`;
   wire();
   const list = () => {
     const q = (OB.kq || "").trim().toLowerCase();
-    const F = OB.kf ? L.filter(x => fKey(x) === OB.kf) : L;
+    const F = L.filter(x => (!OB.kf || fKey(x) === OB.kf) && visOk(k, x, OB.kv));
     $("kSum").innerHTML = sumOf(F); $("kSumSub").textContent = OB.kf ? `${fLbl === "LOB" ? "LOB" : "Segmen"} ${fName(OB.kf)}` : KEL[k].d;
     let rows = q ? F.filter(x => (x.nm + " " + x.mid + " " + (x.mid2 || "") + " " + (x.on || "")).toLowerCase().includes(q)) : F.slice();
     rows.sort(OB.ks === "nm" ? (a, b) => a.nm.localeCompare(b.nm, "id") : OB.ks === "turun" ? (a, b) => (a.sv - (a.svp || 0)) - (b.sv - (b.svp || 0)) : (a, b) => b.sv - a.sv);
     const box = $("kList"), shown = rows.slice(0, OB.kn);
     box.innerHTML = !L.length ? `<div class="ob-empty"><p>Belum ada merchant ${esc(KEL[k].l)} dengan kode cabang ${esc(u.kc)}.</p></div>`
-      : !rows.length ? `<div class="ob-empty"><p>Tidak ada merchant yang cocok dengan "${esc(OB.kq)}"${OB.kf ? ` di ${fLbl} ${esc(fName(OB.kf))}` : ""}.</p></div>`
-      : `<p class="km-count">${q || OB.kf ? `${fNum(rows.length)} dari ${fNum(L.length)} merchant${OB.kf ? `, ${fLbl} ${esc(fName(OB.kf))}` : ""}` : `${fNum(L.length)} merchant`}</p>
+      : !rows.length ? `<div class="ob-empty"><p>Tidak ada merchant${OB.kq ? ` yang cocok dengan "${esc(OB.kq)}"` : ""}${OB.kf ? ` di ${fLbl} ${esc(fName(OB.kf))}` : ""}${OB.kv ? `, ${esc(KEL_VIS[OB.kv].toLowerCase())}` : ""}.</p></div>`
+      : `<p class="km-count">${q || OB.kf || OB.kv ? `${fNum(rows.length)} dari ${fNum(L.length)} merchant${OB.kf ? `, ${fLbl} ${esc(fName(OB.kf))}` : ""}` : `${fNum(L.length)} merchant`}</p>
         <div class="ob-list">${shown.map(x => k === "edc" ? cardKelEdc(x, data) : cardKelLvm(x)).join("")}</div>
         ${rows.length > shown.length ? `<button class="ob-btn" id="kMore">Tampilkan ${fNum(Math.min(KEL_PER, rows.length - shown.length))} lagi <small>(${fNum(rows.length - shown.length)} tersisa)</small></button>` : ""}`;
     box.querySelectorAll("[data-ki]").forEach(b => b.onclick = () => { OB.ki = +b.dataset.ki; OB.view = "kelolad"; OB.kscroll = window.scrollY; drawKelola(el); navOn(); window.scrollTo(0, 0); });
@@ -882,9 +886,37 @@ async function drawKelola(el){
   let tm; $("kQ").oninput = e => { clearTimeout(tm); tm = setTimeout(() => { OB.kq = e.target.value; OB.kn = KEL_PER; list(); }, 180); };
   $("kSort").onchange = e => { OB.ks = e.target.value; OB.kn = KEL_PER; list(); };
   if ($("kSeg")) $("kSeg").onchange = e => { OB.kf = e.target.value; OB.kn = KEL_PER; list(); };
+  $("kVis").onchange = e => { OB.kv = e.target.value; OB.kn = KEL_PER; list(); };
   list();
   if (OB.kscroll) { window.scrollTo(0, OB.kscroll); OB.kscroll = 0; }
 }
+/* ---- Aktivitas kelolaan: kunjungan dan Pin Point (tabel ob_aktivitas) */
+const AKT = {rows:null, kc:null, at:0, err:""};
+const KEL_VIS = {"":"Semua status kunjungan", belum:"Belum dikunjungi bulan ini", sudah:"Sudah dikunjungi bulan ini", nopin:"Belum ada Pin Point"};
+const todayW = () => new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Makassar"});
+const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const blnIni = () => "bulan " + new Date().toLocaleDateString("id-ID", {month:"long", year:"numeric", timeZone:"Asia/Makassar"});
+const sameMonth = (d, ref) => !!d && d.slice(0, 7) === (ref || todayW()).slice(0, 7);
+const tglAkt = s => s ? new Date(s.slice(0, 10) + "T00:00:00").toLocaleDateString("id-ID", {day:"numeric", month:"long", year:"numeric"}) : "–";
+const mkeyOf = x => String(x.mid || x.mid2 || ("nm:" + String(x.nm || "").trim().toUpperCase())).slice(0, 200);
+const aktOf = (k, x) => { const m = mkeyOf(x); return (AKT.rows || []).filter(r => r.jenis === k && r.mkey === m); };
+const lastVisit = (k, x) => aktOf(k, x).find(r => r.tipe === "kunjungan");
+const lastPin = (k, x) => aktOf(k, x).find(r => r.tipe === "pin");
+const visOk = (k, x, f) => !f || (f === "nopin" ? !lastPin(k, x) : (f === "sudah") === sameMonth((lastVisit(k, x) || {}).tgl));
+const mapUrl = r => `https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lng}`;
+const koord = r => `${(+r.lat).toFixed(6)}, ${(+r.lng).toFixed(6)}`;
+async function loadAkt(kc, force){
+  if (!force && AKT.rows && AKT.kc === kc && !AKT.err && Date.now() - AKT.at < 120000) return AKT.rows;
+  AKT.err = "";
+  AKT.rows = await sb(`/rest/v1/ob_aktivitas?select=id,tipe,jenis,mkey,mid,tgl,catatan,lat,lng,akurasi,created_by,created_by_nama,created_at&kode_cabang=eq.${encodeURIComponent(kc)}&tgl=gte.${addDays(todayW(), -400)}&order=tgl.desc,created_at.desc&limit=10000`) || [];
+  AKT.kc = kc; AKT.at = Date.now(); return AKT.rows;
+}
+function aktBadge(k, x){
+  if (!AKT.rows || AKT.err) return "";
+  const v = lastVisit(k, x), p = lastPin(k, x), ini = v && sameMonth(v.tgl);
+  return `<span class="km-akt"><span class="km-v ${ini ? "on" : ""}">${v ? `${ini ? "Dikunjungi" : "Terakhir dikunjungi"} ${esc(tglAkt(v.tgl))}` : "Belum pernah dikunjungi"}</span>${p ? `<span class="km-pin">${PIN_SVG}Pin Point</span>` : ""}</span>`;
+}
+const PIN_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>`;
 const stLvm = s => ({ACTIVE:"Aktif bertransaksi", INACTIVE:"Tidak aktif"})[String(s || "").toUpperCase()] || s || "";
 const tglLvm = s => s ? new Date(s + "T00:00:00").toLocaleDateString("id-ID", {day:"numeric", month:"long", year:"numeric"}) : "–";
 function cardKelEdc(x, data){
@@ -892,6 +924,7 @@ function cardKelEdc(x, data){
     <div class="ob-pj-top"><span class="ob-kode">${esc(x.mid || "Tanpa MID")}</span>${grTag(grw(x.sv, x.svp))}</div>
     <b class="ob-pj-nm">${esc(x.nm)}</b>
     <span class="ob-pj-meta">${esc([x.on && x.on.toUpperCase() !== x.nm.toUpperCase() ? x.on : "", x.seg].filter(Boolean).join(", ") || "–")}</span>
+    ${aktBadge("edc", x)}
     <span class="ob-pj-foot"><span>SV YTD W${data.week} <b>${fRp(x.sv)}</b></span><span>${x.edc > 0 ? `${fNum(x.edc)} EDC` : "EDC tidak aktif"}</span></span>
   </button>`;
 }
@@ -900,6 +933,7 @@ function cardKelLvm(x){
     <div class="ob-pj-top"><span class="ob-kode">${esc(x.mid || x.mid2 || "Tanpa MID")}</span>${x.g ? `<span class="km-gr">${esc(x.g)}</span>` : ""}</div>
     <b class="ob-pj-nm">${esc(x.nm)}</b>
     <span class="ob-pj-meta">${esc([stLvm(x.st), x.kab].filter(Boolean).join(", ") || "–")}</span>
+    ${aktBadge("lvm", x)}
     <span class="ob-pj-foot"><span>SV YTD <b>${fRp(x.sv)}</b></span><span>${fNum(x.fq)} trx YTD</span></span>
   </button>`;
 }
@@ -917,10 +951,92 @@ function drawKelDetail(el, k, x, data){
             ["Kabupaten/kota", esc(x.kab || "–")], ["Alamat", esc(x.al || "–")]])}`;
   el.innerHTML = obHead(x.nm, `${esc(KEL[k].l)}, cabang ${esc(T.user().kc)}`, "kelola") + `
     <section class="ob-card km-det">${body}</section>
+    <section class="ob-card km-visit" id="kVisit"></section>
+    <section class="ob-card km-pinc" id="kPinBox"></section>
     <button class="ob-btn pri" id="kFull">Lihat performance lengkap</button>
     <p class="ob-ver">Grafik per tahun dan per minggu ada di menu Cari Merchant.</p>`;
   wireBack(el);
   $("kFull").onclick = () => T.kelola.open(k, x.i);
+  drawVisit(k, x); drawPin(k, x);
+}
+function aktRow(k, x, extra){
+  return Object.assign({jenis:k, mkey:mkeyOf(x), mid:(x.mid || x.mid2 || "").slice(0, 80) || null, nama_merchant:String(x.nm || "–").slice(0, 200), kode_cabang:T.user().kc}, extra);
+}
+async function aktDel(r, redraw){
+  if (!confirm(`Hapus ${r.tipe === "pin" ? "Pin Point" : "kunjungan"} tanggal ${tglAkt(r.tgl)}?`)) return;
+  try { await sb(`/rest/v1/ob_aktivitas?id=eq.${r.id}`, {method:"DELETE"}); AKT.rows = AKT.rows.filter(a => a.id !== r.id); T.logAct("aktivitas outbranch", `hapus ${r.tipe}: ${r.mkey}`); redraw(); }
+  catch(e){ alert("Gagal menghapus: " + e.message); }
+}
+function drawVisit(k, x){
+  const box = $("kVisit"); if (!box) return;
+  if (AKT.err) { box.innerHTML = `<h3>Kunjungan</h3><p class="note bad">Riwayat kunjungan belum bisa dimuat: ${esc(AKT.err)}</p>`; return; }
+  const all = aktOf(k, x).filter(r => r.tipe === "kunjungan"), v = all[0], t = todayW(), me = T.uid();
+  box.innerHTML = `<h3>Kunjungan</h3>
+    <p class="km-last">${v ? `Terakhir dikunjungi <b>${esc(tglAkt(v.tgl))}</b> oleh ${esc(v.created_by_nama || "–")}.` : "Belum ada kunjungan yang dicatat."}</p>
+    <div class="km-warn" id="kvWarn" hidden></div>
+    <div class="ob-form km-vf">
+      <label for="kvTgl">Tanggal kunjungan</label><input type="date" id="kvTgl" value="${t}" max="${t}" min="${addDays(t, -45)}">
+      <label for="kvNote">Catatan <small>(opsional)</small></label><textarea id="kvNote" rows="2" maxlength="500" placeholder="Hasil kunjungan, misalnya: EDC aktif, pemilik minta kertas struk"></textarea>
+    </div>
+    <button class="ob-btn pri" id="kvSave">Catat kunjungan</button>
+    <p class="ob-err" id="kvMsg"></p>
+    ${all.length ? `<h4 class="km-h4">Riwayat kunjungan</h4><ul class="km-hist">${all.slice(0, 12).map(r => `<li><div><b>${esc(tglAkt(r.tgl))}</b><span>${esc(r.created_by_nama || "–")}${r.catatan ? `: ${esc(r.catatan)}` : ""}</span></div>${r.created_by === me ? `<button class="km-del" data-del="${r.id}" aria-label="Hapus kunjungan ${esc(tglAkt(r.tgl))}">Hapus</button>` : ""}</li>`).join("")}</ul>` : ""}`;
+  let ok2 = false;
+  const warn = () => { const d = $("kvTgl").value, dup = all.filter(r => sameMonth(r.tgl, d || t)), w = $("kvWarn");
+    ok2 = false; $("kvSave").textContent = "Catat kunjungan";
+    if (!dup.length) { w.hidden = true; return; }
+    w.hidden = false; w.innerHTML = `<b>Merchant ini sudah dikunjungi ${esc(new Date((d || t) + "T00:00:00").toLocaleDateString("id-ID", {month:"long", year:"numeric"}))}</b> pada ${dup.map(r => esc(tglAkt(r.tgl))).join(", ")}. Satu merchant cukup dikunjungi sekali dalam sebulan; kunjungi merchant lain yang belum dikunjungi.`; };
+  warn(); $("kvTgl").onchange = warn;
+  $("kvSave").onclick = async () => {
+    const d = $("kvTgl").value, m = $("kvMsg"); m.className = "ob-err"; m.textContent = "";
+    if (!d || d > t || d < addDays(t, -45)) { m.textContent = "Pilih tanggal kunjungan antara 45 hari terakhir dan hari ini."; return; }
+    if (all.some(r => sameMonth(r.tgl, d)) && !ok2) { ok2 = true; $("kvSave").textContent = "Tetap catat kunjungan"; m.textContent = "Tekan sekali lagi jika kunjungan ini memang perlu dicatat."; return; }
+    const b = $("kvSave"); b.disabled = true; b.textContent = "Menyimpan…";
+    try {
+      const r = await sb("/rest/v1/ob_aktivitas", {method:"POST", headers:{Prefer:"return=representation"}, body:aktRow(k, x, {tipe:"kunjungan", tgl:d, catatan:$("kvNote").value.trim().slice(0, 500) || null})});
+      AKT.rows.unshift(r[0]); AKT.rows.sort((a, b) => b.tgl.localeCompare(a.tgl) || b.created_at.localeCompare(a.created_at));
+      T.logAct("aktivitas outbranch", `kunjungan ${d}: ${x.nm}`.slice(0, 300));
+      drawVisit(k, x); const n = $("kvMsg"); n.className = "ob-err ok"; n.textContent = `Kunjungan ${tglAkt(d)} tersimpan.`;
+    } catch(e){ b.disabled = false; b.textContent = "Catat kunjungan"; m.textContent = "Gagal menyimpan: " + e.message; }
+  };
+  box.querySelectorAll("[data-del]").forEach(bt => bt.onclick = () => aktDel(all.find(r => r.id === +bt.dataset.del), () => drawVisit(k, x)));
+}
+function drawPin(k, x){
+  const box = $("kPinBox"); if (!box || AKT.err) { if (box) box.hidden = true; return; }
+  const p = lastPin(k, x), me = T.uid();
+  box.innerHTML = `<h3>Pin Point lokasi merchant</h3>
+    <p class="km-pin-note"><b>Tekan tombol Pin Point hanya saat Anda berada di lokasi merchant.</b> Sistem mengambil titik koordinat (latitude dan longitude) dari GPS HP Anda, lalu titiknya bisa dilihat Admin Raja di Dashboard Aktivitas Outbranch.</p>
+    ${p ? `<div class="km-pinr"><div><span>Titik tersimpan, ${esc(tglAkt(p.tgl))} oleh ${esc(p.created_by_nama || "–")}</span><b>${esc(koord(p))}</b>${p.akurasi != null ? `<small>Akurasi sekitar ${fNum(Math.round(p.akurasi))} m</small>` : ""}</div>
+      <a href="${mapUrl(p)}" target="_blank" rel="noopener">Buka di Maps</a></div>` : `<p class="km-last">Merchant ini belum punya Pin Point.</p>`}
+    <div id="kPinNew"></div>
+    <button class="ob-btn km-pinbtn" id="kPin">${PIN_SVG}${p ? "Pin Point ulang" : "Pin Point"}</button>
+    <p class="ob-err" id="kPinMsg"></p>
+    ${p && p.created_by === me ? `<button class="km-del km-del-pin" data-delpin="${p.id}">Hapus Pin Point terakhir</button>` : ""}`;
+  const msg = (t, ok) => { const m = $("kPinMsg"); m.className = "ob-err" + (ok ? " ok" : ""); m.textContent = t; };
+  $("kPin").onclick = () => {
+    if (!navigator.geolocation || !window.isSecureContext) { msg("HP atau browser ini tidak mendukung pengambilan lokasi. Buka dashboard lewat Chrome atau Safari."); return; }
+    const b = $("kPin"); b.disabled = true; b.lastChild.textContent = "Mengambil lokasi…"; msg("");
+    navigator.geolocation.getCurrentPosition(pos => {
+      b.disabled = false; b.lastChild.textContent = p ? "Pin Point ulang" : "Pin Point";
+      const c = pos.coords, r = {lat:+c.latitude.toFixed(7), lng:+c.longitude.toFixed(7), akurasi:Math.round(c.accuracy || 0)};
+      $("kPinNew").innerHTML = `<div class="km-pinr new"><div><span>Lokasi Anda sekarang</span><b>${esc(koord(r))}</b><small>Akurasi sekitar ${fNum(r.akurasi)} m${r.akurasi > 100 ? ". Akurasi rendah: pindah ke area terbuka atau dekat pintu, lalu ambil ulang." : ""}</small></div>
+        <a href="${mapUrl(r)}" target="_blank" rel="noopener">Cek di Maps</a></div>
+        <button class="ob-btn pri" id="kPinSave">Simpan titik ini${p ? " (ganti titik lama)" : ""}</button>`;
+      $("kPinSave").onclick = async () => {
+        const s = $("kPinSave"); s.disabled = true; s.textContent = "Menyimpan…";
+        try {
+          const res = await sb("/rest/v1/ob_aktivitas", {method:"POST", headers:{Prefer:"return=representation"}, body:aktRow(k, x, Object.assign({tipe:"pin"}, r))});
+          AKT.rows.unshift(res[0]); T.logAct("aktivitas outbranch", `pin point: ${x.nm}`.slice(0, 300));
+          drawPin(k, x); msg("Pin Point tersimpan.", true);
+        } catch(e){ s.disabled = false; s.textContent = "Simpan titik ini"; msg("Gagal menyimpan: " + e.message); }
+      };
+    }, err => {
+      b.disabled = false; b.lastChild.textContent = p ? "Pin Point ulang" : "Pin Point";
+      msg(err.code === 1 ? "Izin lokasi ditolak. Aktifkan izin Lokasi untuk browser ini di pengaturan HP, lalu coba lagi."
+        : err.code === 3 ? "Lokasi belum didapat (waktu habis). Pastikan GPS aktif, lalu coba lagi." : "Lokasi tidak bisa diambil. Pastikan GPS aktif, lalu coba lagi.");
+    }, {enableHighAccuracy:true, timeout:20000, maximumAge:0});
+  };
+  const dp = box.querySelector("[data-delpin]"); if (dp) dp.onclick = () => aktDel(p, () => drawPin(k, x));
 }
 
 /* ================================================================== SV DROP (Outbranch)

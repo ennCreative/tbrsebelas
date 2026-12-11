@@ -101,6 +101,7 @@
     <nav id="tabs" class="side-nav">
       <button data-tab="meja" id="navMeja" class="nav-meja" hidden><i class="dot d-all"></i>Meja Kerja</button>
       <button data-tab="pengajuan" id="navPj" class="nav-meja" hidden><i class="dot d-pj"></i>Pengajuan <b class="badge" id="pjBadge" hidden></b></button>
+      <button data-tab="aktob" id="navAktOb" class="nav-meja" hidden><i class="dot d-pj"></i>Aktivitas Outbranch</button>
       <div class="nav-group open" id="navWeekly">
         <button type="button" class="nav-grp-btn" id="navWeeklyBtn" aria-expanded="true" aria-controls="navWeeklySub"><i class="dot d-wk"></i>Weekly Report<span class="chev" aria-hidden="true"></span></button>
         <div class="nav-sub" id="navWeeklySub">
@@ -265,8 +266,26 @@
       </div>
     </section>
 
-    <!-- REASON SV DROP (bagian dari Overview) -->
+    <!-- AKTIVITAS OUTBRANCH (Admin Raja): kunjungan & Pin Point merchant kelolaan -->
+    <section class="tab" id="tab-aktob" hidden>
+      <div class="seg ao-seg" role="tablist" aria-label="Aktivitas Outbranch"><button role="tab" data-go="aktob" class="on" aria-selected="true">Kunjungan &amp; Pin Point</button><button role="tab" data-go="reason" class="" aria-selected="false">Reason SV Drop</button></div>
+      <div class="filters">
+        <label>Cabang <select id="aoCab"><option value="">Semua cabang</option></select></label>
+        <label>Jenis <select id="aoJenis"><option value="">e-Channel &amp; Livin' Merchant</option><option value="edc">e-Channel</option><option value="lvm">Livin' Merchant</option></select></label>
+        <label>Bulan kunjungan <select id="aoBln"></select></label>
+        <button class="btn-sm" id="aoReload">Muat ulang</button>
+        <button class="btn-sm pri" id="aoXls" title="Excel titik Pin Point (latitude, longitude) dan kunjungan, sesuai filter, untuk membuat peta">Unduh Excel</button>
+      </div>
+      <p class="note bad" id="aoNote"></p>
+      <div class="kpis" id="aoKpis"></div>
+      <div class="panel"><div class="panel-head"><h3>Aktivitas per cabang</h3><p>Kunjungan pada bulan terpilih dan Pin Point yang sudah tersimpan. Klik baris untuk memfilter cabang.</p></div><div id="aoCabT"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Titik lokasi merchant (Pin Point)</h3><p>Titik terakhir per merchant, diambil dari GPS HP Outbranch saat berada di lokasi merchant. Klik Maps untuk melihat titiknya.</p></div><div id="aoPinT"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Riwayat kunjungan</h3><p>Kunjungan pada bulan terpilih. Merchant yang dikunjungi lebih dari sekali dalam sebulan ditandai.</p></div><div id="aoVisT"></div></div>
+    </section>
+
+    <!-- REASON SV DROP (bagian dari Aktivitas Outbranch) -->
     <section class="tab" id="tab-reason" hidden>
+      <div class="seg ao-seg" role="tablist" aria-label="Aktivitas Outbranch"><button role="tab" data-go="aktob" class="" aria-selected="false">Kunjungan &amp; Pin Point</button><button role="tab" data-go="reason" class="on" aria-selected="true">Reason SV Drop</button></div>
       <div class="filters">
         <label>Cabang <select id="rsCab"></select></label>
         <label>Kategori <select id="rsKat"></select></label>

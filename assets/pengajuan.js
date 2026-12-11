@@ -833,7 +833,7 @@ async function drawKelola(el){
   const k = OB.kk = KEL[OB.kk] ? OB.kk : "edc";
   OB.kcnt = OB.kcnt || {};
   const sub = `Cabang ${esc(u.kc)} ${esc(T.drop.title(T.drop.bn(u.kc)))}`;
-  const wire = () => el.querySelectorAll("[data-kk]").forEach(b => b.onclick = () => { if (OB.kk === b.dataset.kk) return; OB.kk = b.dataset.kk; OB.kq = ""; OB.kn = KEL_PER; OB.view = "kelola"; drawKelola(el); });
+  const wire = () => el.querySelectorAll("[data-kk]").forEach(b => b.onclick = () => { if (OB.kk === b.dataset.kk) return; OB.kk = b.dataset.kk; OB.kq = ""; OB.kf = ""; OB.kn = KEL_PER; OB.view = "kelola"; drawKelola(el); });
   if (!OB.kReady || !OB.kReady[k]) { el.innerHTML = obHead("Merchant kelolaan", sub) + kelTabs(OB.kcnt) + `<div class="ob-load"><div class="spin"></div></div>`; wire(); }
   try { await K.load(k); OB.kReady = Object.assign(OB.kReady || {}, {[k]:true}); }
   catch(e){ el.innerHTML = obHead("Merchant kelolaan", sub) + kelTabs(OB.kcnt) + `<div class="ob-card"><p class="note bad">Gagal memuat data ${esc(KEL[k].l)}: ${esc(e.message)}</p><button class="ob-btn" id="kRetry">Coba lagi</button></div>`;
@@ -843,31 +843,37 @@ async function drawKelola(el){
   OB.kcnt[k] = data.list.length;
   if (OB.view === "kelolad") { const x = data.list.find(r => r.i === OB.ki); if (x) return drawKelDetail(el, k, x, data); OB.view = "kelola"; }
   const L = data.list, src = k === "edc" ? `data Merchant EDC W${data.week} ${data.year}` : `data Livin' Merchant posisi ${tglLvm(data.asof)}`;
-  const sv = L.reduce((a, x) => a + x.sv, 0);
-  const sumHtml = k === "edc"
+  const fKey = x => (k === "edc" ? x.seg : x.lob) || "", fLbl = k === "edc" ? "segmen" : "LOB";
+  const fOpts = [...L.reduce((m, x) => m.set(fKey(x), (m.get(fKey(x)) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "id"));
+  if (OB.kf && !fOpts.some(([v]) => v === OB.kf)) OB.kf = "";
+  const fName = v => v ? T.drop.title(v) : `Tanpa ${fLbl}`;
+  const sumOf = L => { const sv = L.reduce((a, x) => a + x.sv, 0); return k === "edc"
     ? (() => { const svp = L.reduce((a, x) => a + x.svp, 0), aktif = L.filter(x => x.edc > 0).length, edc = L.reduce((a, x) => a + x.edc, 0);
         return `<div class="pf-k"><div><span>Jumlah MID</span><b>${fNum(L.length)}</b></div><div><span>SV YTD W${data.week}</span><b>${fRp(sv)}</b></div><div><span>Dibanding ${data.year - 1}</span><b>${grTag(grw(sv, svp))}</b></div></div>
           <p class="km-note">${fNum(aktif)} MID dengan EDC aktif, total ${fNum(edc)} EDC terpasang.</p>`; })()
     : (() => { const fb = L.reduce((a, x) => a + x.fb, 0), fq = L.reduce((a, x) => a + x.fq, 0), trx = L.filter(x => /^active$/i.test(x.st)).length;
         return `<div class="pf-k"><div><span>Jumlah merchant</span><b>${fNum(L.length)}</b></div><div><span>SV YTD</span><b>${fRp(sv)}</b></div><div><span>Fee based YTD</span><b>${fRp(fb)}</b></div></div>
-          <p class="km-note">Frekuensi YTD ${fNum(fq)} transaksi${trx ? `, ${fNum(trx)} merchant berstatus transaksi` : ""}.</p>`; })();
+          <p class="km-note">Frekuensi YTD ${fNum(fq)} transaksi${trx ? `, ${fNum(trx)} merchant berstatus transaksi` : ""}.</p>`; })(); };
   if (!KEL_SORT[OB.ks]) OB.ks = "sv";
   OB.kn = OB.kn || KEL_PER;
   el.innerHTML = obHead("Merchant kelolaan", sub) + kelTabs(OB.kcnt) + `
-    <section class="ob-card km-sum"><h3>${esc(KEL[k].l)} <small>${esc(KEL[k].d)}</small></h3>${sumHtml}</section>
+    <section class="ob-card km-sum"><h3>${esc(KEL[k].l)} <small id="kSumSub">${esc(KEL[k].d)}</small></h3><div id="kSum"></div></section>
     <div class="km-tools"><input type="search" id="kQ" placeholder="Cari nama merchant atau MID" value="${esc(OB.kq || "")}" aria-label="Cari merchant kelolaan" autocomplete="off">
-      <select id="kSort" aria-label="Urutkan">${Object.entries(KEL_SORT).map(([s, l]) => `<option value="${s}" ${OB.ks === s ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+      <select id="kSort" aria-label="Urutkan">${Object.entries(KEL_SORT).map(([s, l]) => `<option value="${s}" ${OB.ks === s ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      ${fOpts.length > 1 ? `<select id="kSeg" class="km-seg" aria-label="Filter ${fLbl}"><option value="">Semua ${fLbl} (${fNum(L.length)})</option>${fOpts.map(([v, n]) => `<option value="${esc(v)}" ${OB.kf === v ? "selected" : ""}>${esc(fName(v))} (${fNum(n)})</option>`).join("")}</select>` : ""}</div>
     <div id="kList"></div>
     <p class="ob-ver">Sumber: ${esc(src)}. Ketuk merchant untuk melihat rinciannya.</p>`;
   wire();
   const list = () => {
     const q = (OB.kq || "").trim().toLowerCase();
-    let rows = q ? L.filter(x => (x.nm + " " + x.mid + " " + (x.mid2 || "") + " " + (x.on || "")).toLowerCase().includes(q)) : L.slice();
+    const F = OB.kf ? L.filter(x => fKey(x) === OB.kf) : L;
+    $("kSum").innerHTML = sumOf(F); $("kSumSub").textContent = OB.kf ? `${fLbl === "LOB" ? "LOB" : "Segmen"} ${fName(OB.kf)}` : KEL[k].d;
+    let rows = q ? F.filter(x => (x.nm + " " + x.mid + " " + (x.mid2 || "") + " " + (x.on || "")).toLowerCase().includes(q)) : F.slice();
     rows.sort(OB.ks === "nm" ? (a, b) => a.nm.localeCompare(b.nm, "id") : OB.ks === "turun" ? (a, b) => (a.sv - (a.svp || 0)) - (b.sv - (b.svp || 0)) : (a, b) => b.sv - a.sv);
     const box = $("kList"), shown = rows.slice(0, OB.kn);
     box.innerHTML = !L.length ? `<div class="ob-empty"><p>Belum ada merchant ${esc(KEL[k].l)} dengan kode cabang ${esc(u.kc)}.</p></div>`
-      : !rows.length ? `<div class="ob-empty"><p>Tidak ada merchant yang cocok dengan "${esc(OB.kq)}".</p></div>`
-      : `<p class="km-count">${q ? `${fNum(rows.length)} dari ${fNum(L.length)} merchant` : `${fNum(L.length)} merchant`}</p>
+      : !rows.length ? `<div class="ob-empty"><p>Tidak ada merchant yang cocok dengan "${esc(OB.kq)}"${OB.kf ? ` di ${fLbl} ${esc(fName(OB.kf))}` : ""}.</p></div>`
+      : `<p class="km-count">${q || OB.kf ? `${fNum(rows.length)} dari ${fNum(L.length)} merchant${OB.kf ? `, ${fLbl} ${esc(fName(OB.kf))}` : ""}` : `${fNum(L.length)} merchant`}</p>
         <div class="ob-list">${shown.map(x => k === "edc" ? cardKelEdc(x, data) : cardKelLvm(x)).join("")}</div>
         ${rows.length > shown.length ? `<button class="ob-btn" id="kMore">Tampilkan ${fNum(Math.min(KEL_PER, rows.length - shown.length))} lagi <small>(${fNum(rows.length - shown.length)} tersisa)</small></button>` : ""}`;
     box.querySelectorAll("[data-ki]").forEach(b => b.onclick = () => { OB.ki = +b.dataset.ki; OB.view = "kelolad"; OB.kscroll = window.scrollY; drawKelola(el); navOn(); window.scrollTo(0, 0); });
@@ -875,6 +881,7 @@ async function drawKelola(el){
   };
   let tm; $("kQ").oninput = e => { clearTimeout(tm); tm = setTimeout(() => { OB.kq = e.target.value; OB.kn = KEL_PER; list(); }, 180); };
   $("kSort").onchange = e => { OB.ks = e.target.value; OB.kn = KEL_PER; list(); };
+  if ($("kSeg")) $("kSeg").onchange = e => { OB.kf = e.target.value; OB.kn = KEL_PER; list(); };
   list();
   if (OB.kscroll) { window.scrollTo(0, OB.kscroll); OB.kscroll = 0; }
 }

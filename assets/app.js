@@ -54,6 +54,7 @@ const ATF_ROLES = {atf:"Admin ATF", user_atf:"Pengguna ATF"};      // hanya data
 const ROLE_LBL = {user:"Pengguna TBR", user_atf:"Pengguna ATF", outbranch:"Outbranch", admin:"Admin TBR", atf:"Admin ATF", ratu:"Admin Ratu", raja:"Admin Raja", yokke:"Marketing Yokke"};
 const isAdm = () => !!USER && ["admin","ratu","raja"].includes(USER.role);   // Admin Ratu = admin + Meja Kerja; Admin Raja = semua fitur
 const isRatu = () => !!USER && (USER.role === "ratu" || USER.role === "raja");
+const isRaja = () => !!USER && USER.role === "raja";
 const isAtf = () => !!USER && USER.role === "atf";
 const ATF_JENIS = ["cif","kopra","giro"];                     // data unit ATF (kunci id 3)
 const upJenisOk = j => isRatu() || (isAtf() ? ATF_JENIS.includes(j) : isAdm() && !ATF_JENIS.includes(j));   // Admin TBR: data TBR, Admin ATF: data CIF, Raja/Ratu: semua   // akses Meja Kerja   // peran khusus: hanya menu Pencarian merchant
@@ -1204,10 +1205,8 @@ function renderSummary(){
     <span class="asof-i"><i class="dot d-edc"></i>e-Channel <b>Minggu ke-${E.week} ${E.year}</b></span>
     <span class="asof-i"><i class="dot d-lvm"></i>Livin' Merchant <b>${d} ${BLN[m-1]} ${y}</b></span>
     ${D.duta?`<span class="asof-i"><i class="dot d-duta"></i>Duta Transaksi <b>${esc(D.duta.asof)}</b></span>`:""}
-    <button class="head-btn asof-btn" id="goReason">Reason SV Drop</button>
     <button class="head-btn asof-btn" id="copyUpd" title="Salin daftar posisi data untuk dibagikan (WhatsApp, email)">Copy update data</button>
     <span class="asof-i upd">Diperbarui ${esc(D.generated)}</span>`;
-  $("goReason").onclick = () => goTab("reason");
   $("copyUpd").onclick = e => { copyText(updateDataText(), e.currentTarget); logAct("salin", "Copy update data"); };
 
   // ---- Ringkasan KPI (kartu per produk)
@@ -1858,7 +1857,7 @@ function renderMeja(){
     ["Salin teks update data", "Posisi data semua dashboard, siap kirim ke WhatsApp", (b) => { copyText(updateDataText(), b.querySelector("b")); logAct("salin", "Copy update data"); }],
     ["Presentasi semua dashboard", "Susun slide Overview sampai Weekly Report, unduh PDF", () => { goTab("ringkasan"); setTimeout(() => $("pvBtn").click(), 300); }],
     ["Update data", "Upload file Excel terbaru", () => goTab("upload")],
-    ["Reason SV Drop", "Isi dan pantau alasan penurunan SV merchant", () => goTab("reason")],
+    ...(isRaja() ? [["Aktivitas Outbranch", "Kunjungan, Pin Point merchant, dan Reason SV Drop", () => goTab("aktob")]] : []),
     ["Pencarian merchant", "Cari merchant e-Channel, Livin' Merchant, ATM", () => goTab("merchant")],
     ["Kelola pengguna", "Setujui pendaftaran dan atur akses", () => goTab("users")],
     ["Log aktivitas", "Siapa membuka dashboard dan apa yang diunduh", () => goTab("log")]];
@@ -2368,6 +2367,7 @@ function dropTargets(only, all){          // only: satu kode cabang (Outbranch);
   return {list:out, cabs:Object.keys(by)};
 }
 async function renderReason(){
+  if (!isRaja()){ goTab("ringkasan"); return; }
   if (!BOX.merchant || !RSN.rows){
     $("rsKpis").innerHTML = `<p class="note">Menyiapkan data merchant dan reason…</p>`;
     try { await Promise.all([loadBox("merchant"), loadReasons()]); }
@@ -3082,7 +3082,7 @@ window.addEventListener("beforeunload", e => { if (UP.busy){ e.preventDefault();
 
 /* ------------------------------------------------------------------ Log aktivitas (khusus admin) */
 const AL_AKSI = {"login":"Login", "lanjut sesi":"Buka ulang (sesi tersimpan)", "logout":"Logout", "buka halaman":"Buka halaman",
-  "unduh":"Unduh file", "salin":"Salin teks", "reason":"Input reason", "upload data":"Upload data", "rekap usak":"Simpan rekap USAK", "ubah password":"Ubah password"};
+  "unduh":"Unduh file", "salin":"Salin teks", "reason":"Input reason", "upload data":"Upload data", "rekap usak":"Simpan rekap USAK", "aktivitas outbranch":"Aktivitas Outbranch", "ubah password":"Ubah password"};
 const AL_PERAN = ROLE_LBL;
 const AL = {rows:null, key:"", err:"", busy:false};
 const alWita = v => new Date(v).toLocaleString("id-ID", {timeZone:"Asia/Makassar", day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit"});
@@ -3196,10 +3196,107 @@ $("alPer").addEventListener("change", () => { $("alRange").hidden = $("alPer").v
 $("alReload").addEventListener("click", async () => { await alLoad(true); alDraw(); });
 $("alXls").addEventListener("click", alExcel);
 
-const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, pjob:() => window.PJ && window.PJ.renderOb(), pengajuan:() => window.PJ && window.PJ.renderAdm(), wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, cif:renderCif, kopra:renderKopra, giro:renderGiro, meja:renderMeja, reason:renderReason, upload:renderUpload, log:renderLog};
+/* ================================================================== AKTIVITAS OUTBRANCH (Admin Raja)
+ * Kunjungan & Pin Point merchant kelolaan yang dicatat Outbranch di menu Kelolaan (tabel ob_aktivitas). */
+const AO = {rows:null, ob:null, at:0};
+const AO_JENIS = {edc:"e-Channel", lvm:"Livin' Merchant"};
+const aoToday = () => new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Makassar"});
+const aoBlnLbl = ym => { const [y, m] = ym.split("-"); return `${BLN_FULL[+m - 1]} ${y}`; };
+const aoTgl = s => s ? s.slice(0, 10).split("-").reverse().join("-") : "";
+const aoMaps = r => `https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lng}`;
+async function aoLoad(force){
+  if (!force && AO.rows && Date.now() - AO.at < 120000) return;
+  const [rows, ob] = await Promise.all([
+    sb("/rest/v1/ob_aktivitas?select=*&order=tgl.desc,created_at.desc&limit=50000"),
+    sb("/rest/v1/profiles?role=eq.outbranch&status=eq.aktif&select=id,nama,kode_cabang,unit_kerja").catch(() => [])]);
+  AO.rows = rows || []; AO.at = Date.now();
+  AO.ob = (ob || []).map(u => ({nama:u.nama, kode_cabang:u.kode_cabang || (String(u.unit_kerja || "").match(/^\d{5}/) || [])[0] || ""}));
+}
+function aoData(){
+  const cab = $("aoCab").value, jn = $("aoJenis").value, ym = $("aoBln").value;
+  const ok = r => inArea(BAREA[r.kode_cabang]) && (!cab || r.kode_cabang === cab) && (!jn || r.jenis === jn);
+  const R = AO.rows.filter(ok), vis = R.filter(r => r.tipe === "kunjungan" && r.tgl.slice(0, 7) === ym);
+  const pins = new Map(), lastVis = new Map(), cnt = new Map();
+  for (const r of R) { const key = r.jenis + "|" + r.kode_cabang + "|" + r.mkey;
+    if (r.tipe === "pin" && !pins.has(key)) pins.set(key, r);
+    if (r.tipe === "kunjungan" && !lastVis.has(key)) lastVis.set(key, r); }
+  for (const r of vis) { const key = r.jenis + "|" + r.kode_cabang + "|" + r.mkey; cnt.set(key, (cnt.get(key) || 0) + 1); }
+  return {cab, jn, ym, R, vis, pins:[...pins.entries()].map(([key, r]) => Object.assign({key, lv:lastVis.get(key)}, r)), cnt};
+}
+function aoDraw(){
+  if (!AO.rows) return;
+  const X = aoData(), {vis, pins, cnt, ym} = X, key = r => r.jenis + "|" + r.kode_cabang + "|" + r.mkey;
+  const ganda = [...cnt.values()].filter(n => n > 1).length;
+  const aktifOb = new Set(X.R.filter(r => r.tgl.slice(0, 7) === ym).map(r => r.created_by)).size;
+  $("aoKpis").innerHTML =
+    kpi(`Kunjungan ${esc(aoBlnLbl(ym))}`, fN(vis.length), `ke ${fN(cnt.size)} merchant`) +
+    kpi("Kunjungan ganda", fN(ganda), ganda ? `<span class="bad">merchant dikunjungi lebih dari sekali bulan ini</span>` : "tidak ada merchant yang dikunjungi 2 kali") +
+    kpi("Merchant ber-Pin Point", fN(pins.length), "titik lokasi tersimpan, semua periode") +
+    kpi("Outbranch aktif", fN(aktifOb), `mencatat aktivitas ${esc(aoBlnLbl(ym))}`);
+  // per cabang: cabang yang punya akun Outbranch aktif ikut tampil walau belum ada aktivitas
+  const per = new Map(), row = c => per.get(c) || per.set(c, {c, a:BAREA[c] || "", nm:bn(c), v:0, m:new Set(), g:0, p:0, ob:new Set(), last:""}).get(c);
+  for (const u of AO.ob || []) if (u.kode_cabang && inArea(BAREA[u.kode_cabang]) && (!X.cab || u.kode_cabang === X.cab)) row(u.kode_cabang).ob.add(u.nama);
+  for (const r of vis) { const o = row(r.kode_cabang); o.v++; o.m.add(key(r)); }
+  for (const [k2, n] of cnt) if (n > 1) row(k2.split("|")[1]).g++;
+  for (const r of pins) row(r.kode_cabang).p++;
+  for (const r of X.R) { const o = row(r.kode_cabang); if (r.created_at > o.last) o.last = r.created_at; }
+  const cabRows = [...per.values()].map(o => ({c:o.c, a:o.a ? title(o.a).replace("Area ", "") : "", nm:o.nm, v:o.v, m:o.m.size, g:o.g, p:o.p, ob:[...o.ob].join(", "), last:o.last}));
+  table($("aoCabT"), {csv:"aktivitas_outbranch_per_cabang", sort:"v", view:10, rows:cabRows, rowKey:x => x.c, onRow:c => { $("aoCab").value = $("aoCab").value === c ? "" : c; aoDraw(); }, cols:[
+    {k:"a", l:"Area"}, {k:"c", l:"Kode"}, {k:"nm", l:"Cabang"}, {k:"v", l:"Kunjungan", num:1, f:fN}, {k:"m", l:"Merchant dikunjungi", num:1, f:fN},
+    {k:"g", l:"Kunjungan ganda", num:1, f:v => v ? `<span class="bad">${fN(v)}</span>` : "0"}, {k:"p", l:"Pin Point", num:1, f:fN},
+    {k:"ob", l:"Akun Outbranch", f:v => v ? esc(v) : `<span class="muted">–</span>`}, {k:"last", l:"Terakhir aktif", f:v => v ? esc(alWita(v)) : `<span class="muted">Belum ada aktivitas</span>`}]});
+  $("aoCabT").querySelectorAll("tr[data-key]").forEach(tr => { tr.title = "Klik untuk memfilter cabang ini"; tr.classList.toggle("al-sel", tr.dataset.key === X.cab); });
+  table($("aoPinT"), {csv:"pin_point_merchant", sort:"tgl", view:10, rows:pins.map(r => ({tgl:r.tgl, nm:r.nama_merchant, mid:r.mid || "", jn:AO_JENIS[r.jenis], cab:`${r.kode_cabang} ${bn(r.kode_cabang)}`, lat:r.lat, lng:r.lng, ak:r.akurasi, by:r.created_by_nama || "", lv:r.lv ? r.lv.tgl : "", r})), cols:[
+    {k:"tgl", l:"Tanggal pin", f:v => esc(aoTgl(v))}, {k:"nm", l:"Merchant"}, {k:"mid", l:"MID"}, {k:"jn", l:"Jenis"}, {k:"cab", l:"Cabang"},
+    {k:"lat", l:"Latitude", num:1, f:v => (+v).toFixed(6)}, {k:"lng", l:"Longitude", num:1, f:v => (+v).toFixed(6)}, {k:"ak", l:"Akurasi", num:1, f:v => v != null ? `${fN(Math.round(v))} m` : "–"},
+    {k:"by", l:"Oleh"}, {k:"lv", l:"Kunjungan terakhir", f:v => v ? esc(aoTgl(v)) : `<span class="muted">–</span>`},
+    {k:"map", l:"Peta", v:x => "", h:x => `<a href="${aoMaps(x.r)}" target="_blank" rel="noopener">Maps</a>`}]});
+  table($("aoVisT"), {csv:"kunjungan_outbranch_" + ym, sort:"tgl", view:25, rows:vis.map(r => ({tgl:r.tgl, nm:r.nama_merchant, mid:r.mid || "", jn:AO_JENIS[r.jenis], cab:`${r.kode_cabang} ${bn(r.kode_cabang)}`, by:r.created_by_nama || "", ct:r.catatan || "", g:cnt.get(key(r)) || 1})), cols:[
+    {k:"tgl", l:"Tanggal", f:v => esc(aoTgl(v))}, {k:"nm", l:"Merchant"}, {k:"mid", l:"MID"}, {k:"jn", l:"Jenis"}, {k:"cab", l:"Cabang"}, {k:"by", l:"Outbranch"},
+    {k:"ct", l:"Catatan", f:v => v ? `<span class="up-msg" title="${esc(v)}">${esc(v)}</span>` : "–"},
+    {k:"g", l:"Kunjungan bulan ini", num:1, f:v => v > 1 ? `<span class="bad">${fN(v)} kali</span>` : "1 kali"}]});
+}
+function aoExcel(){
+  if (!AO.rows) return;
+  const X = aoData(), H = v => ({v, s:2}), n0 = v => v == null || v === "" ? "" : {v:+v, s:0}, key = r => r.jenis + "|" + r.kode_cabang + "|" + r.mkey;
+  const scope = [AREA ? title(AREA) : "Region XI", X.cab ? `${X.cab} ${bn(X.cab)}` : "", X.jn ? AO_JENIS[X.jn] : ""].filter(Boolean).join(", ");
+  const u8 = XZ.xlsx([
+    {name:"Pin Point", freeze:4, widths:[5,12,9,26,15,20,32,13,13,10,12,22,15,48], rows:[
+      [{v:"Titik lokasi merchant (Pin Point) Outbranch", s:1}], [{v:`${scope}. Titik terakhir per merchant. Diunduh ${alWita(new Date().toISOString())} WITA`, s:5}],
+      [{v:"Kolom Latitude dan Longitude bisa langsung dipakai di Google My Maps (Impor), Google Earth, atau aplikasi peta lain.", s:5}],
+      ["No","Area","Kode cabang","Cabang","Jenis","MID","Nama merchant","Latitude","Longitude","Akurasi (m)","Tanggal pin","Dipin oleh","Kunjungan terakhir","Link Google Maps"].map(H),
+      ...X.pins.sort((a, b) => a.kode_cabang.localeCompare(b.kode_cabang) || a.nama_merchant.localeCompare(b.nama_merchant))
+        .map((r, i) => [i + 1, title(BAREA[r.kode_cabang] || ""), r.kode_cabang, bn(r.kode_cabang), AO_JENIS[r.jenis], r.mid || "", r.nama_merchant, n0(r.lat), n0(r.lng), r.akurasi != null ? Math.round(r.akurasi) : "", aoTgl(r.tgl), r.created_by_nama || "", r.lv ? aoTgl(r.lv.tgl) : "", aoMaps(r)])]},
+    {name:"Kunjungan " + aoBlnLbl(X.ym), freeze:3, widths:[5,12,12,9,26,15,20,32,24,48,12], rows:[
+      [{v:`Kunjungan Outbranch, ${aoBlnLbl(X.ym)}`, s:1}], [{v:scope, s:5}],
+      ["No","Tanggal","Area","Kode cabang","Cabang","Jenis","MID","Nama merchant","Outbranch","Catatan","Kunjungan bulan ini"].map(H),
+      ...X.vis.slice().sort((a, b) => a.tgl.localeCompare(b.tgl) || a.kode_cabang.localeCompare(b.kode_cabang))
+        .map((r, i) => [i + 1, aoTgl(r.tgl), title(BAREA[r.kode_cabang] || ""), r.kode_cabang, bn(r.kode_cabang), AO_JENIS[r.jenis], r.mid || "", r.nama_merchant, r.created_by_nama || "", r.catatan || "", X.cnt.get(key(r)) || 1])]}]);
+  XZ.save(u8, `aktivitas_outbranch_${X.ym}_${aoToday()}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+async function renderAktOb(){
+  if (!isRaja()){ goTab("ringkasan"); return; }
+  const bs = $("aoBln"); if (!bs.options.length) { const t = aoToday(); let [y, m] = t.split("-").map(Number); const o = [];
+    for (let i = 0; i < 12; i++) { o.push(`${y}-${String(m).padStart(2, "0")}`); if (--m < 1) { m = 12; y--; } }
+    bs.innerHTML = o.map(v => `<option value="${v}">${aoBlnLbl(v)}</option>`).join(""); }
+  const cs = $("aoCab"), cv0 = cs.value, cabs = Object.keys(D.branches).filter(c => inArea(BAREA[c]) && BAREA[c]).sort((a, b) => bn(a).localeCompare(bn(b)));
+  cs.innerHTML = `<option value="">Semua cabang${AREA ? ` ${title(AREA)}` : ""}</option>` + cabs.map(c => `<option value="${esc(c)}">${esc(bn(c))} (${esc(c)})</option>`).join("");
+  cs.value = cabs.includes(cv0) ? cv0 : "";
+  $("aoNote").textContent = "";
+  if (!AO.rows) $("aoKpis").innerHTML = `<p class="note">Memuat aktivitas Outbranch…</p>`;
+  try { await aoLoad(false); }
+  catch(e){ $("aoNote").textContent = /relation|does not exist|42P01|PGRST/.test(e.message + (e.code || "")) ? "Tabel aktivitas belum dibuat di server. Jalankan supabase_aktivitas_ob.sql di Supabase." : "Gagal memuat: " + e.message; return; }
+  if (TAB === "aktob") aoDraw();
+}
+["aoCab","aoJenis","aoBln"].forEach(id => $(id).addEventListener("change", aoDraw));
+$("aoReload").addEventListener("click", async () => { const b = $("aoReload"); b.disabled = true; try { await aoLoad(true); aoDraw(); } catch(e){ $("aoNote").textContent = "Gagal memuat: " + e.message; } b.disabled = false; });
+$("aoXls").addEventListener("click", aoExcel);
+document.querySelectorAll(".ao-seg [data-go]").forEach(b => b.addEventListener("click", () => goTab(b.dataset.go)));
+
+const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, pjob:() => window.PJ && window.PJ.renderOb(), pengajuan:() => window.PJ && window.PJ.renderAdm(), wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, cif:renderCif, kopra:renderKopra, giro:renderGiro, meja:renderMeja, aktob:renderAktOb, reason:renderReason, upload:renderUpload, log:renderLog};
 let TAB = "ringkasan";
-const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", cif:"Akuisisi New CIF 3P + I", kopra:"Dashboard USAK Kopra", giro:"Dashboard Giro New CIF", meja:"Meja Kerja", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan Payment Link", pengajuan:"Pengajuan Payment Link"};
-const PARENT = {duta:"ringkasan", usak:"lvm", reason:"ringkasan"};        // halaman turunan: tidak punya menu sendiri
+const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", cif:"Akuisisi New CIF 3P + I", kopra:"Dashboard USAK Kopra", giro:"Dashboard Giro New CIF", meja:"Meja Kerja", aktob:"Aktivitas Outbranch", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan Payment Link", pengajuan:"Pengajuan Payment Link"};
+const PARENT = {duta:"ringkasan", usak:"lvm", reason:"aktob"};        // halaman turunan: tidak punya menu sendiri
 function subTitle(){
   if (USER && USER.atf) return TAB === "upload" ? "Khusus Admin ATF. Upload file Akuisisi New CIF, Dashboard USAK Kopra, atau Dashboard Giro New CIF terbaru; data diolah otomatis lalu terupdate untuk Pengguna ATF."
     : TAB === "kopra" ? (D.kopra ? `Monitoring UREG dan USAK Kopra TB SVI Region XI, posisi ${D.kopra.posisi} (YtD). Data unit ATF.` : "")
@@ -3222,7 +3319,8 @@ function subTitle(){
     meja: "Khusus Admin Ratu dan Admin Raja. Jalan pintas pekerjaan harian, rekap manual USAK, dan update Cakra merchant nihil.",
     log: "Khusus admin. Siapa membuka dashboard, halaman apa, dan file apa yang diunduh. Waktu dalam WITA.",
     upload: USER && USER.atf ? "Khusus Admin ATF. Upload file Akuisisi New CIF terbaru; data diolah otomatis lalu terupdate untuk Pengguna ATF." : "Upload file Excel terbaru sesuai unit Anda; data diolah otomatis lalu dashboard terupdate untuk pengguna unit tersebut.",
-    reason: `Alasan penurunan sales volume merchant e-Channel, diisi oleh tim cabang. Pembanding: Top 20 SV drop per cabang, YTD W${D.edc.week} ${D.edc.year}`,
+    aktob: "Khusus Admin Raja. Kunjungan Outbranch ke merchant kelolaan dan titik lokasi merchant (Pin Point) dari menu Kelolaan.",
+    reason: `Khusus Admin Raja. Alasan penurunan sales volume merchant e-Channel, diisi oleh tim cabang. Pembanding: Top 20 SV drop per cabang, YTD W${D.edc.week} ${D.edc.year}`,
     duta: D.duta ? `Region XI Bali & Nusra, posisi ${D.duta.asof}${D.duta.since?`, dihitung sejak ${D.duta.since}`:""}` : "",
     usak: D.usak ? `Akuisisi Livin' Merchant oleh pegawai${D.usak.period?`, ${D.usak.period}`:""}${D.usak.asof && !D.usak.period.endsWith(D.usak.asof)?`, posisi USAK ${D.usak.asof}`:""}` : "",
     senator: D.senator ? `Region XI Bali & Nusra, posisi ${D.senator.posisi} (tarikan EDA)` : "",
@@ -3240,6 +3338,7 @@ function renderTab(){
 function goTab(t){
   if (USER.lim && !(USER.role === "outbranch" && t === "pjob")) t = "merchant";
   if (USER.atf && !(ATF_TABS.includes(t) || (t === "upload" && isAtf()))) t = atfHome();
+  if ((t === "aktob" || t === "reason") && !isRaja()) t = "ringkasan";
   TAB = t; document.body.dataset.tab = t;
   $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja" || t === "pengajuan" || t === "pjob" || ATF_TABS.includes(t);
   const navT = document.querySelector(`#tabs button[data-tab="${t}"]`) ? t : (PARENT[t] || t);
@@ -3251,10 +3350,11 @@ function goTab(t){
 }
 // ===== Presentasi (slide 16:9) dan PDF =====
 const PV = {busy:false, i:0, n:0};
-const PV_SKIP = ["merchant","users","upload","log","meja","pengajuan","pjob"];
+const PV_SKIP = ["merchant","users","upload","log","meja","pengajuan","pjob","aktob"];
 const PV_ALL = ["ringkasan","edc","atm","lvm","cabang","reason","wpr","duta","usak","senator","akuisisi","klik"];
 function pvAvail(t){
-  if (t === "ringkasan" || t === "atm" || t === "lvm" || t === "cabang" || t === "edc" || t === "reason") return true;
+  if (t === "reason") return isRaja();
+  if (t === "ringkasan" || t === "atm" || t === "lvm" || t === "cabang" || t === "edc") return true;
   return !!D[t];
 }
 function pvBtnSet(){
@@ -3543,6 +3643,7 @@ function start(){
   $("navLog").hidden = !isAdm();
   $("navMeja").hidden = !isRatu();
   $("navPj").hidden = !isPjAdm();
+  $("navAktOb").hidden = !isRaja();
   $("navWeekly").hidden = lim || atf || !(D.duta || D.usak || D.senator || D.akuisisi || D.klik);
   if (isAdm()) loadUsers().catch(e => console.warn(e));
   else if (TAB === "users" || (TAB === "upload" && !isAtf()) || TAB === "log") TAB = "ringkasan";

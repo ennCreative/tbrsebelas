@@ -427,11 +427,27 @@ async function onStart(){
   $("obNav").hidden = !isOb(); $("obBar").hidden = !isOb();
   if (u && T.isPjAdm()) { AD.toast = false; adminBadge(); clearInterval(AD.poll); AD.poll = setInterval(() => { if (!document.hidden && T.user() && T.isPjAdm()) adminBadge(); }, 60000);
     if (Date.now() < BUKA.getTime() && !$("navPj").querySelector(".beta-tag")) $("navPj").insertAdjacentHTML("beforeend", `<span class="beta-tag">Beta</span>`); }
+  obBrand();
   if (isOb()){
     try { const r = await sb(`/rest/v1/profiles?id=eq.${T.uid()}&select=penguji,created_at`); OB.me = r && r[0] || {}; } catch(e){ OB.me = {}; }
     OB.beta = !!(await loadBeta()).beta;
     if (T.tab() === "pjob") renderOb();
   }
+}
+// nama sistem: Outbranch melihat "Dashboard Data - <cabang>", peran lain tetap Dashboard Data R11
+const BRAND0 = {t:document.title, h:[...document.querySelectorAll(".wordmark:not(.lg)")].map(w => w.innerHTML)};
+async function obBrand(){
+  const wms = [...document.querySelectorAll(".wordmark:not(.lg)")];
+  if (!isOb()) { document.title = BRAND0.t; wms.forEach((w, i) => { if (BRAND0.h[i] != null) w.innerHTML = BRAND0.h[i]; }); OB.brand = ""; return; }
+  const u = T.user(); let nm = "";
+  if (u.kc) {
+    nm = T.drop ? T.drop.bn(u.kc) : "";
+    if (!nm || nm === u.kc || nm === "-") { try { const r = await sb(`/rest/v1/cabang?kode=eq.${encodeURIComponent(u.kc)}&select=nama`); nm = r && r[0] && r[0].nama || ""; } catch(e){ nm = ""; } }
+    if (nm && T.drop) nm = T.drop.title(nm);
+  }
+  OB.brand = nm || (u.kc ? `Cabang ${u.kc}` : "Outbranch");
+  document.title = `Dashboard Data - ${OB.brand}`;
+  wms.forEach(w => { w.innerHTML = `<b>Dashboard Data</b><span>${esc(OB.brand)}${u.kc && nm ? ` (${esc(u.kc)})` : ""}</span>`; });
 }
 function onLogin(){ if (isOb()) logPj("login"); }
 
@@ -445,10 +461,11 @@ document.querySelectorAll("#obNav [data-ob]").forEach(b => b.addEventListener("c
   if (v === "cari") { T.goTab("merchant"); navOn(); return; }
   if (v === "new") OB.draft = {};
   if (v === "drop" && OB.view === "drop") OB.dflt = OB.dflt || "belum";
+  if (v === "kelola" && OB.view === "kelola") { OB.kq = ""; OB.kn = KEL_PER; }
   obGo(v);
 }));
 function navOn(){
-  const cur = T.tab() === "merchant" ? "cari" : OB.view === "detail" ? "home" : OB.view === "dropd" ? "drop" : OB.view;
+  const cur = T.tab() === "merchant" ? "cari" : OB.view === "detail" ? "home" : OB.view === "dropd" ? "drop" : OB.view === "kelolad" ? "kelola" : OB.view;
   document.querySelectorAll("#obNav [data-ob]").forEach(b => { b.classList.toggle("on", b.dataset.ob === cur); b.setAttribute("aria-current", b.dataset.ob === cur ? "page" : "false"); });
 }
 
@@ -457,6 +474,7 @@ async function renderOb(){
   const el = $("pjOb"); if (!el) return;
   if (OB.view === "akun") return drawAkun(el);
   if (OB.view === "drop" || OB.view === "dropd") return drawDrop(el);
+  if (OB.view === "kelola" || OB.view === "kelolad") return drawKelola(el);
   if (!OB.me) { el.innerHTML = `<p class="note">Memuat…</p>`; return; }
   if (OB.view === "new") return drawNew(el);
   el.innerHTML = `<div class="ob-load"><div class="spin"></div></div>`;
@@ -501,13 +519,29 @@ function drawHome(el){
       : `<button class="ob-cta" id="obNew"><span><b>Ajukan ${EDC_ON ? "EDC atau Payment Link" : "Payment Link"}</b><small>Isi data merchant dan upload dokumen PDF</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`}
     <div class="ob-sec-title"><h2 class="ob-h2">Pengajuan saya <span>${list.length}</span></h2></div>
     ${list.length ? `<div class="ob-chips" role="tablist" aria-label="Saring pengajuan">${Object.entries(OB_F).map(([k, [l]]) => `<button role="tab" aria-selected="${OB.flt === k}" class="${OB.flt === k ? "on" : ""}" data-flt="${k}">${esc(l)}<span>${n(k)}</span></button>`).join("")}</div>` : ""}
-    ${rows.length ? `<div class="ob-list">${rows.map(cardPj).join("")}</div>`
+    ${rows.length ? `<div class="ob-list">${rows.map(p => p.status === 0 ? `<div class="ob-pj-w">${cardPj(p)}<button class="ob-pj-del" data-del="${p.id}" aria-label="Hapus draf ${esc(kodePj(p))}" title="Hapus draf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>` : cardPj(p)).join("")}</div>`
       : `<div class="ob-empty"><p>${list.length ? "Tidak ada pengajuan di kelompok ini." : `Belum ada pengajuan.${tutup ? "" : " Ketuk <b>Ajukan</b> di menu bawah untuk membuat pengajuan pertama."}`}</p></div>`}
     <h2 class="ob-h2">Aktivitas terakhir</h2>
     ${OB.logs.length ? `<ol class="ob-tl">${OB.logs.slice(0, 8).map(l => tlItem(l)).join("")}</ol>` : `<div class="ob-empty"><p>Belum ada aktivitas.</p></div>`}`;
   if ($("obNew")) $("obNew").onclick = () => { OB.draft = {}; obGo("new"); };
   el.querySelectorAll("[data-pj]").forEach(b => b.onclick = () => obGo("detail", +b.dataset.pj));
+  el.querySelectorAll("[data-del]").forEach(b => b.onclick = async e => { e.stopPropagation(); const p = list.find(x => x.id === +b.dataset.del); if (p && await hapusDraf(p)) drawHome(el); });
   el.querySelectorAll("[data-flt]").forEach(b => b.onclick = () => { OB.flt = OB.flt === b.dataset.flt && b.closest(".ob-sum") ? "semua" : b.dataset.flt; drawHome(el); });
+}
+// hapus draf (belum pernah dikirim): file dokumen dulu, lalu datanya. Riwayat ikut terhapus, jadi hilang juga dari dashboard admin.
+async function hapusDraf(p){
+  if (p.status !== 0) { alert("Hanya draf yang belum dikirim yang bisa dihapus."); return false; }
+  const nd = (p.pengajuan_dok || []).length;
+  if (!confirm(`Hapus draf ${kodePj(p)}, ${p.nama_merchant}${nd ? ` beserta ${nd} dokumennya` : ""}?\n\nDraf yang dihapus tidak bisa dikembalikan.`)) return false;
+  try {
+    const paths = (p.pengajuan_dok || []).map(d => d.path);
+    if (paths.length) await raw(`/storage/v1/object/pengajuan`, {method:"DELETE", headers:{"Content-Type":"application/json"}, body:JSON.stringify({prefixes:paths})}).catch(() => {});
+    const r = await sb(`/rest/v1/pengajuan?id=eq.${p.id}&status=eq.0`, {method:"DELETE", headers:{Prefer:"return=representation"}});
+    if (!r || !r.length) throw new Error("Draf tidak ditemukan atau sudah dikirim.");
+    T.logAct("hapus draf pengajuan", `${kodePj(p)} ${p.nama_merchant}`);
+    OB.list = (OB.list || []).filter(x => x.id !== p.id);
+    return true;
+  } catch(e){ alert("Gagal menghapus draf: " + errMsg(e)); return false; }
 }
 function cardPj(p){
   const w = wajib(p), ada = w.filter(k => docsOf(p, k).length).length;
@@ -673,12 +707,7 @@ function drawDetail(el, p){
     catch(e){ alert("Gagal menyimpan: " + errMsg(e)); }
   });
   if ($("obEditData")) $("obEditData").onclick = () => editData(p);
-  if ($("obDel")) $("obDel").onclick = async () => {
-    if (!confirm("Hapus draf pengajuan ini beserta dokumennya?")) return;
-    try { const paths = (p.pengajuan_dok || []).map(d => d.path);
-          await sb(`/rest/v1/pengajuan?id=eq.${p.id}`, {method:"DELETE"}); for (const x of paths) await delFile(x); obGo("home"); }
-    catch(e){ alert("Gagal menghapus: " + errMsg(e)); }
-  };
+  if ($("obDel")) $("obDel").onclick = async () => { if (await hapusDraf(p)) obGo("home"); };
   if ($("obSend")) $("obSend").onclick = async () => {
     const b = $("obSend"), again = p.status === 3;
     if (!confirm(again ? "Kirim ulang pengajuan ini ke admin?" : "Kirim pengajuan ini ke admin? Setelah dikirim, data dan dokumen tidak bisa diubah kecuali dikembalikan admin.")) return;
@@ -781,10 +810,109 @@ function drawAkun(el){
       ${!$("xmasBtn").hidden ? `<button id="obXmas"><span><b>${esc($("xmasBtn").textContent)}</b><small>Tampilan khusus Natal dan Tahun Baru</small></span></button>` : ""}
       <button id="obOut" class="danger"><span><b>Keluar</b><small>Akhiri sesi di perangkat ini</small></span></button>
     </section>
-    <p class="ob-ver">Dashboard Data R11 [ Area Denpasar x Region ]<br>${esc(FITUR)}${isBeta() ? ", Versi Beta" : Date.now() < BUKA.getTime() ? ", dibuka 1 Januari 2027" : ""}</p>`;
+    <p class="ob-ver">Dashboard Data - ${esc(OB.brand || "Outbranch")}<br>${esc(FITUR)}${isBeta() ? ", Versi Beta" : Date.now() < BUKA.getTime() ? ", dibuka 1 Januari 2027" : ""}</p>`;
   $("obPw").onclick = () => $("pwBtn").click();
   $("obOut").onclick = () => $("logoutBtn").click();
   if ($("obXmas")) $("obXmas").onclick = () => { $("xmasBtn").click(); drawAkun(el); };
+}
+
+/* ================================================================== MERCHANT KELOLAAN (Outbranch)
+ * Semua merchant milik kode cabang akun, dipisah per sub-halaman: e-Channel (MID EDC & e-commerce) dan Livin' Merchant. */
+const KEL = {edc:{l:"e-Channel", d:"MID merchant EDC & e-commerce"}, lvm:{l:"Livin' Merchant", d:"Merchant QRIS Livin'"}};
+const KEL_SORT = {sv:"Sales volume terbesar", turun:"Penurunan SV terbesar", nm:"Nama A–Z"};
+const KEL_PER = 30;
+const grw = (a, b) => b ? (a - b) / Math.abs(b) : null;
+const grTag = v => v == null ? `<span class="km-g">Baru</span>` : `<span class="km-g ${v >= 0 ? "up" : "down"}">${v >= 0 ? "▲" : "▼"} ${Math.abs(v * 100).toLocaleString("id-ID", {maximumFractionDigits:1})}%</span>`;
+function kelTabs(cnt){
+  return `<div class="ob-seg" role="tablist" aria-label="Jenis merchant">${Object.entries(KEL).map(([k, x]) => `<button role="tab" aria-selected="${OB.kk === k}" class="${OB.kk === k ? "on" : ""}" data-kk="${k}">${esc(x.l)}${cnt && cnt[k] != null ? `<span>${fNum(cnt[k])}</span>` : ""}</button>`).join("")}</div>`;
+}
+async function drawKelola(el){
+  const u = T.user(), K = T.kelola;
+  if (!K) { el.innerHTML = `<p class="note">Menu Kelolaan belum tersedia. Muat ulang halaman.</p>`; return; }
+  if (!u.kc) return drawSetCabang(el, "Merchant kelolaan", "Menu Kelolaan menampilkan semua merchant cabang Anda.", () => drawKelola(el));
+  const k = OB.kk = KEL[OB.kk] ? OB.kk : "edc";
+  OB.kcnt = OB.kcnt || {};
+  const sub = `Cabang ${esc(u.kc)} ${esc(T.drop.title(T.drop.bn(u.kc)))}`;
+  const wire = () => el.querySelectorAll("[data-kk]").forEach(b => b.onclick = () => { if (OB.kk === b.dataset.kk) return; OB.kk = b.dataset.kk; OB.kq = ""; OB.kn = KEL_PER; OB.view = "kelola"; drawKelola(el); });
+  if (!OB.kReady || !OB.kReady[k]) { el.innerHTML = obHead("Merchant kelolaan", sub) + kelTabs(OB.kcnt) + `<div class="ob-load"><div class="spin"></div></div>`; wire(); }
+  try { await K.load(k); OB.kReady = Object.assign(OB.kReady || {}, {[k]:true}); }
+  catch(e){ el.innerHTML = obHead("Merchant kelolaan", sub) + kelTabs(OB.kcnt) + `<div class="ob-card"><p class="note bad">Gagal memuat data ${esc(KEL[k].l)}: ${esc(e.message)}</p><button class="ob-btn" id="kRetry">Coba lagi</button></div>`;
+    wire(); $("kRetry").onclick = () => drawKelola(el); return; }
+  const data = K[k](u.kc);
+  if (!data) { el.innerHTML = obHead("Merchant kelolaan", sub) + kelTabs(OB.kcnt) + `<div class="ob-empty"><p>Data ${esc(KEL[k].l)} belum tersedia.</p></div>`; wire(); return; }
+  OB.kcnt[k] = data.list.length;
+  if (OB.view === "kelolad") { const x = data.list.find(r => r.i === OB.ki); if (x) return drawKelDetail(el, k, x, data); OB.view = "kelola"; }
+  const L = data.list, src = k === "edc" ? `data Merchant EDC W${data.week} ${data.year}` : `data Livin' Merchant posisi ${tglLvm(data.asof)}`;
+  const sv = L.reduce((a, x) => a + x.sv, 0);
+  const sumHtml = k === "edc"
+    ? (() => { const svp = L.reduce((a, x) => a + x.svp, 0), aktif = L.filter(x => x.edc > 0).length, edc = L.reduce((a, x) => a + x.edc, 0);
+        return `<div class="pf-k"><div><span>Jumlah MID</span><b>${fNum(L.length)}</b></div><div><span>SV YTD W${data.week}</span><b>${fRp(sv)}</b></div><div><span>Dibanding ${data.year - 1}</span><b>${grTag(grw(sv, svp))}</b></div></div>
+          <p class="km-note">${fNum(aktif)} MID dengan EDC aktif, total ${fNum(edc)} EDC terpasang.</p>`; })()
+    : (() => { const fb = L.reduce((a, x) => a + x.fb, 0), fq = L.reduce((a, x) => a + x.fq, 0), trx = L.filter(x => /^transaksi|aktif/i.test(x.st)).length;
+        return `<div class="pf-k"><div><span>Jumlah merchant</span><b>${fNum(L.length)}</b></div><div><span>SV YTD</span><b>${fRp(sv)}</b></div><div><span>Fee based YTD</span><b>${fRp(fb)}</b></div></div>
+          <p class="km-note">Frekuensi YTD ${fNum(fq)} transaksi${trx ? `, ${fNum(trx)} merchant berstatus transaksi` : ""}.</p>`; })();
+  if (!KEL_SORT[OB.ks]) OB.ks = "sv";
+  OB.kn = OB.kn || KEL_PER;
+  el.innerHTML = obHead("Merchant kelolaan", sub) + kelTabs(OB.kcnt) + `
+    <section class="ob-card km-sum"><h3>${esc(KEL[k].l)} <small>${esc(KEL[k].d)}</small></h3>${sumHtml}</section>
+    <div class="km-tools"><input type="search" id="kQ" placeholder="Cari nama merchant atau MID" value="${esc(OB.kq || "")}" aria-label="Cari merchant kelolaan" autocomplete="off">
+      <select id="kSort" aria-label="Urutkan">${Object.entries(KEL_SORT).map(([s, l]) => `<option value="${s}" ${OB.ks === s ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+    <div id="kList"></div>
+    <p class="ob-ver">Sumber: ${esc(src)}. Ketuk merchant untuk melihat rinciannya.</p>`;
+  wire();
+  const list = () => {
+    const q = (OB.kq || "").trim().toLowerCase();
+    let rows = q ? L.filter(x => (x.nm + " " + x.mid + " " + (x.mid2 || "") + " " + (x.on || "")).toLowerCase().includes(q)) : L.slice();
+    rows.sort(OB.ks === "nm" ? (a, b) => a.nm.localeCompare(b.nm, "id") : OB.ks === "turun" ? (a, b) => (a.sv - (a.svp || 0)) - (b.sv - (b.svp || 0)) : (a, b) => b.sv - a.sv);
+    const box = $("kList"), shown = rows.slice(0, OB.kn);
+    box.innerHTML = !L.length ? `<div class="ob-empty"><p>Belum ada merchant ${esc(KEL[k].l)} dengan kode cabang ${esc(u.kc)}.</p></div>`
+      : !rows.length ? `<div class="ob-empty"><p>Tidak ada merchant yang cocok dengan "${esc(OB.kq)}".</p></div>`
+      : `<p class="km-count">${q ? `${fNum(rows.length)} dari ${fNum(L.length)} merchant` : `${fNum(L.length)} merchant`}</p>
+        <div class="ob-list">${shown.map(x => k === "edc" ? cardKelEdc(x, data) : cardKelLvm(x)).join("")}</div>
+        ${rows.length > shown.length ? `<button class="ob-btn" id="kMore">Tampilkan ${fNum(Math.min(KEL_PER, rows.length - shown.length))} lagi <small>(${fNum(rows.length - shown.length)} tersisa)</small></button>` : ""}`;
+    box.querySelectorAll("[data-ki]").forEach(b => b.onclick = () => { OB.ki = +b.dataset.ki; OB.view = "kelolad"; OB.kscroll = window.scrollY; drawKelola(el); navOn(); window.scrollTo(0, 0); });
+    if ($("kMore")) $("kMore").onclick = () => { OB.kn += KEL_PER; list(); };
+  };
+  let tm; $("kQ").oninput = e => { clearTimeout(tm); tm = setTimeout(() => { OB.kq = e.target.value; OB.kn = KEL_PER; list(); }, 180); };
+  $("kSort").onchange = e => { OB.ks = e.target.value; OB.kn = KEL_PER; list(); };
+  list();
+  if (OB.kscroll) { window.scrollTo(0, OB.kscroll); OB.kscroll = 0; }
+}
+const tglLvm = s => s ? new Date(s + "T00:00:00").toLocaleDateString("id-ID", {day:"numeric", month:"long", year:"numeric"}) : "–";
+function cardKelEdc(x, data){
+  return `<button class="ob-pj km-card" data-ki="${x.i}">
+    <div class="ob-pj-top"><span class="ob-kode">${esc(x.mid || "Tanpa MID")}</span>${grTag(grw(x.sv, x.svp))}</div>
+    <b class="ob-pj-nm">${esc(x.nm)}</b>
+    <span class="ob-pj-meta">${esc([x.on && x.on.toUpperCase() !== x.nm.toUpperCase() ? x.on : "", x.seg].filter(Boolean).join(", ") || "–")}</span>
+    <span class="ob-pj-foot"><span>SV YTD W${data.week} <b>${fRp(x.sv)}</b></span><span>${x.edc > 0 ? `${fNum(x.edc)} EDC` : "EDC tidak aktif"}</span></span>
+  </button>`;
+}
+function cardKelLvm(x){
+  return `<button class="ob-pj km-card lv" data-ki="${x.i}">
+    <div class="ob-pj-top"><span class="ob-kode">${esc(x.mid || x.mid2 || "Tanpa MID")}</span>${x.g ? `<span class="km-gr">${esc(x.g)}</span>` : ""}</div>
+    <b class="ob-pj-nm">${esc(x.nm)}</b>
+    <span class="ob-pj-meta">${esc([x.st, x.kab].filter(Boolean).join(", ") || "–")}</span>
+    <span class="ob-pj-foot"><span>SV YTD <b>${fRp(x.sv)}</b></span><span>${fNum(x.fq)} trx YTD</span></span>
+  </button>`;
+}
+function drawKelDetail(el, k, x, data){
+  const dl = rows => `<dl class="ob-dl">${rows.filter(r => r[1] != null && r[1] !== "").map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${b}</dd></div>`).join("")}</dl>`;
+  const body = k === "edc"
+    ? `<div class="pf-k"><div><span>SV YTD W${data.week} ${data.year}</span><b>${fRp(x.sv)}</b></div><div><span>Frekuensi YTD</span><b>${fNum(x.tx)}</b></div><div><span>MDFG YTD</span><b>${fRp(x.md)}</b></div></div>
+       <p class="km-note">SV YTD ${data.year - 1}: ${fRp(x.svp)}, ${grTag(grw(x.sv, x.svp))}. MDR blended ${x.sv ? (x.md / x.sv * 100).toLocaleString("id-ID", {minimumFractionDigits:2, maximumFractionDigits:2}) + "%" : "–"}.</p>
+       ${dl([["MID", esc(x.mid || "–")], ["Official name", esc(x.on || "–")], ["Segment", esc(x.seg || "–")], ["LOB", esc(x.lob || "–")],
+            ["Jumlah EDC", x.edc > 0 ? fNum(x.edc) : "Tidak aktif"], ["No. rekening", esc(x.rek || "–")], ["Alamat", esc(x.al || "–")]])}`
+    : `<div class="pf-k"><div><span>SV YTD</span><b>${fRp(x.sv)}</b></div><div><span>Frekuensi YTD</span><b>${fNum(x.fq)}</b></div><div><span>Fee based YTD</span><b>${fRp(x.fb)}</b></div></div>
+       <p class="km-note">Bulan berjalan: SV ${fRp(x.svm)}, ${fNum(x.fqm)} transaksi. Posisi ${esc(tglLvm(data.asof))}.</p>
+       ${dl([["MID static", esc(x.mid || "–")], ["MID dynamic", esc(x.mid2 || "–")], ["Grading", esc(x.g || "–")], ["Status transaksi", esc(x.st || "–")],
+            ["LOB", esc(x.lob || "–")], ["USAK", x.usak ? "Ya" : "Tidak"], ["Tanggal registrasi", x.reg ? esc(x.reg.split("-").reverse().join("-")) : "–"],
+            ["Kabupaten/kota", esc(x.kab || "–")], ["Alamat", esc(x.al || "–")]])}`;
+  el.innerHTML = obHead(x.nm, `${esc(KEL[k].l)}, cabang ${esc(T.user().kc)}`, "kelola") + `
+    <section class="ob-card km-det">${body}</section>
+    <button class="ob-btn pri" id="kFull">Lihat performance lengkap</button>
+    <p class="ob-ver">Grafik per tahun dan per minggu ada di menu Cari Merchant.</p>`;
+  wireBack(el);
+  $("kFull").onclick = () => T.kelola.open(k, x.i);
 }
 
 /* ================================================================== SV DROP (Outbranch)
@@ -867,17 +995,17 @@ function drawDropDetail(el, x){
   $("dpAdd").onclick = () => D.form(info);
   el.querySelectorAll("[data-rid]").forEach(b => b.onclick = () => D.form(info, rs.find(r => String(r.id) === b.dataset.rid)));
 }
-async function drawSetCabang(el){
+async function drawSetCabang(el, judul = "SV Drop", ket = "Menu SV Drop menampilkan merchant di cabang Anda.", next = null){
   const D = T.drop;
-  el.innerHTML = obHead("SV Drop", "") + `<section class="ob-card"><h3>Pilih kode cabang Anda</h3>
-    <p class="note">Menu SV Drop menampilkan merchant di cabang Anda. Akun ini belum punya kode cabang, pilih sekali di sini. Untuk mengubahnya nanti, hubungi admin.</p>
+  el.innerHTML = obHead(judul, "") + `<section class="ob-card"><h3>Pilih kode cabang Anda</h3>
+    <p class="note">${esc(ket)} Akun ini belum punya kode cabang, pilih sekali di sini. Untuk mengubahnya nanti, hubungi admin.</p>
     <label class="dp-lbl" for="dpCab">Kode cabang</label><select id="dpCab" class="dp-sel"><option value="">Memuat…</option></select>
     <p class="note bad" id="dpErr" role="alert"></p><button class="ob-btn pri" id="dpSave">Simpan kode cabang</button></section>`;
   try { $("dpCab").innerHTML = D.cabangOptions(await D.cabang()); } catch(e){ $("dpErr").textContent = "Daftar cabang gagal dimuat: " + e.message; }
   $("dpSave").onclick = async () => {
     const k = $("dpCab").value; if (!k) { $("dpErr").textContent = "Pilih kode cabang dulu."; return; }
     $("dpSave").disabled = true; $("dpSave").textContent = "Menyimpan…";
-    try { const unit = await sb("/rest/v1/rpc/set_kode_cabang", {method:"POST", body:{k}}); const u = T.user(); u.kc = k; u.unit = unit || u.unit; T.logAct("kode cabang", k); drawDrop(el); }
+    try { const unit = await sb("/rest/v1/rpc/set_kode_cabang", {method:"POST", body:{k}}); const u = T.user(); u.kc = k; u.unit = unit || u.unit; T.logAct("kode cabang", k); obBrand(); (next || (() => drawDrop(el)))(); }
     catch(e){ $("dpErr").textContent = e.message; $("dpSave").disabled = false; $("dpSave").textContent = "Simpan kode cabang"; }
   };
 }

@@ -1,4 +1,4 @@
-/* Dashboard Data R11 [ Area Denpasar x Region ]
+/* Dashboard Data R11, Area Denpasar x Region
  * Data dimuat dari data/data.enc.json (AES-256-GCM) dan hanya bisa dibuka dengan Kode Login.
  */
 (() => {
@@ -3377,7 +3377,7 @@ function pvSlide(hd, sub, bodyEls, cls){
   const s = document.createElement("section"); s.className = "pv-slide" + (cls ? " "+cls : "");
   const area = AREA ? title(AREA) : "Region XI";
   s.innerHTML = `<header class="pv-hd"><div><h2>${esc(hd)}</h2>${sub?`<p>${esc(sub)}</p>`:""}</div><span class="pv-area">${esc(area)}</span></header>
-    <div class="pv-body"><div class="pv-in"></div></div><footer class="pv-ft"><span>Dashboard Data R11 [ Area Denpasar x Region ]</span><span class="pv-no"></span></footer>`;
+    <div class="pv-body"><div class="pv-in"></div></div><footer class="pv-ft"><span>Dashboard Data R11 - Area Denpasar x Region</span><span class="pv-no"></span></footer>`;
   const inn = s.querySelector(".pv-in");
   bodyEls.forEach(e => inn.appendChild(e));
   return s;
@@ -3460,7 +3460,7 @@ async function pvBuild(tabs){
   const tgl = new Date().toLocaleDateString("id-ID", {day:"numeric", month:"long", year:"numeric"});
   cover.innerHTML = `<div class="pv-cv"><p class="pv-k">Dashboard Data R11</p><h1>${esc(all ? "Kinerja Dashboard TBR" : (TITLES[orig]||""))}</h1>
     <p class="pv-cs">${esc(area)}</p><p class="pv-cd">Disusun ${esc(tgl)} oleh ${esc(USER.nama||"")}. ${esc(`Data diperbarui ${D.generated}`)}</p>
-    ${all ? `<ol class="pv-toc">${tabs.map(t => `<li>${esc(TITLES[t])}</li>`).join("")}</ol>` : ""}</div><footer class="pv-ft"><span>Dashboard Data R11 [ Area Denpasar x Region ]</span><span class="pv-no"></span></footer>`;
+    ${all ? `<ol class="pv-toc">${tabs.map(t => `<li>${esc(TITLES[t])}</li>`).join("")}</ol>` : ""}</div><footer class="pv-ft"><span>Dashboard Data R11 - Area Denpasar x Region</span><span class="pv-no"></span></footer>`;
   host.appendChild(cover);
   try {
     for (let k = 0; k < tabs.length; k++){
@@ -3472,7 +3472,7 @@ async function pvBuild(tabs){
       const hd = $("pageTitle").textContent, sub = $("pageSub").textContent;
       if (all){
         const dv = document.createElement("section"); dv.className = "pv-slide pv-div";
-        dv.innerHTML = `<div class="pv-cv"><p class="pv-k">Bagian ${k+1}</p><h1>${esc(hd)}</h1><p class="pv-cs">${esc(sub)}</p></div><footer class="pv-ft"><span>Dashboard Data R11 [ Area Denpasar x Region ]</span><span class="pv-no"></span></footer>`;
+        dv.innerHTML = `<div class="pv-cv"><p class="pv-k">Bagian ${k+1}</p><h1>${esc(hd)}</h1><p class="pv-cs">${esc(sub)}</p></div><footer class="pv-ft"><span>Dashboard Data R11 - Area Denpasar x Region</span><span class="pv-no"></span></footer>`;
         host.appendChild(dv);
       }
       if (t === "ringkasan"){
@@ -3579,6 +3579,29 @@ $("msField").addEventListener("change", () => { MS.sel = null; MS.page = 0; msSe
 const toTop = $("toTop");
 window.addEventListener("scroll", () => { toTop.classList.toggle("show", window.scrollY > 500); }, {passive:true});
 toTop.addEventListener("click", () => window.scrollTo({top:0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}));
+// menu Kelolaan Outbranch: semua merchant milik satu kode cabang
+function kelEdc(kc){
+  const m = BOX.merchant; if (!m) return null;
+  const L = m.labels.length, iY = L-3, iP = L-4, out = [];
+  for (let i = 0; i < m.n; i++) if (m.c[i] === kc) out.push({i, nm:m.nm[i] || "–", mid:midTxt(m,i), on:m.on[i] || "", seg:m.s[i] || "", lob:m.l[i] || "",
+    al:(m.al && m.al[i]) || "", edc:m.edc[i] || 0, rek:m.rek[i] || "", sv:mv(m,"sv",iY,i) || 0, svp:mv(m,"sv",iP,i) || 0, md:mv(m,"md",iY,i) || 0, tx:mv(m,"tx",iY,i) || 0});
+  return {list:out, week:m.week, year:m.year};
+}
+function kelLvm(kc){
+  const m = BOX.lvm; if (!m) return null; const out = [];
+  const c = (o, i) => o ? cv(o, i) || "" : "";
+  for (let i = 0; i < m.n; i++) if (m.c[i] === kc) out.push({i, nm:m.nm[i] || "–", mid:m.mid[i] || "", mid2:m.mid2[i] || "", g:c(m.g,i), st:c(m.st,i), lob:c(m.lob,i),
+    al:(m.al && m.al[i]) || "", kab:c(m.kab,i), reg:m.d[i] || "", usak:!!m.u[i], sv:m.svy[i] || 0, fq:m.fqy[i] || 0, fb:m.fby[i] || 0, svm:m.svm[i] || 0, fqm:m.fqm[i] || 0});
+  return {list:out, asof:m.asof};
+}
+function kelOpen(kind, i){                 // buka performance lengkap di Cari Merchant
+  const m = BOX[MS_MODES[kind].box]; if (!m) return;
+  MS.mode = kind; MS.page = 0; MS.sel = {kind, i}; msModes();
+  const nm = String(m.nm[i] || "").trim(), byNm = nm.length >= 3 || !m.mid[i];
+  $("msField").value = byNm ? "nm" : "mid"; $("msQ").value = byNm ? nm : m.mid[i];
+  goTab("merchant");
+  setTimeout(() => { const d = $("msDetail"); if (d && d.innerHTML) d.scrollIntoView({block:"start"}); }, 400);
+}
 // jembatan untuk assets/pengajuan.js (fitur Pengajuan Payment Link)
 window.TBR = {$, esc, sb, avatarHtml, goTab, logAct, dlgOpen, dlgClose, AuthErr, isPjAdm, wpr:() => loadBox("wpr"),
   user:() => USER, tab:() => TAB, token:() => SESSION && SESSION.access_token, uid:() => SESSION && SESSION.user && SESSION.user.id,
@@ -3586,5 +3609,6 @@ window.TBR = {$, esc, sb, avatarHtml, goTab, logAct, dlgOpen, dlgClose, AuthErr,
   // menu SV Drop Outbranch: merchant cabang sendiri + reason
   drop:{load:force => Promise.all([loadBox("merchant"), loadReasons(force)]), targets:dropTargets, reasonsFor, rsDate, rsTime, RS_KAT,
     box:() => BOX.merchant, form:(info, edit) => openReasonForm(info, edit), hook:fn => { REASON_HOOK = fn; },
-    fC, fP, fRp, fN, edcTag, bn:c => bn(c), cabang:() => suCabangList(), cabangOptions, title}};
+    fC, fP, fRp, fN, edcTag, bn:c => bn(c), cabang:() => suCabangList(), cabangOptions, title},
+  kelola:{load:k => loadBox(k === "lvm" ? "lvm" : "merchant"), edc:kelEdc, lvm:kelLvm, open:kelOpen}};
 })();

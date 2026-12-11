@@ -3589,7 +3589,7 @@ function kelEdc(kc){
 }
 function kelLvm(kc){
   const m = BOX.lvm; if (!m) return null; const out = [];
-  const c = (o, i) => o ? cv(o, i) || "" : "";
+  const c = (o, i) => { const v = o ? cv(o, i) : ""; return v == null || v === "0" ? "" : String(v); };
   for (let i = 0; i < m.n; i++) if (m.c[i] === kc) out.push({i, nm:m.nm[i] || "–", mid:m.mid[i] || "", mid2:m.mid2[i] || "", g:c(m.g,i), st:c(m.st,i), lob:c(m.lob,i),
     al:(m.al && m.al[i]) || "", kab:c(m.kab,i), reg:m.d[i] || "", usak:!!m.u[i], sv:m.svy[i] || 0, fq:m.fqy[i] || 0, fb:m.fby[i] || 0, svm:m.svm[i] || 0, fqm:m.fqm[i] || 0});
   return {list:out, asof:m.asof};

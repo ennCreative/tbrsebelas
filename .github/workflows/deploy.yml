@@ -79,7 +79,7 @@ jobs:
         if: steps.flag.outputs.publish == 'true'
         run: |
           mkdir -p _site
-          cp -r index.html assets data _site/
+          cp -r index.html manifest.webmanifest sw.js assets data _site/
           [ -f CNAME ] && cp CNAME _site/ || true
           touch _site/.nojekyll
 

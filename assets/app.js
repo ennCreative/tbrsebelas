@@ -49,9 +49,9 @@ async function openBox(dk, box){
   return JSON.parse(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
 }
 let DK = null, DK2 = null, DK3 = null;     // DK: data TBR, DK2: data Pencarian merchant, DK3: data unit ATF (Akuisisi New CIF)
-const LIMITED_ROLES = {yokke:"Marketing Yokke", outbranch:"Outbranch"};
+const LIMITED_ROLES = {yokke:"Marketing Yokke", outbranch:"Outbranch", bm:"Branch Manager"};
 const ATF_ROLES = {atf:"Admin ATF", user_atf:"Pengguna ATF"};      // hanya data unit ATF
-const ROLE_LBL = {user:"Pengguna TBR", user_atf:"Pengguna ATF", outbranch:"Outbranch", admin:"Admin TBR", atf:"Admin ATF", ratu:"Admin Ratu", raja:"Admin Raja", yokke:"Marketing Yokke"};
+const ROLE_LBL = {user:"Pengguna TBR", user_atf:"Pengguna ATF", outbranch:"Outbranch", bm:"Branch Manager", admin:"Admin TBR", atf:"Admin ATF", ratu:"Admin Ratu", raja:"Admin Raja", yokke:"Marketing Yokke"};
 const isAdm = () => !!USER && ["admin","ratu","raja"].includes(USER.role);   // Admin Ratu = admin + Meja Kerja; Admin Raja = semua fitur
 const isRatu = () => !!USER && (USER.role === "ratu" || USER.role === "raja");
 const isRaja = () => !!USER && USER.role === "raja";
@@ -258,7 +258,7 @@ function cabangOptions(list, cur){
     `<option value="${esc(c.kode)}"${c.kode === cur ? " selected" : ""}>${esc(c.kode)} ${esc(c.nama)}</option>`).join("")}</optgroup>`).join("");
 }
 async function suPeranChange(){
-  const ob = $("suPeran").value === "outbranch";
+  const ob = ["outbranch","bm"].includes($("suPeran").value);
   $("suUnit").hidden = $("suUnitL").hidden = ob; $("suUnit").required = !ob;
   $("suCabang").hidden = $("suCabangL").hidden = !ob; $("suCabang").required = ob;
   if (!ob) return;
@@ -274,7 +274,7 @@ $("signupForm").addEventListener("submit", async e => {
   if (!USER_RE.test(u)) { msg.textContent = "Username 3–30 karakter: huruf kecil, angka, titik, atau garis bawah, tanpa spasi."; $("suUser").focus(); return; }
   if (p.length < 6) { msg.textContent = "Password minimal 6 karakter."; $("suPass").focus(); return; }
   if (p !== $("suPass2").value) { msg.textContent = "Ulangi password tidak sama."; $("suPass2").focus(); return; }
-  const ob = $("suPeran").value === "outbranch", kc = $("suCabang").value;
+  const ob = ["outbranch","bm"].includes($("suPeran").value), kc = $("suCabang").value;
   if (ob && !kc) { msg.textContent = "Pilih kode cabang tempat Anda bertugas."; $("suCabang").focus(); return; }
   busy(true);
   try {
@@ -1124,7 +1124,7 @@ async function renderUsers(){
   try { await loadUsers(); } catch(e){ $("usList").innerHTML = `<p class="note">Gagal memuat: ${esc(e.message)}</p>`; return; }
   drawUsers();
 }
-const ROLE_OPTS = [["user","Pengguna TBR"],["user_atf","Pengguna ATF"],["outbranch","Outbranch"],["admin","Admin TBR"],["atf","Admin ATF"],["ratu","Admin Ratu"],["raja","Admin Raja"],["yokke","Marketing Yokke"]];
+const ROLE_OPTS = [["user","Pengguna TBR"],["user_atf","Pengguna ATF"],["outbranch","Outbranch"],["bm","Branch Manager"],["admin","Admin TBR"],["atf","Admin ATF"],["ratu","Admin Ratu"],["raja","Admin Raja"],["yokke","Marketing Yokke"]];
 function drawUsers(){
   drawPwReq();
   const st = $("usStatus").value, rows = US_ROWS.filter(u => !st || u.status === st);
@@ -2971,7 +2971,9 @@ const UP_JENIS = [
   ["kopra","Dashboard USAK Kopra (ATF)","Kopra",0, n => n.includes("KOPRA")],
   ["giro","Dashboard Giro New CIF (ATF)","Giro",0, n => n.includes("GIRO") && !n.includes("KOPRA")]];
 const UPJ = Object.fromEntries(UP_JENIS.map(j => [j[0], j]));
-const upDetect = name => { const n = name.toUpperCase(); const hit = UP_JENIS.filter(j => j[4](n)); const k = hit.length === 1 ? hit[0][0] : hit.length > 1 ? "ganda" : ""; return k && k !== "ganda" && !upJenisOk(k) ? "" : k; };
+UPJ.mapp = ["mapp","Merchant Application (langsung tampil di Outbranch & Branch Manager)","Aplikasi Merchant",0, () => false];
+const isMappFile = n => /APLIKASI/.test(n) && /MERCHANT/.test(n);
+const upDetect = name => { const n = name.toUpperCase(); if (isMappFile(n)) return isAdm() ? "mapp" : ""; const hit = UP_JENIS.filter(j => j[4](n)); const k = hit.length === 1 ? hit[0][0] : hit.length > 1 ? "ganda" : ""; return k && k !== "ganda" && !upJenisOk(k) ? "" : k; };
 const fMB = b => (b/1048576).toLocaleString("id-ID", {maximumFractionDigits:1}) + " MB";
 const UP = {files:[], rows:null, timer:null, busy:false};
 const UP_CHUNK = 45 * 1048576;
@@ -3008,7 +3010,7 @@ function upRenderList(){
       <td>${f.jenis && UPJ[f.jenis] ? esc(UPJ[f.jenis][1]) : `<span class="bad">${f.jenis === "ganda" ? "Nama file cocok untuk lebih dari satu jenis" : "Jenis tidak dikenali dari nama file"}</span>`}</td>
       <td class="n">${fMB(f.file.size)}</td>
       <td>${f.st === "upload" ? `<div class="up-bar"><i style="width:${(f.p*100).toFixed(0)}%"></i></div><small>${(f.p*100).toFixed(0)}%</small>`
-        : f.st === "ok" ? `<span class="tag good">Terupload, menunggu diolah</span>` : f.st === "err" ? `<span class="tag bad" title="${esc(f.err)}">Gagal</span> <small class="bad">${esc(f.err)}</small>`
+        : f.st === "ok" ? `<span class="tag good">${f.okMsg ? esc(f.okMsg) : "Terupload, menunggu diolah"}</span>` : f.st === "err" ? `<span class="tag bad" title="${esc(f.err)}">Gagal</span> <small class="bad">${esc(f.err)}</small>`
         : f.jenis && UPJ[f.jenis] ? `<span class="tag mid">Siap diupload</span> <button class="kc-dl up-rm" data-rm="${i}">Hapus</button>` : `<button class="kc-dl up-rm" data-rm="${i}">Hapus</button>`}</td></tr>`).join("")}</tbody></table>` : "";
   $("upList").querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { UP.files.splice(+b.dataset.rm, 1); upRenderList(); });
   const bad = L.filter(f => !(f.jenis && UPJ[f.jenis]) && f.st === "siap").length;
@@ -3027,9 +3029,14 @@ function upAdd(list){
 }
 async function upGo(){
   if (UP.busy) return; UP.busy = true; upRenderList();
-  let ok = 0, fail = 0;
+  let ok = 0, fail = 0, okMapp = 0;
   for (const f of UP.files.filter(f => f.st === "siap" && UPJ[f.jenis])){
     f.st = "upload"; f.p = 0; upRenderList();
+    if (f.jenis === "mapp") {
+      try { const n = await mappImport(f.file, p => { f.p = p; upRenderList(); }); f.st = "ok"; f.okMsg = `${fN(n)} aplikasi tampil di menu Merchant Application`; okMapp++; logAct("upload data", `Merchant Application: ${f.file.name} (${n} aplikasi)`); }
+      catch(e){ f.st = "err"; f.err = /mapp_ganti|function|42883|PGRST202/.test(e.message + (e.code || "")) ? "Fitur Merchant Application belum aktif di server." : e.message; fail++; }
+      upRenderList(); continue;
+    }
     const path = `${f.jenis}/${Date.now()}-${Math.random().toString(36).slice(2,8)}`, n = Math.max(1, Math.ceil(f.file.size / UP_CHUNK));
     try {
       for (let i=0;i<n;i++){
@@ -3042,8 +3049,59 @@ async function upGo(){
     upRenderList();
   }
   UP.busy = false; upRenderList();
-  $("upMsg").textContent = ok ? `${ok} file terupload${fail?`, ${fail} gagal`:""}. GitHub akan mengolahnya otomatis; pantau statusnya di Riwayat upload.` : fail ? "Upload gagal. Lihat keterangan pada tiap file." : "";
+  $("upMsg").textContent = [okMapp ? "Merchant Application sudah diperbarui dan langsung tampil di aplikasi Outbranch & Branch Manager." : "",
+    ok ? `${ok} file terupload${fail?`, ${fail} gagal`:""}. GitHub akan mengolahnya otomatis; pantau statusnya di Riwayat upload.` : fail ? "Upload gagal. Lihat keterangan pada tiap file." : ""].filter(Boolean).join(" ");
   upLoad();
+}
+/* ---- Merchant Application: file Daftar Aplikasi Merchant dibaca di browser, lalu menggantikan data lama (tabel merchant_app) */
+async function xlsxRows(file){
+  const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer);
+  let e = buf.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("File bukan Excel .xlsx yang valid.");
+  const cnt = dv.getUint16(e + 10, true); let o = dv.getUint32(e + 16, true); const ent = {};
+  for (let i = 0; i < cnt; i++){
+    const m = dv.getUint16(o + 10, true), cs = dv.getUint32(o + 20, true), nl = dv.getUint16(o + 28, true), xl = dv.getUint16(o + 30, true), cl = dv.getUint16(o + 32, true), lo = dv.getUint32(o + 42, true);
+    ent[new TextDecoder().decode(buf.subarray(o + 46, o + 46 + nl))] = {m, cs, lo}; o += 46 + nl + xl + cl;
+  }
+  const read = async name => { const z = ent[name]; if (!z) return null;
+    const st = z.lo + 30 + dv.getUint16(z.lo + 26, true) + dv.getUint16(z.lo + 28, true), d = buf.subarray(st, st + z.cs);
+    const u8 = z.m === 0 ? d : new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    return new DOMParser().parseFromString(new TextDecoder().decode(u8), "application/xml"); };
+  const ss = await read("xl/sharedStrings.xml"), S = ss ? [...ss.getElementsByTagName("si")].map(si => [...si.getElementsByTagName("t")].map(t => t.textContent).join("")) : [];
+  const wbx = await read("xl/workbook.xml"), rel = await read("xl/_rels/workbook.xml.rels");
+  let sheet = "xl/worksheets/sheet1.xml";
+  try { const rid = wbx.getElementsByTagName("sheet")[0].getAttribute("r:id"); const t = [...rel.getElementsByTagName("Relationship")].find(r => r.getAttribute("Id") === rid).getAttribute("Target"); sheet = "xl/" + t.replace(/^\/?(xl\/)?/, ""); } catch(err){}
+  const sx = await read(sheet); if (!sx) throw new Error("Sheet pertama tidak ditemukan di file.");
+  const col = r => { let n = 0; for (const ch of r.replace(/\d+/g, "")) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  return [...sx.getElementsByTagName("row")].map(row => { const a = [];
+    for (const c of row.getElementsByTagName("c")){
+      const t = c.getAttribute("t"), v = c.getElementsByTagName("v")[0], is = c.getElementsByTagName("is")[0];
+      a[col(c.getAttribute("r"))] = t === "s" ? S[+v.textContent] : t === "inlineStr" ? (is ? is.textContent : "") : t === "str" || t === "b" ? (v ? v.textContent : "") : v ? +v.textContent : null;
+    }
+    return a; });
+}
+async function mappImport(file, prog){
+  prog(0.1);
+  const R = await xlsxRows(file), H = (R[0] || []).map(h => String(h == null ? "" : h).replace(/\s+/g, " ").trim());
+  const ix = re => H.findIndex(h => re.test(h));
+  const iSeq = ix(/^Apply Sequence/i), iNm = ix(/^Nama Merchant$/i);
+  if (iSeq < 0 || iNm < 0) throw new Error("Kolom Apply Sequence No. dan Nama Merchant tidak ditemukan. Pastikan file Daftar Aplikasi Merchant.");
+  const isTgl = h => /date|tgl/i.test(h);
+  const tgl = v => { if (v == null || v === "") return ""; if (typeof v === "number") { const d = new Date(Math.round((v - 25569) * 864e5)); return d.toISOString().slice(0, 19) + "+08:00"; } return String(v); };
+  const txt = v => v == null ? "" : typeof v === "number" ? (Number.isInteger(v) ? String(v) : String(v)) : String(v).trim();
+  const lbl = h => h.replace(/^EDC\s+/i, "");          // tanpa menyebut produk
+  const rows = [], seen = new Set();
+  for (const r of R.slice(1)){
+    const seq = txt(r[iSeq]); if (!/^\d+$/.test(seq) || seen.has(seq)) continue; seen.add(seq);
+    const d = {}; H.forEach((h, j) => { if (!h) return; const v = isTgl(h) ? tgl(r[j]) : txt(r[j]); if (v !== "") d[lbl(h)] = v; });
+    const g = re => { const j = ix(re); return j < 0 ? "" : txt(r[j]); };
+    rows.push({seq, nama:txt(r[iNm]), mid:g(/^MID$/i), status:g(/^Status$/i), approval:g(/^Approval Status$/i), segment:g(/^Segment$/i), channel:g(/^Acquisition Channel$/i), register_at:(() => { const j = ix(/^Register Date$/i); return j < 0 ? "" : tgl(r[j]); })(), d});
+  }
+  if (!rows.length) throw new Error("Tidak ada baris aplikasi yang terbaca di file.");
+  prog(0.6);
+  const n = await sb("/rest/v1/rpc/mapp_ganti", {method:"POST", body:{rows, nama_file:file.name.slice(0, 200)}});
+  prog(1);
+  return n;
 }
 async function upLoad(){
   try { UP.rows = await sb("/rest/v1/data_uploads?select=*&order=created_at.desc&limit=200") || []; UP.err = ""; }
@@ -3338,7 +3396,7 @@ function renderTab(){
   pvBtnSet();
 }
 function goTab(t){
-  if (USER.lim && !(USER.role === "outbranch" && t === "pjob")) t = "merchant";
+  if (USER.lim && !(["outbranch","bm"].includes(USER.role) && t === "pjob")) t = "merchant";
   if (USER.atf && !(ATF_TABS.includes(t) || (t === "upload" && isAtf()))) t = atfHome();
   if ((t === "aktob" || t === "reason") && !isRaja()) t = "ringkasan";
   TAB = t; document.body.dataset.tab = t;
@@ -3652,7 +3710,7 @@ function start(){
   cifNav();
   if (TAB === "meja" && !isRatu()) TAB = "ringkasan";
   if (USER.role === "ratu" && !start._ratu) { start._ratu = 1; TAB = "meja"; }
-  if (lim) { TAB = USER.role === "outbranch" ? "pjob" : "merchant"; MS.sel = null; }
+  if (lim) { TAB = ["outbranch","bm"].includes(USER.role) ? "pjob" : "merchant"; MS.sel = null; }
   if (atf && !ATF_TABS.includes(TAB)) TAB = atfHome();
   if (TAB === "pengajuan" && !isPjAdm()) TAB = "ringkasan";
   if (window.PJ) window.PJ.onStart();

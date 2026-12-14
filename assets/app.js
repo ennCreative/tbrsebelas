@@ -81,7 +81,9 @@ async function fetchVersion(){
 }
 
 /* ------------------------------------------------------------------ server login (Supabase REST) */
-const CFG = window.TBR_CONFIG || {};
+// cadangan bila assets/config.js gagal dimuat (diblokir jaringan, cache lama, dsb.). Hanya alamat project dan anon key publik.
+const CFG_DEF = {supabaseUrl:"https://buylnejtpqwwaqjxecxy.supabase.co", supabaseAnonKey:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ1eWxuZWp0cHF3d2FxanhlY3h5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUxNzMzMzksImV4cCI6MjExMDc0OTMzOX0.payrxY6R0w-NtSP2tjjGQ39GTEen0dxDnVDvR273wKQ", emailDomain:"users.tbr11.example.com"};
+const CFG = Object.assign({}, CFG_DEF, Object.fromEntries(Object.entries(window.TBR_CONFIG || {}).filter(([, v]) => v && !/^(ISI|GANTI|https:\/\/abcdefgh)/i.test(String(v)))));
 // cukup alamat dasar project (https://xxxx.supabase.co); buang tambahan seperti /rest/v1/ bila ikut tersalin
 const SBU = (() => { try { return new URL(String(CFG.supabaseUrl || "").trim()).origin; } catch(e){ return ""; } })();
 const USER_RE = /^[a-z0-9._]{3,30}$/;

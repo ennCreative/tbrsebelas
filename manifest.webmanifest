@@ -1,0 +1,18 @@
+{
+  "id": "./?app=ob",
+  "name": "Dashboard Data R11 - Outbranch & Branch Manager",
+  "short_name": "Data R11",
+  "description": "Aplikasi Outbranch dan Branch Manager, Area Denpasar x Region",
+  "lang": "id",
+  "start_url": "./?app=ob",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F2138",
+  "theme_color": "#0F2138",
+  "icons": [
+    {"src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

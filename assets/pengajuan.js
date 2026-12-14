@@ -416,7 +416,9 @@ async function upTpl(d, file){
 const OB = {view:"home", id:null, list:[], logs:[], me:null, beta:false, busy:false, draft:{}, flt:"semua"};
 const OB_F = {semua:["Semua", () => true], draf:["Draf", p => p.status === 0], proses:["Diproses", p => [1,2,4,5].includes(p.status)],
   perbaikan:["Perlu perbaikan", p => p.status === 3], selesai:["MID terbit", p => p.status === 6]};
-const isOb = () => { const u = T.user(); return !!u && u.role === "outbranch"; };
+const isOb = () => { const u = T.user(); return !!u && (u.role === "outbranch" || u.role === "bm"); };     // tampilan aplikasi HP (Outbranch dan Branch Manager)
+const isBm = () => { const u = T.user(); return !!u && u.role === "bm"; };
+const ROLE_OB = () => isBm() ? "Branch Manager" : "Outbranch";
 const buka = () => Date.now() >= BUKA.getTime() || OB.beta || !!(OB.me && OB.me.penguji);
 const isBeta = () => Date.now() < BUKA.getTime() && buka();
 async function loadBeta(){ try { const r = await sb("/rest/v1/pj_setting?id=eq.1&select=*"); return r && r[0] || {beta:false}; } catch(e){ return {beta:false}; } }
@@ -425,6 +427,9 @@ async function onStart(){
   const u = T.user();
   document.body.classList.toggle("ob-mode", isOb());
   $("obNav").hidden = !isOb(); $("obBar").hidden = !isOb();
+  $("obNav").querySelector('[data-ob="new"]').hidden = isBm();
+  $("obBar").querySelector(".ob-bar-r").textContent = ROLE_OB();
+  $("obNav").classList.toggle("bm", isBm());
   if (u && T.isPjAdm()) { AD.toast = false; adminBadge(); clearInterval(AD.poll); AD.poll = setInterval(() => { if (!document.hidden && T.user() && T.isPjAdm()) adminBadge(); }, 60000);
     if (Date.now() < BUKA.getTime() && !$("navPj").querySelector(".beta-tag")) $("navPj").insertAdjacentHTML("beforeend", `<span class="beta-tag">Beta</span>`); }
   obBrand();
@@ -449,7 +454,7 @@ async function obBrand(){
   document.title = `Dashboard Data - ${OB.brand}`;
   wms.forEach(w => { w.innerHTML = `<b>Dashboard Data</b><span>${esc(OB.brand)}${u.kc && nm ? ` (${esc(u.kc)})` : ""}</span>`; });
 }
-function onLogin(){ if (isOb()) logPj("login"); }
+function onLogin(){ if (isOb() && !isBm()) logPj("login"); }
 
 function obGo(view, id=null){
   OB.view = view; OB.id = id;
@@ -462,10 +467,11 @@ document.querySelectorAll("#obNav [data-ob]").forEach(b => b.addEventListener("c
   if (v === "new") OB.draft = {};
   if (v === "drop" && OB.view === "drop") OB.dflt = OB.dflt || "belum";
   if (v === "kelola" && OB.view === "kelola") { OB.kq = ""; OB.kn = KEL_PER; }
+  if (v === "mapp" && OB.view === "mapp") { OB.mq = ""; OB.mn = MAPP_PER; }
   obGo(v);
 }));
 function navOn(){
-  const cur = T.tab() === "merchant" ? "cari" : OB.view === "detail" ? "home" : OB.view === "dropd" ? "drop" : OB.view === "kelolad" ? "kelola" : OB.view;
+  const cur = T.tab() === "merchant" ? "cari" : OB.view === "detail" ? "home" : OB.view === "dropd" ? "drop" : OB.view === "kelolad" ? "kelola" : OB.view === "mappd" ? "mapp" : OB.view;
   document.querySelectorAll("#obNav [data-ob]").forEach(b => { b.classList.toggle("on", b.dataset.ob === cur); b.setAttribute("aria-current", b.dataset.ob === cur ? "page" : "false"); });
 }
 
@@ -475,11 +481,14 @@ async function renderOb(){
   if (OB.view === "akun") return drawAkun(el);
   if (OB.view === "drop" || OB.view === "dropd") return drawDrop(el);
   if (OB.view === "kelola" || OB.view === "kelolad") return drawKelola(el);
+  if (OB.view === "mapp" || OB.view === "mappd") return drawMapp(el);
+  if (isBm()) { OB.view = "home"; return drawBmHome(el); }
   if (!OB.me) { el.innerHTML = `<p class="note">Memuat…</p>`; return; }
   if (OB.view === "new") return drawNew(el);
   el.innerHTML = `<div class="ob-load"><div class="spin"></div></div>`;
   try {
-    OB.list = await loadMine();
+    const kc = T.user().kc;
+    [OB.list] = await Promise.all([loadMine(), kc ? loadAtt(kc).catch(() => {}) : null, kc ? loadAkt(kc).catch(() => {}) : null]);
     OB.logs = (await sb(`/rest/v1/pengajuan_log?select=*&order=at.desc&limit=300`) || [])      // milik sendiri + riwayat pengajuan sendiri
       .filter(l => !["email", "email gagal", "balasan mti"].includes(l.aksi));
   } catch(e){ el.innerHTML = `<div class="ob-card"><p class="note bad">Gagal memuat pengajuan: ${esc(e.message)}</p><button class="ob-btn" id="obRetry">Coba lagi</button></div>`; $("obRetry").onclick = renderOb; return; }
@@ -510,6 +519,8 @@ function drawHome(el){
         <div><dt>Update pengajuan</dt><dd>${fT(lastUpd)}</dd></div>
       </dl>
     </section>
+    ${(() => { const n = (ATT.kc === u.kc ? ATT.rows : []).filter(a => !attSelesai(a) && (!a.untuk || a.untuk === T.uid())).length;
+      return n ? `<button class="ob-cta ob-attn" id="obAtt"><span><b>${n} merchant perlu dikunjungi</b><small>Ditandai Branch Manager. Buka untuk melihat merchantnya.</small></span>${ATT_SVG}</button>` : ""; })()}
     <div class="ob-sum">
       <button data-flt="proses"><b>${n("proses")}</b><span>Diproses</span></button>
       <button data-flt="perbaikan" class="${n("perbaikan") ? "warn" : ""}"><b>${n("perbaikan")}</b><span>Perlu perbaikan</span></button>
@@ -524,6 +535,7 @@ function drawHome(el){
     <h2 class="ob-h2">Aktivitas terakhir</h2>
     ${OB.logs.length ? `<ol class="ob-tl">${OB.logs.slice(0, 8).map(l => tlItem(l)).join("")}</ol>` : `<div class="ob-empty"><p>Belum ada aktivitas.</p></div>`}`;
   if ($("obNew")) $("obNew").onclick = () => { OB.draft = {}; obGo("new"); };
+  if ($("obAtt")) $("obAtt").onclick = () => { OB.kv = "att"; OB.kq = ""; OB.kn = KEL_PER; obGo("kelola"); };
   el.querySelectorAll("[data-pj]").forEach(b => b.onclick = () => obGo("detail", +b.dataset.pj));
   el.querySelectorAll("[data-del]").forEach(b => b.onclick = async e => { e.stopPropagation(); const p = list.find(x => x.id === +b.dataset.del); if (p && await hapusDraf(p)) drawHome(el); });
   el.querySelectorAll("[data-flt]").forEach(b => b.onclick = () => { OB.flt = OB.flt === b.dataset.flt && b.closest(".ob-sum") ? "semua" : b.dataset.flt; drawHome(el); });
@@ -803,14 +815,14 @@ function editData(p){
 function drawAkun(el){
   const u = T.user();
   el.innerHTML = obHead("Akun", "") + `
-    <section class="ob-card ob-me">${T.avatarHtml(u.foto, u.nama, "lg")}<div><b>${esc(u.nama)}</b><span>${esc(u.username)}</span><span>Outbranch${u.unit ? ", " + esc(u.unit) : ""}</span></div></section>
+    <section class="ob-card ob-me">${T.avatarHtml(u.foto, u.nama, "lg")}<div><b>${esc(u.nama)}</b><span>${esc(u.username)}</span><span>${ROLE_OB()}${u.unit ? ", " + esc(u.unit) : ""}</span></div></section>
     <section class="ob-card ob-menu">
       <button id="obPw"><span><b>Ubah password</b><small>Ganti password akun Anda</small></span></button>
       <a href="https://wa.me/6281339800335?text=${encodeURIComponent("Halo, saya butuh bantuan terkait " + FITUR)}" target="_blank" rel="noopener"><span><b>Hubungi Developer</b><small>WhatsApp 0813 3980 0335</small></span></a>
       ${!$("xmasBtn").hidden ? `<button id="obXmas"><span><b>${esc($("xmasBtn").textContent)}</b><small>Tampilan khusus Natal dan Tahun Baru</small></span></button>` : ""}
       <button id="obOut" class="danger"><span><b>Keluar</b><small>Akhiri sesi di perangkat ini</small></span></button>
     </section>
-    <p class="ob-ver">Dashboard Data - ${esc(OB.brand || "Outbranch")}<br>${esc(FITUR)}${isBeta() ? ", Versi Beta" : Date.now() < BUKA.getTime() ? ", dibuka 14 Desember 2026" : ""}</p>`;
+    <p class="ob-ver">Dashboard Data - ${esc(OB.brand || ROLE_OB())}${isBm() ? "" : `<br>${esc(FITUR)}${isBeta() ? ", Versi Beta" : Date.now() < BUKA.getTime() ? ", dibuka 14 Desember 2026" : ""}`}</p>`;
   $("obPw").onclick = () => $("pwBtn").click();
   $("obOut").onclick = () => $("logoutBtn").click();
   if ($("obXmas")) $("obXmas").onclick = () => { $("xmasBtn").click(); drawAkun(el); };
@@ -835,12 +847,13 @@ async function drawKelola(el){
   const sub = `Cabang ${esc(u.kc)} ${esc(T.drop.title(T.drop.bn(u.kc)))}`;
   const wire = () => el.querySelectorAll("[data-kk]").forEach(b => b.onclick = () => { if (OB.kk === b.dataset.kk) return; OB.kk = b.dataset.kk; OB.kq = ""; OB.kf = ""; OB.kn = KEL_PER; OB.view = "kelola"; drawKelola(el); });
   if (!OB.kReady || !OB.kReady[k]) { el.innerHTML = obHead("Merchant kelolaan", sub) + kelTabs(OB.kcnt) + `<div class="ob-load"><div class="spin"></div></div>`; wire(); }
-  try { await Promise.all([K.load(k), loadAkt(u.kc).catch(e => { AKT.err = e.message; AKT.rows = AKT.rows || []; })]); OB.kReady = Object.assign(OB.kReady || {}, {[k]:true}); }
+  try { await Promise.all([K.load(k), loadAkt(u.kc).catch(e => { AKT.err = e.message; AKT.rows = AKT.rows || []; }), loadAtt(u.kc)]); OB.kReady = Object.assign(OB.kReady || {}, {[k]:true}); }
   catch(e){ el.innerHTML = obHead("Merchant kelolaan", sub) + kelTabs(OB.kcnt) + `<div class="ob-card"><p class="note bad">Gagal memuat data ${esc(KEL[k].l)}: ${esc(e.message)}</p><button class="ob-btn" id="kRetry">Coba lagi</button></div>`;
     wire(); $("kRetry").onclick = () => drawKelola(el); return; }
   const data = K[k](u.kc);
   if (!data) { el.innerHTML = obHead("Merchant kelolaan", sub) + kelTabs(OB.kcnt) + `<div class="ob-empty"><p>Data ${esc(KEL[k].l)} belum tersedia.</p></div>`; wire(); return; }
   OB.kcnt[k] = data.list.length;
+  if (OB.kOpen) { const ko = OB.kOpen; OB.kOpen = null; const x0 = data.list.find(r => mkeyOf(r) === ko); if (x0) { OB.ki = x0.i; OB.view = "kelolad"; } }
   if (OB.view === "kelolad") { const x = data.list.find(r => r.i === OB.ki); if (x) return drawKelDetail(el, k, x, data); OB.view = "kelola"; }
   const L = data.list, src = k === "edc" ? `data Merchant EDC W${data.week} ${data.year}` : `data Livin' Merchant posisi ${tglLvm(data.asof)}`;
   const fKey = x => (k === "edc" ? x.seg : x.lob) || "", fLbl = k === "edc" ? "segmen" : "LOB";
@@ -892,7 +905,7 @@ async function drawKelola(el){
 }
 /* ---- Aktivitas kelolaan: kunjungan dan Pin Point (tabel ob_aktivitas) */
 const AKT = {rows:null, kc:null, at:0, err:""};
-const KEL_VIS = {"":"Semua status kunjungan", belum:"Belum dikunjungi bulan ini", sudah:"Sudah dikunjungi bulan ini", nopin:"Belum ada Pin Point"};
+const KEL_VIS = {"":"Semua status kunjungan", att:"Ditandai Branch Manager", belum:"Belum dikunjungi bulan ini", sudah:"Sudah dikunjungi bulan ini", nopin:"Belum ada Pin Point"};
 const todayW = () => new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Makassar"});
 const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 const blnIni = () => "bulan " + new Date().toLocaleDateString("id-ID", {month:"long", year:"numeric", timeZone:"Asia/Makassar"});
@@ -902,7 +915,19 @@ const mkeyOf = x => String(x.mid || x.mid2 || ("nm:" + String(x.nm || "").trim()
 const aktOf = (k, x) => { const m = mkeyOf(x); return (AKT.rows || []).filter(r => r.jenis === k && r.mkey === m); };
 const lastVisit = (k, x) => aktOf(k, x).find(r => r.tipe === "kunjungan");
 const lastPin = (k, x) => aktOf(k, x).find(r => r.tipe === "pin");
-const visOk = (k, x, f) => !f || (f === "nopin" ? !lastPin(k, x) : (f === "sudah") === sameMonth((lastVisit(k, x) || {}).tgl));
+const visOk = (k, x, f) => !f || (f === "att" ? attAktif(k, x).length > 0 : f === "nopin" ? !lastPin(k, x) : (f === "sudah") === sameMonth((lastVisit(k, x) || {}).tgl));
+/* ---- Attention: merchant yang ditandai Branch Manager untuk dikunjungi (tabel ob_attention).
+ * Tanda selesai sendiri saat ada kunjungan tercatat sesudah tanggal ditandai. */
+const ATT = {rows:[], kc:null, at:0, err:""};
+async function loadAtt(kc, force){
+  if (!force && ATT.kc === kc && !ATT.err && Date.now() - ATT.at < 120000) return ATT.rows;
+  try { ATT.rows = await sb(`/rest/v1/ob_attention?select=*&kode_cabang=eq.${encodeURIComponent(kc)}&order=created_at.desc&limit=2000`) || []; ATT.err = ""; }
+  catch(e){ ATT.rows = []; ATT.err = e.message; }
+  ATT.kc = kc; ATT.at = Date.now(); return ATT.rows;
+}
+const attSelesai = a => (AKT.rows || []).find(r => r.tipe === "kunjungan" && r.jenis === a.jenis && r.mkey === a.mkey && r.created_at >= a.created_at);
+const attOf = (k, x) => { const m = mkeyOf(x); return ATT.rows.filter(a => a.jenis === k && a.mkey === m); };
+const attAktif = (k, x) => attOf(k, x).filter(a => !attSelesai(a));
 const mapUrl = r => `https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lng}`;
 const koord = r => `${(+r.lat).toFixed(6)}, ${(+r.lng).toFixed(6)}`;
 async function loadAkt(kc, force){
@@ -914,8 +939,10 @@ async function loadAkt(kc, force){
 function aktBadge(k, x){
   if (!AKT.rows || AKT.err) return "";
   const v = lastVisit(k, x), p = lastPin(k, x), ini = v && sameMonth(v.tgl);
-  return `<span class="km-akt"><span class="km-v ${ini ? "on" : ""}">${v ? `${ini ? "Dikunjungi" : "Terakhir dikunjungi"} ${esc(tglAkt(v.tgl))}` : "Belum pernah dikunjungi"}</span>${p ? `<span class="km-pin">${PIN_SVG}Pin Point</span>` : ""}</span>`;
+  const at = attAktif(k, x).length;
+  return `<span class="km-akt">${at ? `<span class="km-att">${ATT_SVG}Perlu dikunjungi</span>` : ""}<span class="km-v ${ini ? "on" : ""}">${v ? `${ini ? "Dikunjungi" : "Terakhir dikunjungi"} ${esc(tglAkt(v.tgl))}` : "Belum pernah dikunjungi"}</span>${p ? `<span class="km-pin">${PIN_SVG}Pin Point</span>` : ""}</span>`;
 }
+const ATT_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>`;
 const PIN_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>`;
 const stLvm = s => ({ACTIVE:"Aktif bertransaksi", INACTIVE:"Tidak aktif"})[String(s || "").toUpperCase()] || s || "";
 const tglLvm = s => s ? new Date(s + "T00:00:00").toLocaleDateString("id-ID", {day:"numeric", month:"long", year:"numeric"}) : "–";
@@ -951,13 +978,60 @@ function drawKelDetail(el, k, x, data){
             ["Kabupaten/kota", esc(x.kab || "–")], ["Alamat", esc(x.al || "–")]])}`;
   el.innerHTML = obHead(x.nm, `${esc(KEL[k].l)}, cabang ${esc(T.user().kc)}`, "kelola") + `
     <section class="ob-card km-det">${body}</section>
+    <section class="ob-card km-attc" id="kAtt" hidden></section>
     <section class="ob-card km-visit" id="kVisit"></section>
     <section class="ob-card km-pinc" id="kPinBox"></section>
     <button class="ob-btn pri" id="kFull">Lihat performance lengkap</button>
     <p class="ob-ver">Grafik per tahun dan per minggu ada di menu Cari Merchant.</p>`;
   wireBack(el);
   $("kFull").onclick = () => T.kelola.open(k, x.i);
-  drawVisit(k, x); drawPin(k, x);
+  drawAtt(k, x); drawVisit(k, x); drawPin(k, x);
+}
+function drawAtt(k, x){
+  const box = $("kAtt"); if (!box) return;
+  const all = attOf(k, x), aktif = all.filter(a => !attSelesai(a));
+  const item = a => { const s = attSelesai(a); return `<li class="${s ? "done" : ""}"><div><b>${s ? `Sudah dikunjungi ${esc(tglAkt(s.tgl))} oleh ${esc(s.created_by_nama || "–")}` : "Menunggu kunjungan"}</b>
+      <span>Ditandai ${esc(tglAkt(a.created_at))} oleh ${esc(a.created_by_nama || "Branch Manager")}${a.untuk_nama ? `, untuk ${esc(a.untuk_nama)}` : ", untuk semua Outbranch"}</span>${a.catatan ? `<p>${esc(a.catatan)}</p>` : ""}</div>
+      ${isBm() && !s ? `<button class="km-del" data-attdel="${a.id}">Batalkan</button>` : ""}</li>`; };
+  if (!isBm()) {
+    if (!aktif.length) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = `<h3>${ATT_SVG}Diminta Branch Manager</h3><p class="km-last">Merchant ini ditandai untuk dikunjungi. Tanda ini selesai sendiri setelah Anda mencatat kunjungan.</p><ul class="km-hist km-atth">${aktif.map(item).join("")}</ul>`;
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = `<h3>${ATT_SVG}Tandai untuk dikunjungi</h3>
+    <p class="km-last">Outbranch akan melihat tanda <b>Perlu dikunjungi</b> di merchant ini. Tanda selesai sendiri setelah ada kunjungan tercatat.</p>
+    ${ATT.err ? `<p class="note bad">Tanda belum bisa dimuat: ${esc(ATT.err)}</p>` : ""}
+    <div class="ob-form km-vf">
+      <label for="attUntuk">Untuk</label><select id="attUntuk"><option value="">Semua Outbranch cabang ini</option></select>
+      <label for="attNote">Pesan untuk Outbranch <small>(opsional)</small></label><textarea id="attNote" rows="2" maxlength="500" placeholder="Misalnya: SV turun 3 bulan, cek kondisi EDC dan tawarkan program"></textarea>
+    </div>
+    <button class="ob-btn pri" id="attSave">${aktif.length ? "Tandai lagi" : "Tandai untuk dikunjungi"}</button>
+    <p class="ob-err" id="attMsg"></p>
+    ${all.length ? `<h4 class="km-h4">Riwayat tanda</h4><ul class="km-hist km-atth">${all.slice(0, 10).map(item).join("")}</ul>` : ""}`;
+  bmTim().then(L => { const s = $("attUntuk"); if (s && L.length) s.insertAdjacentHTML("beforeend", L.map(o => `<option value="${esc(o.id)}">${esc(o.nama)}</option>`).join("")); });
+  $("attSave").onclick = async () => {
+    const b = $("attSave"), m = $("attMsg"); b.disabled = true; b.textContent = "Menyimpan…"; m.className = "ob-err"; m.textContent = "";
+    try {
+      const r = await sb("/rest/v1/ob_attention", {method:"POST", headers:{Prefer:"return=representation"}, body:{jenis:k, mkey:mkeyOf(x), mid:(x.mid || x.mid2 || "").slice(0, 80) || null,
+        nama_merchant:String(x.nm || "–").slice(0, 200), kode_cabang:T.user().kc, catatan:$("attNote").value.trim().slice(0, 500) || null, untuk:$("attUntuk").value || null}});
+      ATT.rows.unshift(r[0]); T.logAct("aktivitas outbranch", `tandai kunjungan: ${x.nm}`.slice(0, 300));
+      drawAtt(k, x); const n = $("attMsg"); n.className = "ob-err ok"; n.textContent = "Merchant ditandai. Outbranch akan melihatnya di menu Kelolaan.";
+    } catch(e){ b.disabled = false; b.textContent = "Tandai untuk dikunjungi"; m.textContent = "Gagal menyimpan: " + e.message; }
+  };
+  box.querySelectorAll("[data-attdel]").forEach(bt => bt.onclick = async () => {
+    if (!confirm("Batalkan tanda kunjungan merchant ini?")) return;
+    try { await sb(`/rest/v1/ob_attention?id=eq.${bt.dataset.attdel}`, {method:"DELETE"}); ATT.rows = ATT.rows.filter(a => a.id !== +bt.dataset.attdel); drawAtt(k, x); }
+    catch(e){ alert("Gagal membatalkan: " + e.message); }
+  });
+}
+let BM_TIM = null;
+async function bmTim(force){
+  if (!isBm()) return [];
+  if (!force && BM_TIM) return BM_TIM;
+  try { BM_TIM = await sb("/rest/v1/rpc/bm_outbranch", {method:"POST", body:{}}) || []; } catch(e){ BM_TIM = null; return []; }
+  return BM_TIM;
 }
 function aktRow(k, x, extra){
   return Object.assign({jenis:k, mkey:mkeyOf(x), mid:(x.mid || x.mid2 || "").slice(0, 80) || null, nama_merchant:String(x.nm || "–").slice(0, 200), kode_cabang:T.user().kc}, extra);
@@ -971,6 +1045,11 @@ function drawVisit(k, x){
   const box = $("kVisit"); if (!box) return;
   if (AKT.err) { box.innerHTML = `<h3>Kunjungan</h3><p class="note bad">Riwayat kunjungan belum bisa dimuat: ${esc(AKT.err)}</p>`; return; }
   const all = aktOf(k, x).filter(r => r.tipe === "kunjungan"), v = all[0], t = todayW(), me = T.uid();
+  if (isBm()) {
+    box.innerHTML = `<h3>Kunjungan</h3><p class="km-last">${v ? `Terakhir dikunjungi <b>${esc(tglAkt(v.tgl))}</b> oleh ${esc(v.created_by_nama || "–")}.` : "Belum ada kunjungan yang dicatat Outbranch."}</p>
+      ${all.length ? `<ul class="km-hist">${all.slice(0, 12).map(r => `<li><div><b>${esc(tglAkt(r.tgl))}</b><span>${esc(r.created_by_nama || "–")}${r.catatan ? `: ${esc(r.catatan)}` : ""}</span></div></li>`).join("")}</ul>` : ""}`;
+    return;
+  }
   box.innerHTML = `<h3>Kunjungan</h3>
     <p class="km-last">${v ? `Terakhir dikunjungi <b>${esc(tglAkt(v.tgl))}</b> oleh ${esc(v.created_by_nama || "–")}.` : "Belum ada kunjungan yang dicatat."}</p>
     <div class="km-warn" id="kvWarn" hidden></div>
@@ -996,7 +1075,7 @@ function drawVisit(k, x){
       const r = await sb("/rest/v1/ob_aktivitas", {method:"POST", headers:{Prefer:"return=representation"}, body:aktRow(k, x, {tipe:"kunjungan", tgl:d, catatan:$("kvNote").value.trim().slice(0, 500) || null})});
       AKT.rows.unshift(r[0]); AKT.rows.sort((a, b) => b.tgl.localeCompare(a.tgl) || b.created_at.localeCompare(a.created_at));
       T.logAct("aktivitas outbranch", `kunjungan ${d}: ${x.nm}`.slice(0, 300));
-      drawVisit(k, x); const n = $("kvMsg"); n.className = "ob-err ok"; n.textContent = `Kunjungan ${tglAkt(d)} tersimpan.`;
+      drawVisit(k, x); drawAtt(k, x); const n = $("kvMsg"); n.className = "ob-err ok"; n.textContent = `Kunjungan ${tglAkt(d)} tersimpan.`;
     } catch(e){ b.disabled = false; b.textContent = "Catat kunjungan"; m.textContent = "Gagal menyimpan: " + e.message; }
   };
   box.querySelectorAll("[data-del]").forEach(bt => bt.onclick = () => aktDel(all.find(r => r.id === +bt.dataset.del), () => drawVisit(k, x)));
@@ -1004,6 +1083,11 @@ function drawVisit(k, x){
 function drawPin(k, x){
   const box = $("kPinBox"); if (!box || AKT.err) { if (box) box.hidden = true; return; }
   const p = lastPin(k, x), me = T.uid();
+  if (isBm()) {
+    box.innerHTML = `<h3>Pin Point lokasi merchant</h3>${p ? `<div class="km-pinr"><div><span>Titik tersimpan, ${esc(tglAkt(p.tgl))} oleh ${esc(p.created_by_nama || "–")}</span><b>${esc(koord(p))}</b>${p.akurasi != null ? `<small>Akurasi sekitar ${fNum(Math.round(p.akurasi))} m</small>` : ""}</div>
+      <a href="${mapUrl(p)}" target="_blank" rel="noopener">Buka di Maps</a></div>` : `<p class="km-last">Merchant ini belum punya Pin Point.</p>`}`;
+    return;
+  }
   box.innerHTML = `<h3>Pin Point lokasi merchant</h3>
     <p class="km-pin-note"><b>Tekan tombol Pin Point hanya saat Anda berada di lokasi merchant.</b> Sistem mengambil titik koordinat (latitude dan longitude) dari GPS HP Anda, lalu titiknya bisa dilihat Admin Raja di Dashboard Aktivitas Outbranch.</p>
     ${p ? `<div class="km-pinr"><div><span>Titik tersimpan, ${esc(tglAkt(p.tgl))} oleh ${esc(p.created_by_nama || "–")}</span><b>${esc(koord(p))}</b>${p.akurasi != null ? `<small>Akurasi sekitar ${fNum(Math.round(p.akurasi))} m</small>` : ""}</div>
@@ -1039,6 +1123,149 @@ function drawPin(k, x){
   const dp = box.querySelector("[data-delpin]"); if (dp) dp.onclick = () => aktDel(p, () => drawPin(k, x));
 }
 
+/* ================================================================== BRANCH MANAGER: kinerja Outbranch satu cabang
+ * Tanpa menu pengajuan. Melihat kunjungan, Pin Point, dan tanda kunjungan Outbranch di cabangnya. */
+const BLN_ID = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const ymLbl = ym => { const [y, m] = ym.split("-"); return `${BLN_ID[+m - 1]} ${y}`; };
+async function drawBmHome(el){
+  const u = T.user();
+  if (!u.kc) return drawSetCabang(el, "Kinerja Outbranch", "Beranda Branch Manager menampilkan Outbranch di cabang Anda.", () => drawBmHome(el));
+  if (!OB.bmReady) el.innerHTML = `<div class="ob-load"><div class="spin"></div></div>`;
+  let tim;
+  try { [tim] = await Promise.all([bmTim(true), loadAkt(u.kc, true), loadAtt(u.kc, true)]); OB.bmReady = true; }
+  catch(e){ el.innerHTML = obHead("Kinerja Outbranch", "") + `<div class="ob-card"><p class="note bad">Gagal memuat: ${esc(e.message)}</p><button class="ob-btn" id="bmRetry">Coba lagi</button></div>`; $("bmRetry").onclick = () => drawBmHome(el); return; }
+  const t = todayW(), months = []; { let [y, m] = t.split("-").map(Number); for (let i = 0; i < 6; i++) { months.push(`${y}-${String(m).padStart(2, "0")}`); if (--m < 1) { m = 12; y--; } } }
+  if (!months.includes(OB.bmYm)) OB.bmYm = months[0];
+  const ym = OB.bmYm, A = AKT.rows || [], inM = r => r.tgl.slice(0, 7) === ym;
+  const vis = A.filter(r => r.tipe === "kunjungan" && inM(r)), pins = A.filter(r => r.tipe === "pin" && inM(r));
+  const cnt = new Map(); vis.forEach(r => { const kk = r.jenis + "|" + r.mkey; cnt.set(kk, (cnt.get(kk) || 0) + 1); });
+  const aktif = ATT.rows.filter(a => !attSelesai(a)), selesai = ATT.rows.filter(a => attSelesai(a));
+  const per = id => { const V = vis.filter(r => r.created_by === id), P = pins.filter(r => r.created_by === id), all = A.filter(r => r.created_by === id);
+    const mc = new Map(); V.forEach(r => { const kk = r.jenis + "|" + r.mkey; mc.set(kk, (mc.get(kk) || 0) + 1); });
+    return {v:V.length, m:mc.size, p:P.length, g:[...mc.values()].filter(n => n > 1).length, last:all.reduce((mx, r) => r.created_at > mx ? r.created_at : mx, ""), rows:all.slice(0, 8),
+      att:aktif.filter(a => !a.untuk || a.untuk === id).length}; };
+  const L = (tim || []).map(o => Object.assign({}, o, per(o.id))).sort((a, b) => b.v - a.v || a.nama.localeCompare(b.nama, "id"));
+  const jn = j => j === "lvm" ? "Livin' Merchant" : "e-Channel";
+  el.innerHTML = `
+    <section class="ob-hero">
+      <div class="ob-hero-top">${T.avatarHtml(u.foto, u.nama, "sm")}<div><p class="ob-hi">Halo,</p><h1>${esc(u.nama)}</h1><p class="ob-unit">Branch Manager${u.unit ? ", " + esc(u.unit) : ""}</p></div></div>
+      <label class="bm-bln">Bulan <select id="bmYm">${months.map(m => `<option value="${m}" ${m === ym ? "selected" : ""}>${ymLbl(m)}</option>`).join("")}</select></label>
+    </section>
+    <div class="ob-sum bm-sum">
+      <div><b>${vis.length}</b><span>Kunjungan</span></div>
+      <div><b>${cnt.size}</b><span>Merchant dikunjungi</span></div>
+      <div><b>${pins.length}</b><span>Pin Point</span></div>
+      <div class="${aktif.length ? "warn" : ""}"><b>${aktif.length}</b><span>Perlu dikunjungi</span></div>
+    </div>
+    <div class="ob-sec-title"><h2 class="ob-h2">Kinerja Outbranch <span>${L.length}</span></h2></div>
+    ${L.length ? `<div class="ob-list">${L.map(o => `<div class="ob-pj bm-ob${OB.bmOpen === o.id ? " open" : ""}">
+      <button class="bm-ob-h" data-bo="${esc(o.id)}" aria-expanded="${OB.bmOpen === o.id}">${T.avatarHtml(o.foto, o.nama, "sm")}<span><b>${esc(o.nama)}</b><small>${esc(o.username)}, terakhir aktif ${o.last ? esc(fT(o.last)) : "belum ada"}</small></span></button>
+      <div class="bm-k"><div><b>${o.v}</b><span>Kunjungan</span></div><div><b>${o.m}</b><span>Merchant</span></div><div><b>${o.p}</b><span>Pin Point</span></div><div class="${o.g ? "bad" : ""}"><b>${o.g}</b><span>Ganda</span></div></div>
+      ${o.att ? `<p class="bm-att">${ATT_SVG}${o.att} merchant ditandai menunggu kunjungan</p>` : ""}
+      ${OB.bmOpen === o.id ? `<ul class="km-hist">${o.rows.length ? o.rows.map(r => `<li><div><b>${esc(r.nama_merchant || r.mkey)}</b><span>${r.tipe === "pin" ? "Pin Point" : "Kunjungan"} ${esc(tglAkt(r.tgl))}, ${esc(jn(r.jenis))}${r.catatan ? `: ${esc(r.catatan)}` : ""}</span></div></li>`).join("") : `<li><div><span>Belum ada aktivitas.</span></div></li>`}</ul>` : ""}
+    </div>`).join("")}</div>`
+      : `<div class="ob-empty"><p>Belum ada akun Outbranch aktif di cabang ${esc(u.kc)}.</p></div>`}
+    <div class="ob-sec-title"><h2 class="ob-h2">Merchant ditandai <span>${aktif.length}</span></h2></div>
+    ${ATT.rows.length ? `<div class="ob-list">${[...aktif, ...selesai.slice(0, 10)].map(a => { const s = attSelesai(a); return `<button class="ob-pj bm-att-c ${s ? "done" : ""}" data-am="${esc(a.jenis + "|" + a.mkey)}">
+        <div class="ob-pj-top"><span class="ob-kode">${esc(jn(a.jenis))}</span><span class="dp-st ${s ? "ok" : "todo"}">${s ? "Sudah dikunjungi" : "Menunggu kunjungan"}</span></div>
+        <b class="ob-pj-nm">${esc(a.nama_merchant)}</b>
+        <span class="ob-pj-meta">${a.mid ? `MID ${esc(a.mid)}, ` : ""}ditandai ${esc(tglAkt(a.created_at))}${a.untuk_nama ? `, untuk ${esc(a.untuk_nama)}` : ""}</span>
+        ${s ? `<span class="ob-pj-foot"><span>Dikunjungi ${esc(tglAkt(s.tgl))} oleh ${esc(s.created_by_nama || "–")}</span></span>` : a.catatan ? `<span class="ob-pj-foot"><span>${esc(a.catatan)}</span></span>` : ""}
+      </button>`; }).join("")}</div>`
+      : `<div class="ob-empty"><p>Belum ada merchant yang ditandai. Buka <b>Kelolaan</b>, pilih merchant, lalu tekan <b>Tandai untuk dikunjungi</b>.</p></div>`}`;
+  $("bmYm").onchange = e => { OB.bmYm = e.target.value; drawBmHome(el); };
+  el.querySelectorAll("[data-bo]").forEach(b => b.onclick = () => { OB.bmOpen = OB.bmOpen === b.dataset.bo ? null : b.dataset.bo; drawBmHome(el); });
+  el.querySelectorAll("[data-am]").forEach(b => b.onclick = () => { const [j, ...m] = b.dataset.am.split("|"); OB.kk = j; OB.kOpen = m.join("|"); OB.kq = ""; OB.kf = ""; OB.kv = ""; obGo("kelola"); });
+}
+
+/* ================================================================== MERCHANT APPLICATION (Outbranch & Branch Manager)
+ * Staging daftar aplikasi merchant dari file yang diupload admin (tabel merchant_app). */
+const MAPP = {rows:null, at:0, err:""};
+const MAPP_PER = 30;
+const MAPP_STEP = [[10, "Registrasi"], [15, "QAM"], [20, "Entri"], [40, "Cek aplikasi"], [50, "Analyst"], [61, "Approval"], [70, "Selesai"]];
+const mCode = r => parseInt(r.status, 10) || 0;
+const mRet = r => parseInt((r.d || {})["Return Count"], 10) || 0;
+const mGrp = r => /^9/.test(r.approval || "") ? "tolak" : mCode(r) >= 70 ? "setuju" : mCode(r) === 11 || mRet(r) > 0 ? "balik" : "proses";
+const MAPP_F = {semua:["Semua", () => true], proses:["Dalam proses", r => mGrp(r) === "proses"], balik:["Dikembalikan", r => mGrp(r) === "balik"], setuju:["Disetujui", r => mGrp(r) === "setuju"], tolak:["Ditolak", r => mGrp(r) === "tolak"]};
+const MAPP_TAG = {proses:["mid", "Dalam proses"], balik:["warn", "Dikembalikan"], setuju:["ok", "Disetujui"], tolak:["bad", "Ditolak"]};
+const tglJam = v => { if (!v) return "–"; const d = new Date(v); return isNaN(d) ? String(v) : d.toLocaleString("id-ID", {timeZone:"Asia/Makassar", day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"}); };
+const tglMapp = v => { if (!v) return "–"; const d = new Date(v); return isNaN(d) ? String(v) : d.toLocaleDateString("id-ID", {timeZone:"Asia/Makassar", day:"numeric", month:"short", year:"numeric"}); };
+const stLbl = s => String(s || "–").replace(/^\d+\s*-\s*/, "").replace("Apprval", "Approval");
+const orang = s => String(s || "").replace(/^\d+\s*-\s*/, "") || String(s || "–");
+async function loadMapp(force){
+  if (!force && MAPP.rows && Date.now() - MAPP.at < 300000) return MAPP.rows;
+  const out = [];
+  for (let off = 0; off < 20000; off += 1000) {
+    const part = await sb(`/rest/v1/merchant_app?select=seq,nama,mid,status,approval,segment,channel,register_at,d,uploaded_at&order=register_at.desc.nullslast,seq.desc&limit=1000&offset=${off}`) || [];
+    out.push(...part); if (part.length < 1000) break;
+  }
+  MAPP.rows = out; MAPP.at = Date.now(); MAPP.err = ""; return out;
+}
+function mStepper(r){
+  const c = mCode(r), g = mGrp(r);
+  const pos = c >= 70 ? MAPP_STEP.length : Math.max(1, MAPP_STEP.filter(([k]) => k <= (c === 11 ? 10 : c)).length);
+  return `<div class="ob-steps ma-steps${g === "balik" || g === "tolak" ? " back" : ""}" role="img" aria-label="Tahap ${pos} dari ${MAPP_STEP.length}">${MAPP_STEP.map((_, k) => { const i = k + 1; return `<i class="${i < pos || (c >= 70 && g !== "tolak") ? "ok" : i === pos ? "now" : ""}"></i>`; }).join("")}</div>`;
+}
+async function drawMapp(el){
+  if (!MAPP.rows) el.innerHTML = obHead("Merchant Application", "") + `<div class="ob-load"><div class="spin"></div></div>`;
+  try { await loadMapp(false); }
+  catch(e){ el.innerHTML = obHead("Merchant Application", "") + `<div class="ob-card"><p class="note bad">${/merchant_app|42P01|PGRST205|does not exist/.test(e.message + (e.code || "")) ? "Data Merchant Application belum tersedia." : "Gagal memuat: " + esc(e.message)}</p><button class="ob-btn" id="maRetry">Coba lagi</button></div>`; $("maRetry").onclick = () => { MAPP.rows = null; drawMapp(el); }; return; }
+  const R = MAPP.rows;
+  if (OB.view === "mappd") { const r = R.find(x => String(x.seq) === String(OB.mseq)); if (r) return drawMappDetail(el, r); OB.view = "mapp"; }
+  const up = R.reduce((m, r) => r.uploaded_at > m ? r.uploaded_at : m, "");
+  if (!MAPP_F[OB.mf]) OB.mf = "semua"; OB.mn = OB.mn || MAPP_PER;
+  const n = k => R.filter(MAPP_F[k][1]).length;
+  el.innerHTML = obHead("Merchant Application", R.length ? `${R.length} aplikasi, data per ${esc(tglJam(up))} WITA` : "") + (R.length ? `
+    <div class="ob-sum ma-sum">${["proses","balik","setuju","tolak"].map(k => `<button data-mf="${k}" class="${OB.mf === k ? "sel " : ""}${k === "balik" && n(k) ? "warn" : k === "setuju" ? "good" : k === "tolak" && n(k) ? "bad" : ""}"><b>${n(k)}</b><span>${esc(MAPP_F[k][0])}</span></button>`).join("")}</div>
+    <div class="km-tools"><input id="maQ" type="search" placeholder="Cari nama merchant, No. aplikasi, MID, atau SR" value="${esc(OB.mq || "")}" aria-label="Cari aplikasi"></div>
+    <div class="ob-chips" role="tablist" aria-label="Saring aplikasi">${Object.entries(MAPP_F).map(([k, [l]]) => `<button role="tab" aria-selected="${OB.mf === k}" class="${OB.mf === k ? "on" : ""}" data-mf="${k}">${esc(l)}<span>${n(k)}</span></button>`).join("")}</div>
+    <div id="maList"></div>` : `<div class="ob-empty"><p>Belum ada data Merchant Application. Admin akan mengupload datanya.</p></div>`);
+  if (!R.length) return;
+  const list = () => {
+    const q = (OB.mq || "").trim().toLowerCase();
+    const rows = R.filter(MAPP_F[OB.mf][1]).filter(r => !q || `${r.nama} ${r.seq} ${r.mid || ""} ${(r.d || {}).SR || ""}`.toLowerCase().includes(q));
+    const show = rows.slice(0, OB.mn);
+    $("maList").innerHTML = rows.length ? `<p class="km-count">${rows.length === R.length ? `${rows.length} aplikasi` : `${rows.length} dari ${R.length} aplikasi`}</p><div class="ob-list">${show.map(cardMapp).join("")}</div>
+      ${rows.length > show.length ? `<button class="ob-btn" id="maMore">Tampilkan ${Math.min(MAPP_PER, rows.length - show.length)} lagi</button>` : ""}`
+      : `<div class="ob-empty"><p>Tidak ada aplikasi${q ? ` yang cocok dengan "${esc(OB.mq)}"` : " di kelompok ini"}.</p></div>`;
+    $("maList").querySelectorAll("[data-ma]").forEach(b => b.onclick = () => { OB.mseq = b.dataset.ma; OB.mscroll = window.scrollY; OB.view = "mappd"; drawMapp(el); navOn(); window.scrollTo(0, 0); });
+    if ($("maMore")) $("maMore").onclick = () => { OB.mn += MAPP_PER; list(); };
+  };
+  list();
+  if (OB.mscroll) { const y = OB.mscroll; OB.mscroll = 0; requestAnimationFrame(() => window.scrollTo(0, y)); }
+  let tm; $("maQ").oninput = e => { clearTimeout(tm); tm = setTimeout(() => { OB.mq = e.target.value; OB.mn = MAPP_PER; list(); }, 200); };
+  el.querySelectorAll("[data-mf]").forEach(b => b.onclick = () => { OB.mf = OB.mf === b.dataset.mf && b.closest(".ma-sum") ? "semua" : b.dataset.mf; OB.mn = MAPP_PER; drawMapp(el); });
+}
+function cardMapp(r){
+  const g = mGrp(r), d = r.d || {}, ret = mRet(r);
+  return `<button class="ob-pj ma-card ma-${g}" data-ma="${esc(String(r.seq))}">
+    <div class="ob-pj-top"><span class="ob-kode">No. ${esc(String(r.seq))}</span><span class="ma-tag ${MAPP_TAG[g][0]}">${MAPP_TAG[g][1]}</span></div>
+    <b class="ob-pj-nm">${esc(r.nama)}</b>
+    <span class="ob-pj-meta">${esc(stLbl(r.status))}${r.segment ? `, ${esc(stLbl(r.segment))}` : ""}${r.channel ? `, ${esc(stLbl(r.channel))}` : ""}</span>
+    ${r.mid ? `<span class="ob-mid">MID <b>${esc(r.mid)}</b></span>` : mStepper(r)}
+    <span class="ob-pj-foot"><span>SR ${esc(orang(d.SR))}</span><span>${esc(tglMapp(r.register_at))}${ret ? `, dikembalikan ${ret}x` : ""}</span></span>
+  </button>`;
+}
+function drawMappDetail(el, r){
+  const d = r.d || {}, g = mGrp(r), v = k => d[k];
+  const dl = rows => `<dl class="ob-dl">${rows.filter(([, b]) => b != null && b !== "").map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${b}</dd></div>`).join("")}</dl>`;
+  const P = (k, l) => [l || k, v(k) ? esc(orang(v(k))) : ""];
+  const W = (k, l) => [l || k, v(k) ? esc(tglJam(v(k))) : ""];
+  const T1 = (k, l) => [l || k, v(k) ? esc(v(k)) : ""];
+  el.innerHTML = obHead(r.nama, `No. aplikasi ${esc(String(r.seq))}`, "mapp") + `
+    <section class="ob-card"><div class="ob-pj-top"><span class="ma-tag ${MAPP_TAG[g][0]}">${MAPP_TAG[g][1]}</span><span class="ob-kode">${esc(stLbl(r.status))}</span></div>
+      ${mStepper(r)}<div class="ma-steplbl">${MAPP_STEP.map(([, l]) => `<span>${esc(l)}</span>`).join("")}</div>
+      ${dl([["Approval Status", v("Approval Status") ? esc(stLbl(v("Approval Status"))) : ""], T1("Approved Department"), ["Return Count", v("Return Count") != null ? esc(v("Return Count")) : ""], T1("Alasan Pengembalian")])}
+      ${v("Catatan") ? `<p class="ma-note"><b>Catatan</b>${esc(v("Catatan"))}</p>` : ""}
+      ${v("Memo Contents") ? `<p class="ma-note"><b>Memo</b>${esc(v("Memo Contents"))}</p>` : ""}</section>
+    <section class="ob-card"><h3>Data aplikasi</h3>${dl([T1("Apply Sequence No.", "Apply Sequence No."), T1("Nama Merchant"), T1("MID"), ["Segment", v("Segment") ? esc(stLbl(v("Segment"))) : ""], ["Acquisition Channel", v("Acquisition Channel") ? esc(stLbl(v("Acquisition Channel"))) : ""],
+      T1("Wilayah"), T1("Area"), ["Member Bank", v("Member Bank") ? esc(stLbl(v("Member Bank"))) : ""], W("Event Start Date", "Event mulai"), W("Event End Date", "Event selesai"), T1("List Change")])}</section>
+    <section class="ob-card"><h3>Petugas</h3>${dl([P("SR"), P("Dokumen Registrasi"), P("QAM"), P("Entri"), P("Pemeriksa"), P("Analyst"), P("Approval 1"), P("Approval 2")])}</section>
+    <section class="ob-card"><h3>Riwayat tanggal</h3>${dl([W("Register Date"), W("Tgl Submit Dokumen Registrasi"), W("Tgl Submit QAM"), W("Merchant Submit Date"), W("Merchant Checked Date"), W("Merchant Analyst date", "Merchant Analyst Date"), W("Member Bank 1 Date"), W("Member Bank 2 Date"), W("Deploy Date")])}</section>
+    <p class="ob-ver">Data per ${esc(tglJam(r.uploaded_at))} WITA.</p>`;
+  wireBack(el);
+}
+
 /* ================================================================== SV DROP (Outbranch)
  * Merchant cabang sendiri (kode cabang akun) yang Sales Volume YTD-nya turun dibanding tahun lalu.
  * Top 20 penurunan terbesar = sama dengan target Reason SV Drop di dashboard admin. Reason disimpan ke merchant_reasons. */
@@ -1066,7 +1293,7 @@ async function drawDrop(el){
     <section class="ob-card dp-prog">
       <div><b>${sudah} dari ${top.length}</b><span>merchant Top 20 SV drop sudah ada reason</span></div>
       <div class="dp-bar" role="img" aria-label="${pct}% sudah ada reason"><i style="width:${pct}%"></i></div>
-      <p>Penurunan SV YTD Top 20: <b>${D.fRp(-top.reduce((a, x) => a + x.d, 0))}</b>. Ketuk merchant untuk melihat rincian dan mengisi reason.</p>
+      <p>Penurunan SV YTD Top 20: <b>${D.fRp(-top.reduce((a, x) => a + x.d, 0))}</b>. Ketuk merchant untuk melihat rincian${isBm() ? " dan reason dari Outbranch" : " dan mengisi reason"}.</p>
     </section>
     <div class="ob-chips" role="tablist" aria-label="Saring merchant">${Object.entries(DROP_F).map(([k, l]) => `<button role="tab" aria-selected="${OB.dflt === k}" class="${OB.dflt === k ? "on" : ""}" data-dflt="${k}">${esc(l)}<span>${sets[k].length}</span></button>`).join("")}</div>
     ${rows.length ? `<div class="ob-list">${rows.map(x => cardDrop(x, has(x))).join("")}</div>`
@@ -1110,13 +1337,13 @@ function drawDropDetail(el, x){
     <section class="ob-card"><h3>Reason ${rs.length ? `<small class="muted">${rs.length} tersimpan</small>` : ""}</h3>
       ${rs.length ? `<ol class="dp-rs">${rs.map(r => `<li><div><b>${esc(D.rsDate(r.tgl_kontak))}</b>, ${esc(r.cara_kontak || "")}${r.kategori ? ` <span class="dp-kat">${esc(r.kategori)}</span>` : ""}</div><p>${esc(r.alasan)}</p>
         <small>${esc(r.created_by_nama || "–")}${r.created_by_unit ? `, ${esc(r.created_by_unit)}` : ""}, ${esc(D.rsTime(r.created_at))}</small>
-        ${r.created_by === uid ? `<button class="dp-edit" data-rid="${r.id}">Ubah</button>` : ""}</li>`).join("")}</ol>`
+        ${r.created_by === uid && !isBm() ? `<button class="dp-edit" data-rid="${r.id}">Ubah</button>` : ""}</li>`).join("")}</ol>`
         : `<p class="note">Belum ada reason. Hubungi atau kunjungi merchant, lalu catat alasan penurunan transaksinya.</p>`}
-      <button class="ob-btn pri" id="dpAdd">${rs.length ? "Tambah reason" : "Isi reason"}</button>
+      ${isBm() ? "" : `<button class="ob-btn pri" id="dpAdd">${rs.length ? "Tambah reason" : "Isi reason"}</button>`}
     </section>`;
   wireBack(el);
   const info = {...x, _back:() => T.dlgClose()};
-  $("dpAdd").onclick = () => D.form(info);
+  if ($("dpAdd")) $("dpAdd").onclick = () => D.form(info);
   el.querySelectorAll("[data-rid]").forEach(b => b.onclick = () => D.form(info, rs.find(r => String(r.id) === b.dataset.rid)));
 }
 async function drawSetCabang(el, judul = "SV Drop", ket = "Menu SV Drop menampilkan merchant di cabang Anda.", next = null){

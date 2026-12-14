@@ -1372,3 +1372,43 @@ body.ob-mode .pj-notif{display:none}
 .km-pinbtn{display:flex;align-items:center;justify-content:center;gap:8px;border-color:#0E5A8A;color:#0E5A8A}
 .km-pinbtn svg{width:18px;height:18px}
 .ao-seg{margin:2px 0 14px}
+/* Outbranch & Branch Manager: menu bawah 7 / 6 kolom */
+.ob-nav{grid-template-columns:repeat(7,1fr)}
+.ob-nav.bm{grid-template-columns:repeat(6,1fr)}
+.ob-nav:not(.bm) button{font-size:10px}
+/* Attention Branch Manager */
+.km-att{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:700;color:#8A3B00;background:#FFE9D6;border-radius:999px;padding:2px 9px}
+.km-att svg,.km-attc h3 svg,.bm-att svg,.ob-attn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}
+.km-attc{border:1.5px solid #F3C79F;background:#FFF8F1}
+.km-attc h3{display:flex;align-items:center;gap:6px;color:#8A3B00}.km-attc h3 svg{width:17px;height:17px}
+.km-atth li p{margin:4px 0 0;font-size:13px;color:var(--ink)}
+.km-atth li.done b{color:var(--good)}
+.ob-attn{background:#FFE9D6;color:#5A2700}.ob-attn svg{stroke:#8A3B00;width:34px;height:34px}
+.ob-form select{width:100%;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;background:#fafbfc;font:inherit;font-size:16px;box-sizing:border-box}
+/* Beranda Branch Manager */
+.bm-bln{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;font-weight:600;color:#C9D3DF}
+.bm-bln select{flex:1;padding:8px 10px;border-radius:10px;border:0;font:inherit;font-size:15px;color:var(--ink)}
+.bm-sum{grid-template-columns:repeat(4,1fr)}
+.bm-sum div{border:1px solid var(--line);background:#fff;border-radius:14px;padding:10px 10px;display:grid;gap:1px}
+.bm-sum .warn{border-color:#F3C79F;background:#FFF8F1}.bm-sum .warn b{color:#8A3B00}
+.bm-ob{cursor:default;display:flex;flex-direction:column;gap:10px}
+.bm-ob-h{display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;text-align:left;font:inherit;width:100%}
+.bm-ob-h span{display:flex;flex-direction:column;min-width:0}.bm-ob-h b{font-size:15px;color:var(--ink)}.bm-ob-h small{font-size:12px;color:var(--text-2)}
+.bm-k{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.bm-k div{background:#f3f6f9;border-radius:10px;padding:7px 8px;display:grid}.bm-k b{font-size:17px;color:var(--ink)}.bm-k span{font-size:11px;color:var(--text-2);font-weight:600}
+.bm-k .bad b{color:var(--bad)}
+.bm-att{margin:0;display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:#8A3B00}
+.bm-att-c.done{opacity:.75}
+/* Merchant Application */
+.ma-sum{grid-template-columns:repeat(4,1fr)}
+.ma-sum button{padding:10px}
+.ma-sum .good b{color:var(--good)}.ma-sum .bad{border-color:#f0b4b0}.ma-sum .bad b{color:var(--bad)}
+.ma-sum .sel{outline:2px solid var(--ink);outline-offset:-1px}
+.ma-tag{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.ma-tag.mid{background:#e6f1fa;color:#0E5A8A}.ma-tag.warn{background:#FFE9D6;color:#8A3B00}.ma-tag.ok{background:var(--good-bg);color:var(--good)}.ma-tag.bad{background:#fdecea;color:var(--bad)}
+.ma-steplbl{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin:4px 0 10px}
+.ma-steplbl span{font-size:9.5px;color:var(--text-2);text-align:center;line-height:1.2}
+.ma-note{margin:8px 0 0;font-size:13px;line-height:1.45;background:#f3f6f9;border-radius:10px;padding:8px 10px;white-space:pre-line;overflow-wrap:anywhere}
+.ma-note b{display:block;font-size:12px;color:var(--text-2)}
+.ob-steps.ma-steps{grid-template-columns:repeat(7,1fr)}
+.bm-sum b,.ma-sum b{font-size:20px}

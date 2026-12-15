@@ -1,4 +1,4 @@
-/* Dashboard Data R11, Area Denpasar x Region
+/* Dashboard Transaction Banking Retail Region XI
  * Data dimuat dari data/data.enc.json (AES-256-GCM) dan hanya bisa dibuka dengan Kode Login.
  */
 (() => {
@@ -1083,7 +1083,7 @@ function openResetPw(u, req){
       await sb("/rest/v1/rpc/admin_reset_password", {method:"POST", body:{uid:u.id, temp_pw:pw}});
       logAct("atur ulang password", u.username);
       u.wajib_ganti_pw = true; PW_REQ = PW_REQ.filter(r => r.user_id !== u.id); usBadge(); drawUsers();
-      const pesan = `Halo ${u.nama}, password akun Dashboard Data R11 Anda (username: ${u.username}) sudah diatur ulang.\nPassword sementara: ${pw}\nBuka https://enncreative.github.io/tbrsebelas/ lalu masuk. Anda akan diminta membuat password baru. Jangan bagikan password ini ke orang lain.`;
+      const pesan = `Halo ${u.nama}, password akun Dashboard Transaction Banking Retail Anda (username: ${u.username}) sudah diatur ulang.\nPassword sementara: ${pw}\nBuka https://enncreative.github.io/tbrsebelas/ lalu masuk. Anda akan diminta membuat password baru. Jangan bagikan password ini ke orang lain.`;
       const hp = req && req.catatan ? (req.catatan.replace(/[\s.()-]/g, "").match(/(\+?62|0)8\d{7,12}/) || [])[0] : null;
       const wa = hp ? "62" + hp.replace(/^\+?62|^0/, "") : "";
       $("mDlgBody").innerHTML = `<div class="rs-form">
@@ -1246,7 +1246,7 @@ function updateDataText(){
   if (D.akuisisi) rows.push(["Akuisisi EDC", `posisi ${tglPanjang(D.akuisisi.posisi)}`]);
   if (D.klik) rows.push(["Experience KLIK Livin' Food", `posisi ${tglPanjang(D.klik.posisi)}`]);
   const [gd, gt] = String(D.generated||"").split(" ");
-  return [`*Update Dashboard Data R11*`, `Diperbarui ${tglPanjang(gd)}${gt?` pukul ${gt} WITA`:""}`, ``,
+  return [`*Update Dashboard Transaction Banking Retail*`, `Diperbarui ${tglPanjang(gd)}${gt?` pukul ${gt} WITA`:""}`, ``,
     ...rows.filter(r => r[1]).map((r,i) => `${i+1}. ${r[0]}: ${r[1]}`), ``,
     `Dashboard: ${location.origin}${location.pathname.replace(/index\.html$/,"")}`].join("\n");
 }
@@ -2160,7 +2160,7 @@ async function edcDropZip(){
           return [n+1, String(m.mid[i]||""), m.nm[i]||"", (m.on && m.on[i]) || "", (m.al && m.al[i]) || "", m.s[i]||"", (m.l && m.l[i]) || "",
                   Math.round(a), Math.round(b), {v:Math.round(b-a), s:6}, {v:a ? (b-a)/a : 0, s:4}, Math.round(tx(i,iP)), Math.round(tx(i,iY)), Math.round(md(i,iP)), Math.round(md(i,iY)), m.edc ? (m.edc[i]||0) : "", (m.edc && m.edc[i] > 0) ? "EDC Active" : "EDC Inactive"]; })];
       if (!top.length) rows.push([{v:"Tidak ada merchant dengan penurunan sales volume di cabang ini.", s:5}]);
-      rows.push([], [{v:`Sumber: Merchant W${w} ${y}. Diunduh dari Dashboard Data R11, ${new Date().toLocaleString("id-ID")}.`, s:5}]);
+      rows.push([], [{v:`Sumber: Merchant W${w} ${y}. Diunduh dari Dashboard Transaction Banking Retail, ${new Date().toLocaleString("id-ID")}.`, s:5}]);
       const fname = `${safe(c+" - "+bn(c))}.xlsx`;
       files.push({name: AREA ? fname : `${safe(title(area))}/${fname}`, data: XZ.xlsx([{name:"Top 20 SV Drop", rows, widths, freeze:4}])});
       sum_.push([k+1, title(area), c, bn(c), idx.length, down.length, {v:Math.round(top.reduce((t,i)=>t+sv(i,iY)-sv(i,iP),0)), s:6}, {v:Math.round(down.reduce((t,i)=>t+sv(i,iY)-sv(i,iP),0)), s:6}]);
@@ -3234,7 +3234,7 @@ function alExcel(){
   const lbl = `${a.toLocaleDateString("id-ID")} s.d. ${new Date(b - 1).toLocaleDateString("id-ID")}`;
   const u8 = XZ.xlsx([
     {name:"Log aktivitas", freeze:3, widths:[22,24,16,16,24,30,48,14], rows:[
-      [{v:"Log aktivitas Dashboard Data R11", s:1}], [{v:`Periode ${lbl} (waktu WITA)`, s:5}],
+      [{v:"Log aktivitas Dashboard Transaction Banking Retail", s:1}], [{v:`Periode ${lbl} (waktu WITA)`, s:5}],
       ["Waktu (WITA)","Nama","Username","Peran","Aktivitas","Halaman","Detail","Filter area"].map(H),
       ...F.map(r => [alWita(r.at), r.nama||"", r.username||"", AL_PERAN[r.peran]||r.peran||"", AL_AKSI[r.aksi]||r.aksi, r.halaman||"", r.detail||"", r.area==="REGION" ? "Region XI" : (r.area ? title(r.area) : "")])]},
     {name:"Per pengguna", freeze:3, widths:[26,16,16,16,10,16,10,16,22], rows:[
@@ -3526,7 +3526,7 @@ function pvPrint(){
   st.textContent = "@page{size:1280px 720px;margin:0}";
   document.head.appendChild(st);
   const t0 = document.title;
-  document.title = `Presentasi Dashboard Data R11 ${AREA ? title(AREA)+" " : ""}${new Date().toISOString().slice(0,10)}`;
+  document.title = `Presentasi Transaction Banking Retail ${AREA ? title(AREA)+" " : ""}${new Date().toISOString().slice(0,10)}`;
   document.body.classList.add("pv-printing");
   const done = () => { st.remove(); document.title = t0; document.body.classList.remove("pv-printing"); window.removeEventListener("afterprint", done); };
   window.addEventListener("afterprint", done);
@@ -3537,7 +3537,7 @@ function pvSlide(hd, sub, bodyEls, cls){
   const s = document.createElement("section"); s.className = "pv-slide" + (cls ? " "+cls : "");
   const area = AREA ? title(AREA) : "Region XI";
   s.innerHTML = `<header class="pv-hd"><div><h2>${esc(hd)}</h2>${sub?`<p>${esc(sub)}</p>`:""}</div><span class="pv-area">${esc(area)}</span></header>
-    <div class="pv-body"><div class="pv-in"></div></div><footer class="pv-ft"><span>Dashboard Data R11 - Area Denpasar x Region</span><span class="pv-no"></span></footer>`;
+    <div class="pv-body"><div class="pv-in"></div></div><footer class="pv-ft"><span>Transaction Banking Retail Region XI</span><span class="pv-no"></span></footer>`;
   const inn = s.querySelector(".pv-in");
   bodyEls.forEach(e => inn.appendChild(e));
   return s;
@@ -3618,9 +3618,9 @@ async function pvBuild(tabs){
   const area = AREA ? title(AREA) : "Region XI Bali & Nusra";
   const cover = document.createElement("section"); cover.className = "pv-slide pv-cover";
   const tgl = new Date().toLocaleDateString("id-ID", {day:"numeric", month:"long", year:"numeric"});
-  cover.innerHTML = `<div class="pv-cv"><p class="pv-k">Dashboard Data R11</p><h1>${esc(all ? "Kinerja Dashboard TBR" : (TITLES[orig]||""))}</h1>
+  cover.innerHTML = `<div class="pv-cv"><p class="pv-k">Transaction Banking Retail</p><h1>${esc(all ? "Kinerja Dashboard TBR" : (TITLES[orig]||""))}</h1>
     <p class="pv-cs">${esc(area)}</p><p class="pv-cd">Disusun ${esc(tgl)} oleh ${esc(USER.nama||"")}. ${esc(`Data diperbarui ${D.generated}`)}</p>
-    ${all ? `<ol class="pv-toc">${tabs.map(t => `<li>${esc(TITLES[t])}</li>`).join("")}</ol>` : ""}</div><footer class="pv-ft"><span>Dashboard Data R11 - Area Denpasar x Region</span><span class="pv-no"></span></footer>`;
+    ${all ? `<ol class="pv-toc">${tabs.map(t => `<li>${esc(TITLES[t])}</li>`).join("")}</ol>` : ""}</div><footer class="pv-ft"><span>Transaction Banking Retail Region XI</span><span class="pv-no"></span></footer>`;
   host.appendChild(cover);
   try {
     for (let k = 0; k < tabs.length; k++){
@@ -3632,7 +3632,7 @@ async function pvBuild(tabs){
       const hd = $("pageTitle").textContent, sub = $("pageSub").textContent;
       if (all){
         const dv = document.createElement("section"); dv.className = "pv-slide pv-div";
-        dv.innerHTML = `<div class="pv-cv"><p class="pv-k">Bagian ${k+1}</p><h1>${esc(hd)}</h1><p class="pv-cs">${esc(sub)}</p></div><footer class="pv-ft"><span>Dashboard Data R11 - Area Denpasar x Region</span><span class="pv-no"></span></footer>`;
+        dv.innerHTML = `<div class="pv-cv"><p class="pv-k">Bagian ${k+1}</p><h1>${esc(hd)}</h1><p class="pv-cs">${esc(sub)}</p></div><footer class="pv-ft"><span>Transaction Banking Retail Region XI</span><span class="pv-no"></span></footer>`;
         host.appendChild(dv);
       }
       if (t === "ringkasan"){

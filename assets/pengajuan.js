@@ -439,7 +439,7 @@ async function onStart(){
     if (T.tab() === "pjob") renderOb();
   }
 }
-// nama sistem: Outbranch melihat "Dashboard Data - <cabang>", peran lain tetap Dashboard Data R11
+// nama sistem: Outbranch melihat "Transaction Banking Retail - <cabang>", peran lain tetap Transaction Banking Retail Region XI
 const BRAND0 = {t:document.title, h:[...document.querySelectorAll(".wordmark:not(.lg)")].map(w => w.innerHTML)};
 async function obBrand(){
   const wms = [...document.querySelectorAll(".wordmark:not(.lg)")];
@@ -451,8 +451,8 @@ async function obBrand(){
     if (nm && T.drop) nm = T.drop.title(nm);
   }
   OB.brand = nm || (u.kc ? `Cabang ${u.kc}` : "Outbranch");
-  document.title = `Dashboard Data - ${OB.brand}`;
-  wms.forEach(w => { w.innerHTML = `<b>Dashboard Data</b><span>${esc(OB.brand)}${u.kc && nm ? ` (${esc(u.kc)})` : ""}</span>`; });
+  document.title = `Transaction Banking Retail - ${OB.brand}`;
+  wms.forEach(w => { w.innerHTML = `<b>Transaction Banking Retail</b><span>${esc(OB.brand)}${u.kc && nm ? ` (${esc(u.kc)})` : ""}</span>`; });
 }
 function onLogin(){ if (isOb() && !isBm()) logPj("login"); }
 
@@ -822,7 +822,7 @@ function drawAkun(el){
       ${!$("xmasBtn").hidden ? `<button id="obXmas"><span><b>${esc($("xmasBtn").textContent)}</b><small>Tampilan khusus Natal dan Tahun Baru</small></span></button>` : ""}
       <button id="obOut" class="danger"><span><b>Keluar</b><small>Akhiri sesi di perangkat ini</small></span></button>
     </section>
-    <p class="ob-ver">Dashboard Data - ${esc(OB.brand || ROLE_OB())}${isBm() ? "" : `<br>${esc(FITUR)}${isBeta() ? ", Versi Beta" : Date.now() < BUKA.getTime() ? ", dibuka 14 Desember 2026" : ""}`}</p>`;
+    <p class="ob-ver">Transaction Banking Retail - ${esc(OB.brand || ROLE_OB())}${isBm() ? "" : `<br>${esc(FITUR)}${isBeta() ? ", Versi Beta" : Date.now() < BUKA.getTime() ? ", dibuka 14 Desember 2026" : ""}`}</p>`;
   $("obPw").onclick = () => $("pwBtn").click();
   $("obOut").onclick = () => $("logoutBtn").click();
   if ($("obXmas")) $("obXmas").onclick = () => { $("xmasBtn").click(); drawAkun(el); };

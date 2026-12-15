@@ -1,8 +1,8 @@
 {
   "id": "./?app=ob",
-  "name": "Dashboard Data R11 - Outbranch & Branch Manager",
-  "short_name": "Data R11",
-  "description": "Aplikasi Outbranch dan Branch Manager, Area Denpasar x Region",
+  "name": "Transaction Banking Retail - Outbranch & Branch Manager",
+  "short_name": "TBR",
+  "description": "Aplikasi Outbranch dan Branch Manager, Transaction Banking Retail Region XI",
   "lang": "id",
   "start_url": "./?app=ob",
   "scope": "./",

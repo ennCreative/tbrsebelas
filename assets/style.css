@@ -1412,3 +1412,9 @@ body.ob-mode .pj-notif{display:none}
 .ma-note b{display:block;font-size:12px;color:var(--text-2)}
 .ob-steps.ma-steps{grid-template-columns:repeat(7,1fr)}
 .bm-sum b,.ma-sum b{font-size:20px}
+/* Surat Rekomendasi Cabang */
+.rk-form .rk-h{margin:18px 0 6px;font-size:14px;color:var(--ink,#0F2138);border-bottom:1px solid rgba(15,33,56,.15);padding-bottom:4px}
+.rk-form .rk-fix{margin:0;padding:10px 12px;border-radius:10px;background:rgba(15,33,56,.06);font-weight:600;min-height:20px}
+.rk-form .rk-pre{display:flex;align-items:stretch}
+.rk-form .rk-pre span{display:flex;align-items:center;padding:0 10px;border:1px solid rgba(15,33,56,.25);border-right:0;border-radius:10px 0 0 10px;background:rgba(15,33,56,.06);font-weight:600}
+.rk-form .rk-pre input{border-top-left-radius:0;border-bottom-left-radius:0;flex:1;min-width:0}

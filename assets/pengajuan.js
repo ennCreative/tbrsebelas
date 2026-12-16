@@ -30,7 +30,7 @@ const PRODUK_TXT = EDC_ON ? "EDC dan Payment Link" : "Payment Link";
 const PG = {doku:"Doku", faspay:"Faspay", reddot:"Reddot", midtrans:"Midtrans"};
 // template dokumen yang disediakan admin untuk Outbranch (kode sama dengan kode dokumen pengajuan)
 const TPL = [
-  {k:"rekomendasi", l:"Surat Rekomendasi Cabang", fmt:"word"},
+  {k:"rekomendasi", l:"Surat Rekomendasi Cabang", fmt:"docx", isi:1},
   {k:"formulir", l:"Formulir Aplikasi", fmt:"pdf"},
   {k:"overseas", l:"Surat Pernyataan Overseas", fmt:"docx", isi:1},
   ...Object.entries(PG).map(([g, n]) => ({k:"fds_pg", pg:g, l:`FDS Payment Gateway ${n}`, fmt:"pdf"})),
@@ -47,13 +47,13 @@ const LBL = {
 const AKSI = {login:"Login", buat:"Membuat pengajuan", upload:"Upload dokumen", ganti:"Ganti dokumen", "hapus dokumen":"Hapus dokumen",
   "ubah data":"Update data pengajuan", kirim:"Mengirim pengajuan", "kirim ulang":"Mengirim ulang pengajuan", status:"Status diubah admin", periksa:"Dokumen diperiksa admin",
   "tim pengecekan":"Tim Pengecekan", email:"Email ke MTI diantrikan", "email terkirim":"Email terkirim ke MTI", "email gagal":"Email ke MTI gagal",
-  "balasan mti":"Balasan dari MTI", mid:"MID diisi", "dokumen dihapus":"File dokumen dihapus dari sistem", "buat surat":"Membuat Surat Pernyataan Overseas"};
+  "balasan mti":"Balasan dari MTI", mid:"MID diisi", "dokumen dihapus":"File dokumen dihapus dari sistem", "buat surat":"Membuat surat dari sistem"};
 const AKSI_OB = {status:"Status diperbarui", "email terkirim":"Dokumen dikirim ke MTI", mid:"MID terbit", "dokumen dihapus":"File dokumen dihapus dari sistem"};
 
 // daftar slot dokumen sesuai jenis pengajuan; urutan = urutan tampil
 function slots(p){
   const s = (k, o={}) => Object.assign({k, l:LBL[k]}, o);
-  if (p.produk === "plink") return [s("rekomendasi", {tpl:1}), s("formulir", {tpl:1}), s("fds_pg", {tpl:1, pg:1}), s("overseas", {tpl:1, isi:1}), s("akta_pendirian"), s("sk_pendirian"), s("akta_perubahan"), s("sk_perubahan"),
+  if (p.produk === "plink") return [s("rekomendasi", {tpl:1, isi:1}), s("formulir", {tpl:1}), s("fds_pg", {tpl:1, pg:1}), s("overseas", {tpl:1, isi:1}), s("akta_pendirian"), s("sk_pendirian"), s("akta_perubahan"), s("sk_perubahan"),
     s("nib"), s("sertifikat", {opt:1, hint:"Jika ada"}), s("npwp"), s("ktp_direktur"), s("ktp_pengurus", {opt:1, multi:1, hint:"Jika ada. Tambahkan satu file untuk setiap pengurus."}),
     s("foto_lokasi", {tpl:1}), s("pricelist"), s("invoice")];
   if (p.jenis === "badan") return [s("formulir", {tpl:1}), s("npwp"), s("bds"), s("nib"), s("ktp_pemilik"), s("foto_lokasi", {tpl:1}), s("akta"), s("sk")];
@@ -163,6 +163,7 @@ async function dlTpl(k, p, btn){
     if (t) saveBlob(await getTpl(t.path), t.nama_file || `${LBL[k]}.${t.path.split(".").pop()}`);
     else if (k === "foto_lokasi") downloadFormatFoto(p);
     else if (k === "overseas") saveBlob(await ovDefault(), "Template_Surat_Pernyataan_Overseas.docx");
+    else if (k === "rekomendasi") saveBlob(await rekBlank(), "Template_Surat_Rekomendasi_Cabang.docx");
     else alert(`Template ${k === "fds_pg" ? `FDS Payment Gateway ${PG[pg]}` : LBL[k]} belum disediakan admin. Hubungi Admin TBR.`);
   } catch(e){ alert("Template tidak bisa diunduh: " + e.message); }
   if (btn) { btn.disabled = false; btn.innerHTML = old; }
@@ -174,7 +175,8 @@ const LIB = {
   docx:"https://cdn.jsdelivr.net/npm/docx-preview@0.3.5/dist/docx-preview.min.js",
   h2c:"https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js",
   jspdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
-  ovdef:"assets/tpl_overseas.js?v=1"};
+  ovdef:"assets/tpl_overseas.js?v=1",
+  rekdef:"assets/tpl_rekomendasi.js?v=1"};
 const LIBP = {};
 const loadLib = k => LIBP[k] || (LIBP[k] = new Promise((ok, no) => {
   const sc = document.createElement("script"); sc.src = LIB[k]; sc.async = true;
@@ -336,7 +338,7 @@ async function openOverseas(p, edit){
       err.textContent = "Menyiapkan surat…";
       const d = await fillDocx(await ovTemplate(), {pt:o.pt, dir:o.dir, cab:o.cab, tempat:o.tempat, tgl:tglID(o.tgl)});
       const nm = `Surat_Pernyataan_Overseas_${safeNm(o.pt)}`;
-      if (act === "word") { saveBlob(d.blob, nm + ".docx"); logPj("buat surat", "Download Word", p.id); err.className = "ob-err ok"; err.textContent = "File Word sudah diunduh."; }
+      if (act === "word") { saveBlob(d.blob, nm + ".docx"); logPj("buat surat", "Surat Pernyataan Overseas, Download Word", p.id); err.className = "ob-err ok"; err.textContent = "File Word sudah diunduh."; }
       else {
         err.textContent = "Membuat PDF…";
         const pdf = await docxToPdf(d);
@@ -345,7 +347,174 @@ async function openOverseas(p, edit){
           await uploadDoc(p, "overseas", 0, new File([pdf], nm + ".pdf", {type:"application/pdf"}));
           T.dlgClose(); renderOb(); return;
         }
-        saveBlob(pdf, nm + ".pdf"); logPj("buat surat", "Download PDF", p.id); err.className = "ob-err ok"; err.textContent = "File PDF sudah diunduh.";
+        saveBlob(pdf, nm + ".pdf"); logPj("buat surat", "Surat Pernyataan Overseas, Download PDF", p.id); err.className = "ob-err ok"; err.textContent = "File PDF sudah diunduh.";
+      }
+    } catch(e){ console.error(e); err.className = "ob-err"; err.textContent = "Gagal membuat surat: " + errMsg(e); }
+    bs.forEach(b => b.disabled = false);
+  };
+  form.onsubmit = e => { e.preventDefault(); go("pdf"); };
+  form.querySelectorAll("button[data-act]").forEach(b => b.onclick = () => go(b.dataset.act));
+}
+
+/* ------------------------------------------------------------------ Surat Rekomendasi Cabang: form -> Word/PDF */
+// template memakai penanda {{kunci}}; penanda yang tidak diisi dikosongkan
+const TAG = /\{\{\s*(\w+)\s*\}\}/g;
+async function rekDefault(){
+  if (!window.TPL_REKOMENDASI) await loadLib("rekdef");
+  const b = atob(window.TPL_REKOMENDASI), u = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  return new Blob([u], {type:MIME.docx});
+}
+async function hasTags(src){
+  try { await loadLib("jszip"); const z = await window.JSZip.loadAsync(src), f = z.file("word/document.xml");
+        return !!f && /\{\{\s*\w+\s*\}\}/.test((await f.async("string")).replace(/<[^>]+>/g, "")); }
+  catch(e){ return false; }
+}
+async function rekTemplate(){            // template admin dipakai bila berisi penanda; selain itu template bawaan
+  await loadTpl(true); const t = tplOf("rekomendasi");
+  if (t && /\.docx$/i.test(t.path)) { const b = await getTpl(t.path); if (await hasTags(b)) return b; }
+  return rekDefault();
+}
+async function rekBlank(){ const d = await fillTags(await rekDefault(), null); return d.blob; }
+async function fillTags(src, v){
+  await loadLib("jszip");
+  const zip = await window.JSZip.loadAsync(src);
+  if (!zip.file("word/document.xml")) throw new Error("Template bukan file Word .docx yang valid.");
+  const P = new DOMParser(), parts = Object.keys(zip.files).filter(f => /^word\/(document|header\d*|footer\d*)\.xml$/i.test(f));
+  let page = null;
+  for (const f of parts) {
+    const doc = P.parseFromString(await zip.file(f).async("string"), "application/xml");
+    if (doc.getElementsByTagName("parsererror").length) throw new Error("Isi template Word tidak bisa dibaca.");
+    const groups = new Map();
+    for (const t of [...doc.getElementsByTagNameNS(WNS, "t")]) {
+      let p = t.parentNode; while (p && !(p.localName === "p" && p.namespaceURI === WNS)) p = p.parentNode;
+      if (!groups.has(p)) groups.set(p, []); groups.get(p).push(t);
+    }
+    for (const nodes of groups.values())
+      replaceIn(nodes, all => [...all.matchAll(TAG)].map(m => ({s:m.index, e:m.index + m[0].length,
+        v: v ? String(v[m[1]] ?? "") : "………"})));
+    if (/document\.xml$/i.test(f)) {
+      const sp = [...doc.getElementsByTagNameNS(WNS, "sectPr")].pop(), at = (el, a, d) => el ? +(el.getAttributeNS(WNS, a) || d) : d;
+      const sz = sp && sp.getElementsByTagNameNS(WNS, "pgSz")[0], mg = sp && sp.getElementsByTagNameNS(WNS, "pgMar")[0];
+      page = {w:at(sz, "w", 11906), h:at(sz, "h", 16838), mt:Math.abs(at(mg, "top", 1440)), mb:Math.abs(at(mg, "bottom", 1440))};
+    }
+    let xml = new XMLSerializer().serializeToString(doc);
+    if (!/^<\?xml/.test(xml)) xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + xml;
+    zip.file(f, xml);
+  }
+  return {blob:await zip.generateAsync({type:"blob", mimeType:MIME.docx, compression:"DEFLATE"}), page};
+}
+const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const tglRek = iso => { const [y, m, d] = iso.split("-"); return `${d}-${BULAN[+m - 1]}-${y}`; };
+const digit = s => String(s || "").replace(/\D/g, "");
+const rupiah = s => { const d = digit(s).replace(/^0+(?=\d)/, ""); return d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, ".") : ""; };
+const plNm = s => { const t = String(s || "").trim().replace(/\s*-\s*PL$/i, ""); return t ? t + " - PL" : ""; };
+const EMAIL_UMUM = /@(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|me|mac|aol|proton|protonmail|mail|gmx|zoho|yandex)\.[a-z.]+$/i;
+const REK_PG = ["Doku", "Faspay", "Midtrans", "Reddot", "Lainnya"];
+async function openRekomendasi(p, edit){
+  const today = new Date().toLocaleDateString("en-CA", {timeZone:"Asia/Makassar"});
+  const v = Object.assign({nomor:"", tgl:today, merchant:p.nama_merchant || "", pt:"", alamat:"", web:"", rek:p.no_rek || "", pic:"", pic_hp:"", pic_email:"",
+    owner:"", owner_hp:"", owner_email:"", jenis_usaha:p.jenis_usaha || "", lama_th:"", lama_bl:"", pg:PG[p.pg] || "", pg_lain:"", omset:"", barang:"",
+    karyawan:"", sv:"", funding:"", mdr:"", sv_th:"", funding_th:"", bm:""}, p.rek || {});
+  const rp = ["omset", "sv", "funding", "sv_th", "funding_th"];
+  rp.forEach(k => v[k] = rupiah(v[k]));
+  const f = (k, lbl, attrs = "", hint = "", pre = "") => `<div><label for="rk_${k}">${lbl}</label>${pre ? `<div class="rk-pre"><span>${pre}</span>` : ""}<input id="rk_${k}" data-rk="${k}" value="${esc(v[k] || "")}" autocomplete="off" ${attrs}>${pre ? "</div>" : ""}${hint ? `<small class="ob-hint">${hint}</small>` : ""}</div>`;
+  const money = (k, lbl, hint) => f(k, lbl, `inputmode="numeric" data-rp="1" maxlength="22"`, hint, "Rp");
+  const mail = (k, lbl) => f(k, lbl, `type="email" maxlength="120"`, "Wajib memakai email domain perusahaan, mis. nama@perusahaan.co.id. Email umum seperti Gmail atau Yahoo tidak diterima.");
+  const hp = (k, lbl) => f(k, lbl, `type="tel" inputmode="tel" maxlength="20"`);
+  T.dlgOpen("Isi Surat Rekomendasi Cabang", `${kodePj(p)}, ${p.nama_merchant}`, `<form id="rkF" class="rs-form ob-form ov-form rk-form" novalidate>
+    <p class="ob-hint">Isian ini mengisi Surat Rekomendasi Cabang. Bagian yang tidak ada di form (Target Market, Fasilitas, Informasi Website) tetap seperti template.</p>
+    <h4 class="rk-h">Surat</h4>
+    ${f("nomor", "Nomor surat", `maxlength="60" placeholder="R11.BR.RNN/000/2026"`, "Contoh: R11.BR.RNN/000/2026")}
+    <div class="ov-2">${f("tgl", "Tanggal surat", `type="date"`, "Tertulis di surat: dd-bulan-yyyy")}<div><label>Lampiran</label><p class="rk-fix">-</p></div></div>
+    ${f("merchant", "Nama merchant", `maxlength="120"`, "Mengisi Perihal. Di Usulan MDR otomatis ditulis dengan akhiran “ - PL”.")}
+    <h4 class="rk-h">1.1 Data calon merchant</h4>
+    ${f("pt", "Nama perusahaan", `maxlength="150"`)}${f("alamat", "Alamat / domisili usaha", `maxlength="250"`)}
+    ${f("web", "Nama website / aplikasi", `maxlength="150"`)}${f("rek", "Nomor rekening di Mandiri", `inputmode="numeric" maxlength="20"`)}
+    ${f("pic", "Nama PIC merchant", `maxlength="100"`)}<div class="ov-2">${hp("pic_hp", "Telepon/HP PIC")}${mail("pic_email", "Email PIC")}</div>
+    ${f("owner", "Nama owner", `maxlength="100"`)}<div class="ov-2">${hp("owner_hp", "Telepon/HP owner")}${mail("owner_email", "Email owner")}</div>
+    <h4 class="rk-h">1.2 Informasi usaha</h4>
+    ${f("jenis_usaha", "Jenis usaha", `maxlength="200"`, "Sesuai KBLI, mis. 47911 - Perdagangan Eceran Melalui Media Untuk Komoditi Makanan.")}
+    <div class="ov-2">${f("lama_th", "Lama usaha (tahun)", `type="number" min="0" max="99" inputmode="numeric"`)}${f("lama_bl", "Lama usaha (bulan)", `type="number" min="0" max="11" inputmode="numeric"`)}</div>
+    <div><label for="rk_pg">Payment Gateway</label><select id="rk_pg" data-rk="pg"><option value="">Pilih Payment Gateway</option>${REK_PG.map(n => `<option ${v.pg === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+    <div id="rkPgL" ${v.pg === "Lainnya" ? "" : "hidden"}>${f("pg_lain", "Nama Payment Gateway lainnya", `maxlength="60"`)}</div>
+    ${money("omset", "Jumlah omzet per bulan", "Minimal Rp 75.000.000. Persentase cara bayar dan frekuensi transaksi tetap seperti template.")}
+    ${f("barang", "Barang / jasa yang dijual", `maxlength="200"`)}
+    <div class="ov-2"><div><label>Model bisnis</label><p class="rk-fix">Retail</p></div>${f("karyawan", "Jumlah karyawan (orang)", `type="number" min="1" max="99999" inputmode="numeric"`)}</div>
+    <h4 class="rk-h">2. Potensi merchant</h4>
+    <div class="ov-2">${money("sv", "Sales volume rata-rata per bulan")}${money("funding", "Funding per tahun")}</div>
+    <h4 class="rk-h">3. Usulan MDR</h4>
+    <div class="ov-2"><div><label>Nama merchant</label><p class="rk-fix" id="rkPl">${esc(plNm(v.merchant)) || "-"}</p></div>${f("mdr", "MDR usulan (%)", `inputmode="decimal" maxlength="5" placeholder="2,2"`, "Minimal 2,2%, maksimal 2,5%.")}</div>
+    <h4 class="rk-h">4. Rekomendasi</h4>
+    <div class="ov-2">${money("sv_th", "Sales volume per tahun", "Otomatis 12 × sales volume per bulan. Bisa diubah.")}${money("funding_th", "Funding sebesar", "Otomatis sama dengan funding. Bisa diubah.")}</div>
+    <p class="ob-hint" id="rkKal"></p>
+    <h4 class="rk-h">Tanda tangan</h4>
+    ${f("bm", "Nama Branch Manager (BM)", `maxlength="100"`, "Ditulis di kolom Diusulkan oleh.")}
+    <p class="ob-err" id="rkErr" role="alert"></p>
+    <div class="ov-acts"><button class="ob-btn pri" type="submit">Download PDF</button><button class="ob-btn" type="button" data-act="word">Download Word</button>
+      ${edit ? `<button class="ob-btn" type="button" data-act="pakai">Simpan PDF ke pengajuan</button>` : ""}</div>
+    <small class="ob-hint">Surat perlu ditandatangani BM, ATFM, dan Area Head. Download PDF atau Word, tanda tangani, lalu upload hasil scan-nya di dokumen Surat Rekomendasi Cabang.</small></form>`);
+  const form = $("rkF"), err = $("rkErr"), el = k => form.querySelector(`[data-rk="${k}"]`);
+  const auto = {sv_th:!v.sv_th, funding_th:!v.funding_th};
+  const kal = () => { const m = el("merchant").value, mdr = el("mdr").value.trim();
+    $("rkPl").textContent = plNm(m) || "-";
+    $("rkKal").textContent = mdr && m.trim() ? `Kalimat rekomendasi: "... dengan MDR ${mdr}% kepada merchant ${plNm(m)}."` : ""; };
+  form.querySelectorAll("[data-rp]").forEach(i => i.addEventListener("input", () => {
+    const k = i.dataset.rk, pos = i.value.length - i.selectionStart; i.value = rupiah(i.value);
+    try { i.setSelectionRange(i.value.length - pos, i.value.length - pos); } catch(e){}
+    if (k in auto) auto[k] = !i.value;
+    if (k === "sv" && auto.sv_th) el("sv_th").value = digit(i.value) ? rupiah(String(BigInt(digit(i.value)) * 12n)) : "";
+    if (k === "funding" && auto.funding_th) el("funding_th").value = i.value;
+  }));
+  el("pg").onchange = () => { $("rkPgL").hidden = el("pg").value !== "Lainnya"; };
+  el("merchant").addEventListener("input", kal); el("mdr").addEventListener("input", kal); kal();
+  const read = () => { const o = {}; form.querySelectorAll("[data-rk]").forEach(i => o[i.dataset.rk] = i.value.trim()); return o; };
+  const cek = o => {
+    const lbl = {nomor:"nomor surat", tgl:"tanggal", merchant:"nama merchant", pt:"nama perusahaan", alamat:"alamat", web:"website/aplikasi", rek:"nomor rekening",
+      pic:"nama PIC", pic_hp:"telepon PIC", pic_email:"email PIC", owner:"nama owner", owner_hp:"telepon owner", owner_email:"email owner", jenis_usaha:"jenis usaha",
+      pg:"Payment Gateway", omset:"omzet", barang:"barang/jasa", karyawan:"jumlah karyawan", sv:"sales volume per bulan", funding:"funding", mdr:"MDR",
+      sv_th:"sales volume per tahun", funding_th:"funding sebesar", bm:"nama BM"};
+    const miss = Object.keys(lbl).filter(k => !o[k]).map(k => lbl[k]);
+    if (o.pg === "Lainnya" && !o.pg_lain) miss.push("nama Payment Gateway lainnya");
+    if (!o.lama_th && !o.lama_bl) miss.push("lama usaha");
+    if (miss.length) return "Lengkapi " + miss.join(", ") + ".";
+    for (const [k, n] of [["pic_email", "PIC"], ["owner_email", "owner"]]) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(o[k])) return `Email ${n} tidak valid.`;
+      if (EMAIL_UMUM.test(o[k])) return `Email ${n} wajib memakai email domain perusahaan, bukan email umum seperti Gmail atau Yahoo.`;
+    }
+    for (const [k, n] of [["pic_hp", "PIC"], ["owner_hp", "owner"]]) if (!/^\+?[\d\s-]{8,20}$/.test(o[k]) || digit(o[k]).length < 8) return `Nomor telepon ${n} tidak valid.`;
+    if (!/^\d{10,16}$/.test(digit(o.rek)) || /[^\d\s.-]/.test(o.rek)) return "Nomor rekening Mandiri harus 10 sampai 16 digit angka.";
+    if (+(o.lama_bl || 0) > 11) return "Lama usaha (bulan) diisi 0 sampai 11.";
+    if (+digit(o.omset) < 75000000) return "Jumlah omzet minimal Rp 75.000.000 per bulan.";
+    if (!(+o.karyawan >= 1)) return "Jumlah karyawan minimal 1 orang.";
+    const mdr = +o.mdr.replace(",", ".");
+    if (!/^\d+([.,]\d{1,2})?$/.test(o.mdr) || !(mdr >= 2.2 && mdr <= 2.5)) return "MDR usulan minimal 2,2% dan maksimal 2,5%.";
+    return "";
+  };
+  const go = async act => {
+    const o = read(); err.className = "ob-err"; err.textContent = "";
+    const bad = cek(o); if (bad) { err.textContent = bad; return; }
+    if (o.pg !== "Lainnya") o.pg_lain = "";
+    const bs = [...form.querySelectorAll("button")]; bs.forEach(b => b.disabled = true);
+    try {
+      if (edit && JSON.stringify(o) !== JSON.stringify(p.rek || {})) { await sb(`/rest/v1/pengajuan?id=eq.${p.id}`, {method:"PATCH", headers:{Prefer:"return=minimal"}, body:{rek:o}}); p.rek = o; }
+      err.textContent = "Menyiapkan surat…";
+      const mdr = (+o.mdr.replace(",", ".")).toString().replace(".", ",");
+      const val = Object.assign({}, o, {tanggal:tglRek(o.tgl), merchant_pl:plNm(o.merchant), pg:o.pg === "Lainnya" ? o.pg_lain : o.pg, mdr,
+        lama_th:o.lama_th || "0", lama_bl:o.lama_bl || "0", rek:digit(o.rek)});
+      rp.forEach(k => val[k] = rupiah(o[k]));
+      const d = await fillTags(await rekTemplate(), val);
+      const nm = `Surat_Rekomendasi_Cabang_${safeNm(o.merchant)}`;
+      if (act === "word") { saveBlob(d.blob, nm + ".docx"); logPj("buat surat", "Surat Rekomendasi Cabang, Download Word", p.id); err.className = "ob-err ok"; err.textContent = "File Word sudah diunduh."; }
+      else {
+        err.textContent = "Membuat PDF…";
+        const pdf = await docxToPdf(d);
+        if (act === "pakai") {
+          err.textContent = "Mengupload PDF ke pengajuan…";
+          await uploadDoc(p, "rekomendasi", 0, new File([pdf], nm + ".pdf", {type:"application/pdf"}));
+          T.dlgClose(); renderOb(); return;
+        }
+        saveBlob(pdf, nm + ".pdf"); logPj("buat surat", "Surat Rekomendasi Cabang, Download PDF", p.id); err.className = "ob-err ok"; err.textContent = "File PDF sudah diunduh.";
       }
     } catch(e){ console.error(e); err.className = "ob-err"; err.textContent = "Gagal membuat surat: " + errMsg(e); }
     bs.forEach(b => b.disabled = false);
@@ -362,10 +531,11 @@ function drawTplAdm(box){
   box.innerHTML = `<p class="note">Template di sini bisa diunduh Outbranch dari halaman pengajuan Payment Link, di dokumen yang sama. Maksimal ${MAX_MB} MB per file. Mengganti template tidak mengubah dokumen yang sudah diupload Outbranch.</p>
     <div class="tbl-wrap"><table class="pj-tbl pj-tpl"><thead><tr><th>Dokumen</th><th>Format</th><th>File template</th><th>Diupload</th><th><span class="sr">Aksi</span></th></tr></thead><tbody>
     ${TPL.map((d, i) => { const t = tplOf(d.k, d.pg);
-      return `<tr><td><b>${esc(d.l)}</b>${d.isi ? `<small class="pj-sub">Diisi otomatis dari sistem. Tandai isian titik-titik dengan komentar Word: Nama Direktur, Nama Cabang, Nama Perusahaan / PT, atau Tempat, Tanggal Bulan Tahun. Titik-titik tanpa komentar diisi nama PT.</small>` : ""}</td>
+      return `<tr><td><b>${esc(d.l)}</b>${d.k === "rekomendasi" ? `<small class="pj-sub">Diisi otomatis dari form sistem memakai template bawaan. Template yang diupload di sini diunduh Outbranch sebagai template kosong. Agar template upload juga dipakai untuk isi otomatis, tulis penanda seperti {{nomor}}, {{tanggal}}, {{merchant}}, {{pt}}, {{mdr}}, {{bm}} (daftar lengkap ada di template bawaan).</small>` : d.isi ? `<small class="pj-sub">Diisi otomatis dari sistem. Tandai isian titik-titik dengan komentar Word: Nama Direktur, Nama Cabang, Nama Perusahaan / PT, atau Tempat, Tanggal Bulan Tahun. Titik-titik tanpa komentar diisi nama PT.</small>` : ""}</td>
         <td>${esc(FMT[d.fmt].n)}</td>
         <td>${t ? `<button class="ob-link pj-tdl" data-tdl="${i}">${esc(t.nama_file || "template")}</button><small class="pj-sub">${fKB(t.ukuran)}</small>`
           : d.k === "overseas" ? `<button class="ob-link pj-tdl" data-tdl="${i}">Template bawaan sistem</button><small class="pj-sub">Surat Pernyataan Overseas dari TBR</small>`
+          : d.k === "rekomendasi" ? `<button class="ob-link pj-tdl" data-tdl="${i}">Template bawaan sistem</button><small class="pj-sub">Surat Rekomendasi Cabang dengan penanda isian</small>`
           : d.k === "foto_lokasi" ? `<span class="pj-sub">Memakai format bawaan sistem</span>` : `<span class="pj-mt bad">Belum ada</span>`}</td>
         <td>${t ? `${fT(t.uploaded_at)}${t.uploaded_by ? `<small class="pj-sub">${esc(t.uploaded_by)}</small>` : ""}` : "–"}</td>
         <td class="pj-tpl-act"><button class="btn-sm ${t ? "" : "pri"}" data-tup="${i}">${t ? "Ganti" : "Upload"}</button>${t ? `<button class="btn-sm" data-tdel="${i}">Hapus</button>` : ""}<input type="file" hidden data-tin="${i}" accept="${FMT[d.fmt].acc}"></td></tr>`; }).join("")}
@@ -374,7 +544,9 @@ function drawTplAdm(box){
   const P = $("pjTplP"); if (P) P.ontoggle = () => { AD.tplOpen = P.open; };
   box.querySelectorAll("[data-tdl]").forEach(b => b.onclick = async () => {
     const d = TPL[+b.dataset.tdl], t = tplOf(d.k, d.pg);
-    try { if (t) saveBlob(await getTpl(t.path), t.nama_file || "template"); else saveBlob(await ovDefault(), "Template_Surat_Pernyataan_Overseas.docx"); }
+    try { if (t) saveBlob(await getTpl(t.path), t.nama_file || "template");
+          else if (d.k === "rekomendasi") saveBlob(await rekDefault(), "Template_Surat_Rekomendasi_Cabang_penanda.docx");
+          else saveBlob(await ovDefault(), "Template_Surat_Pernyataan_Overseas.docx"); }
     catch(e){ say("Gagal mengunduh: " + e.message); }
   });
   box.querySelectorAll("[data-tup]").forEach(b => b.onclick = () => box.querySelector(`[data-tin="${b.dataset.tup}"]`).click());
@@ -387,7 +559,7 @@ function drawTplAdm(box){
   });
   box.querySelectorAll("[data-tdel]").forEach(b => b.onclick = async () => {
     const d = TPL[+b.dataset.tdel], t = tplOf(d.k, d.pg);
-    if (!t || !confirm(`Hapus template ${d.l} (${t.nama_file})?${d.k === "overseas" ? " Surat akan kembali memakai template bawaan sistem." : ""}`)) return;
+    if (!t || !confirm(`Hapus template ${d.l} (${t.nama_file})?${d.k === "overseas" || d.k === "rekomendasi" ? " Surat akan kembali memakai template bawaan sistem." : ""}`)) return;
     try { await sb(`/rest/v1/pj_template?kode=eq.${d.k}&pg=eq.${d.pg || ""}`, {method:"DELETE"}); await delTplFile(t.path);
           T.logAct("hapus template pengajuan", d.l); await loadTpl(true); drawTplAdm(box); say(`Template ${d.l} dihapus.`, true); }
     catch(e){ say("Gagal menghapus: " + errMsg(e)); }
@@ -398,7 +570,9 @@ async function upTpl(d, file){
   if (!f.re.test(file.name)) throw new Error(`Template ${d.l} harus berformat ${f.n}.`);
   if (!file.size) throw new Error("File kosong.");
   if (file.size > MAX_MB * 1048576) throw new Error(`Ukuran file maksimal ${MAX_MB} MB. File ini ${fKB(file.size)}.`);
-  if (d.isi) {                         // pastikan template bisa diisi otomatis
+  if (d.k === "rekomendasi") {
+    try { await fillTags(file, {}); } catch(e){ throw new Error("File Word tidak bisa dibaca sistem. Buka di Word lalu simpan ulang sebagai .docx."); }
+  } else if (d.isi) {                  // pastikan template bisa diisi otomatis
     try { await fillDocx(file, {pt:"PT Contoh", dir:"Nama Direktur", cab:"Cabang", tempat:"Denpasar", tgl:tglID("2026-12-10")}); }
     catch(e){ throw new Error("File Word tidak bisa dibaca sistem. Buka di Word lalu simpan ulang sebagai .docx."); }
   }
@@ -691,7 +865,7 @@ function drawDetail(el, p){
   wireBack(el);
   el.querySelectorAll("[data-view]").forEach(b => b.onclick = () => openPdf((p.pengajuan_dok || []).find(d => d.id === +b.dataset.view)));
   el.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => dlTpl(b.dataset.tpl, p, b));
-  el.querySelectorAll("[data-isi]").forEach(b => b.onclick = () => openOverseas(p, edit));
+  el.querySelectorAll("[data-isi]").forEach(b => b.onclick = () => b.dataset.isi === "rekomendasi" ? openRekomendasi(p, edit) : openOverseas(p, edit));
   if (!edit) return;
   el.querySelectorAll("select[data-pg]").forEach(sl => sl.onchange = async () => {
     sl.disabled = true;
@@ -743,7 +917,7 @@ function docSlot(p, s, no, edit){
   const fin = (k, u) => edit ? `<input type="file" accept="application/pdf,.pdf" data-k="${k}" data-u="${u}" hidden>` : "";
   const tpl = s.tpl ? `<button class="ob-sm tpl" data-tpl="${s.k}" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>${s.isi ? "Template kosong" : "Download template"}</button>` : "";
   const pgSel = s.pg ? `<label class="ob-pg"><span>Payment Gateway</span><select data-pg ${edit ? "" : "disabled"} aria-label="Payment Gateway"><option value="">Pilih PG</option>${Object.entries(PG).map(([k, n]) => `<option value="${k}" ${p.pg === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>` : "";
-  const isi = s.isi ? `<button class="ob-sm tpl isi" data-isi="1" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>Isi surat dari sistem</button>` : "";
+  const isi = s.isi ? `<button class="ob-sm tpl isi" data-isi="${s.k}" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>Isi surat dari sistem</button>` : "";
   const tools = s.tpl ? `<p class="ob-hint">${esc(tplHint(s))}</p><div class="ob-doc-act ob-tools">${pgSel}${isi}${tpl}</div>` : "";
   if (s.choice){
     const k = izinKode(p), ds = k ? docsOf(p, k) : [];

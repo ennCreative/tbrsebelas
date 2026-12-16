@@ -529,13 +529,14 @@ const RK_CSS = `.rk-pg{width:794px;height:1123px;box-sizing:border-box;padding:9
 font:13.33px/1.31 Calibri,Carlito,"Segoe UI",Arial,sans-serif;overflow:hidden}
 .rk-pg *{box-sizing:border-box}.rk-pg p{margin:0}.rk-pg b{font-weight:700}
 .rk-logo{position:absolute;left:520px;top:28px;width:235px;height:68px;object-fit:contain}
-.rk-pg table{border-collapse:collapse;width:100%}.rk-pg td,.rk-pg th{padding:0 6px;vertical-align:top;font-weight:400;text-align:left}
-.rk-bd td,.rk-bd th{border:1px solid #000}
+.rk-pg table{border-collapse:collapse;width:100%;font-size:inherit}
+.rk-pg td,.rk-pg th{padding:0 6px;border:0;white-space:normal;overflow-wrap:anywhere;position:static;background:none;color:inherit;font-size:inherit;cursor:auto;user-select:auto;vertical-align:top;font-weight:400;text-align:left}
+.rk-pg .rk-bd td,.rk-pg .rk-bd th{border:1px solid #000}
 .rk-num{display:flex}.rk-num>span:first-child{width:29px;padding-left:8px;flex:none;font-weight:700}
 .rk-in{padding-left:29px}.rk-j{text-align:justify}
-.rk-hd th{background:#1F3864;color:#fff;font-weight:700;text-align:center}
-.rk-ttd th{background:#002060;color:#fff;font-weight:700;text-align:center}
-.rk-ttd td{width:33.33%}.rk-c{text-align:center!important}`;
+.rk-pg .rk-hd th{background:#1F3864;color:#fff;font-weight:700;text-align:center}
+.rk-pg .rk-ttd th{background:#002060;color:#fff;font-weight:700;text-align:center}
+.rk-pg .rk-ttd td{width:33.33%}.rk-c{text-align:center!important}`;
 function rekPages(v, logo){
   const e = s => esc(s == null ? "" : String(s)), L = logo ? `<img class="rk-logo" src="${logo}" alt="">` : "";
   const row = (a, b) => `<tr><td style="width:199px">${a}</td><td>${b}</td></tr>`;

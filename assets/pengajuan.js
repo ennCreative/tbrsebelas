@@ -372,8 +372,8 @@ async function hasTags(src){
 }
 async function rekTemplate(){            // template admin dipakai bila berisi penanda; selain itu template bawaan
   await loadTpl(true); const t = tplOf("rekomendasi");
-  if (t && /\.docx$/i.test(t.path)) { const b = await getTpl(t.path); if (await hasTags(b)) return b; }
-  return rekDefault();
+  if (t && /\.docx$/i.test(t.path)) { const b = await getTpl(t.path); if (await hasTags(b)) return {b, own:true}; }
+  return {b:await rekDefault(), own:false};
 }
 async function rekBlank(){ const d = await fillTags(await rekDefault(), null); return d.blob; }
 async function fillTags(src, v){
@@ -503,12 +503,12 @@ async function openRekomendasi(p, edit){
       const val = Object.assign({}, o, {tanggal:tglRek(o.tgl), merchant_pl:plNm(o.merchant), pg:o.pg === "Lainnya" ? o.pg_lain : o.pg, mdr,
         lama_th:o.lama_th || "0", lama_bl:o.lama_bl || "0", rek:digit(o.rek)});
       rp.forEach(k => val[k] = rupiah(o[k]));
-      const d = await fillTags(await rekTemplate(), val);
+      const tp = await rekTemplate(), d = await fillTags(tp.b, val);
       const nm = `Surat_Rekomendasi_Cabang_${safeNm(o.merchant)}`;
       if (act === "word") { saveBlob(d.blob, nm + ".docx"); logPj("buat surat", "Surat Rekomendasi Cabang, Download Word", p.id); err.className = "ob-err ok"; err.textContent = "File Word sudah diunduh."; }
       else {
         err.textContent = "Membuat PDF…";
-        const pdf = await docxToPdf(d);
+        const pdf = tp.own ? await docxToPdf(d) : await rekPdf(val, tp.b);
         if (act === "pakai") {
           err.textContent = "Mengupload PDF ke pengajuan…";
           await uploadDoc(p, "rekomendasi", 0, new File([pdf], nm + ".pdf", {type:"application/pdf"}));
@@ -521,6 +521,95 @@ async function openRekomendasi(p, edit){
   };
   form.onsubmit = e => { e.preventDefault(); go("pdf"); };
   form.querySelectorAll("button[data-act]").forEach(b => b.onclick = () => go(b.dataset.act));
+}
+
+// PDF Surat Rekomendasi: digambar dari tata letak HTML yang meniru template Word (2 halaman A4), bukan dari pembaca Word,
+// supaya hasilnya sama dengan Word (jarak baris, garis tabel, logo di setiap halaman).
+const RK_CSS = `.rk-pg{width:794px;height:1123px;box-sizing:border-box;padding:96px 96px 60px;position:relative;background:#fff;color:#000;
+font:13.33px/1.31 Calibri,Carlito,"Segoe UI",Arial,sans-serif;overflow:hidden}
+.rk-pg *{box-sizing:border-box}.rk-pg p{margin:0}.rk-pg b{font-weight:700}
+.rk-logo{position:absolute;left:520px;top:28px;width:235px;height:68px;object-fit:contain}
+.rk-pg table{border-collapse:collapse;width:100%}.rk-pg td,.rk-pg th{padding:0 6px;vertical-align:top;font-weight:400;text-align:left}
+.rk-bd td,.rk-bd th{border:1px solid #000}
+.rk-num{display:flex}.rk-num>span:first-child{width:29px;padding-left:8px;flex:none;font-weight:700}
+.rk-in{padding-left:29px}.rk-j{text-align:justify}
+.rk-hd th{background:#1F3864;color:#fff;font-weight:700;text-align:center}
+.rk-ttd th{background:#002060;color:#fff;font-weight:700;text-align:center}
+.rk-ttd td{width:33.33%}.rk-c{text-align:center!important}`;
+function rekPages(v, logo){
+  const e = s => esc(s == null ? "" : String(s)), L = logo ? `<img class="rk-logo" src="${logo}" alt="">` : "";
+  const row = (a, b) => `<tr><td style="width:199px">${a}</td><td>${b}</td></tr>`;
+  const p1 = `<section class="rk-pg">${L}
+<table style="width:auto;margin-left:-6px"><tr><td style="width:80px">Nomor</td><td>: ${e(v.nomor)}</td></tr><tr><td>Tanggal</td><td>: ${e(v.tanggal)}</td></tr><tr><td>Lampiran</td><td>: -</td></tr></table>
+<div style="margin-top:18px">Kepada<br>PT Bank Mandiri (Persero) Tbk<br><b>Transaction Banking Retail Sales Group<br>Transaction Banking E-commerce<br>Menara Mandiri I Lt. 17<br>Jl. Jend Sudirman Kav 54 - 5<br>Jakarta 12190</b></div>
+<p style="margin-top:18px">Perihal : <b><u>Rekomendasi <i>Merchant E-Commerce</i> ${e(v.merchant)}</u></b></p>
+<p class="rk-j" style="margin-top:18px">Sehubungan dengan permohonan kerjasama <i>Merchant E-Commerce</i> Bank Mandiri, bersama ini kami rekomendasikan permohonan tersebut dengan data nasabah/calon merchant sebagai berikut:</p>
+<div class="rk-num" style="margin-top:10px"><span>1.</span><b>LATAR BELAKANG INFORMASI MERCHANT</b></div>
+<p class="rk-in"><b>1.1&nbsp; Data Calon <i>Merchant</i></b></p>
+<div style="margin-left:32px"><table class="rk-bd">
+${row("Nama Perusahaan", e(v.pt))}${row("Alamat/Domisili Usaha", e(v.alamat))}${row("Nama <i>Website</i>/Aplikasi", e(v.web))}${row("Nomor Rekening di Mandiri", e(v.rek))}
+${row("Nama PIC Merchant", e(v.pic))}${row("Telepon/HP", e(v.pic_hp))}${row("Email", e(v.pic_email))}${row("Nama <i>Owner</i>", e(v.owner))}${row("Telepon/HP", e(v.owner_hp))}${row("Email", e(v.owner_email))}</table></div>
+<p class="rk-in" style="margin-top:18px"><b>1.2 Informasi Usaha</b></p>
+<div style="margin-left:35px"><table class="rk-bd">
+${row("Jenis Usaha", e(v.jenis_usaha))}${row("Lama Usaha", `${e(v.lama_th)} Tahun ${e(v.lama_bl)} Bulan`)}${row("<i>Payment Gateway</i>", e(v.pg))}
+${row("Jumlah Omset", `Rp <u>${e(v.omset)},-</u>/bulan<br>Transfer : 30% Credit Card : 60% Cash : 5% Other : 5%`)}${row("Frekuensi Transaksi", "20 /bulan")}
+${row("Barang/Jasa yang dijual", e(v.barang))}${row("Model Bisnis", "Retail")}${row("Jumlah Member/ User terdaftar", "-")}${row("Jumlah Karyawan", `${e(v.karyawan)} Orang`)}
+${row("Target Market", "&nbsp;☒ Indonesia (default)&nbsp;&nbsp;&nbsp;&nbsp; ☒ Internasional")}
+${row("Fasilitas yang Diajukan", "□ Kartu Kredit dan Debit Reguler&nbsp;&nbsp;&nbsp; □ Cicilan&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; □ Pre Auth<br>&nbsp;☒ Kartu Kredit dan Debit Reguler payment link")}
+${row("Fasilitas Khusus yang Diajukan", "&nbsp;□&nbsp; Non3DS&nbsp;&nbsp;&nbsp; □&nbsp; Recurring&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; □ Direct Debit<br>Alasannya:<br>&nbsp;")}</table></div></section>`;
+  const web = ["□Terdapat Secure Socket Layer (SSL)", "□ Informasi mengenai perusahaan (Tentang Kami/About Us)",
+    "□ Informasi alamat dan contact nomor telepon/email perusahaan (Kontak Kami/ Contact Us)", "□ Persyaratan teknis/kualifikasi barang/jasa yang ditawarkan",
+    "□ Harga wajib dalam Rupiah", "□ Cara pembayaran barang/jasa<br>□ Transfer Bank&nbsp;&nbsp;&nbsp;&nbsp; □ Virtual Account&nbsp;&nbsp;&nbsp; X Kartu Kredit&nbsp;&nbsp;&nbsp; □ E-Wallet&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; □ Lainnya, sebutkan…….",
+    "□ Cara penyerahan barang/jasa", "□ Syarat dan Ketentuan (Terms and Conditions)", "□ Return, Refund, Cancellation Policy"];
+  const p2 = `<section class="rk-pg">${L}
+<p class="rk-in" style="margin-top:17px"><b>1.3 Informasi <i>Website</i></b> (mohon di <i>tickmark</i> jika sudah sesuai)</p>
+<div style="margin-left:32px"><table class="rk-bd">${web.map(t => `<tr><td style="font-size:14.67px;line-height:1.4">${t}</td></tr>`).join("")}</table></div>
+<div class="rk-num" style="margin-top:22px"><span>2.</span><b>POTENSI MERCHANT</b></div>
+<p class="rk-in"><i>Sales Volume</i> (SV) Rata-rata Rp ${e(v.sv)} per bulan. Dan <i>Funding</i> Rp ${e(v.funding)} per tahun</p>
+<div class="rk-num"><span>3.</span><b>USULAN MDR</b></div>
+<p class="rk-in rk-j">Berdasarkan pertimbangan tersebut diatas, dengan ini kami mengusulkan untuk dapat diberikan persetujuan penawaran MDR kepada merchant sebagai berikut:</p>
+<div style="margin:12px 0 0 61px;width:480px"><table class="rk-bd rk-hd" style="font-size:14.67px"><tr><th>Nama Merchant</th><th style="width:198px">MDR Usulan</th></tr>
+<tr><td>${e(v.merchant_pl)}</td><td class="rk-c">${e(v.mdr)}%</td></tr></table></div>
+<div class="rk-num" style="margin-top:22px"><span>4.</span><b>REKOMENDASI</b></div>
+<p class="rk-in rk-j">Berdasarkan potensi yang didapatkan baik berupa komitmen <i>Sales Volume</i> per tahun sebesar <b>Rp. ${e(v.sv_th)},-</b> dan <i>Funding</i> sebesar <b>Rp. ${e(v.funding_th)},-</b> dengan ini kami mohon diberikan persetujuan pengajuan aplikasi e-commerce dengan MDR ${e(v.mdr)}% kepada merchant ${e(v.merchant_pl)}.</p>
+<p class="rk-j" style="margin-top:18px">Bersama surat ini kami meyakini merchant diatas beserta kebenaran datanya. Demikian kami sampaikan untuk dapat diberikan persetujuan atas permohonan tersebut diatas, Atas bantuan dan kerjasamanya kami ucapkan terima kasih.</p>
+<table class="rk-bd rk-ttd" style="margin-top:26px;font-size:14.67px;line-height:1.55"><tr><th colspan="3">Area Denpasar</th></tr>
+<tr><td>Diusulkan oleh:</td><td>Mengetahui:</td><td>Disetujui Oleh:</td></tr>
+<tr><td class="rk-c"><b>BM</b></td><td class="rk-c"><b>ATFM</b></td><td class="rk-c"><b>AREA HEAD</b></td></tr>
+<tr><td>Tanggal:</td><td>Tanggal:</td><td>Tanggal:</td></tr><tr><td style="height:104px"></td><td></td><td></td></tr>
+<tr><td class="rk-c" style="padding:6px"><b>${e(v.bm)}</b></td><td class="rk-c" style="padding:6px"><b>Imelda</b></td><td class="rk-c" style="padding:6px"><b>Iwa Gunawan</b></td></tr>
+<tr><td style="height:30px"></td><td><b>Disposisi:</b></td><td><b>Disposisi:</b></td></tr></table></section>`;
+  return p1 + p2;
+}
+async function rekLogo(src){             // logo kop surat diambil dari gambar di template
+  try { await loadLib("jszip"); const z = await window.JSZip.loadAsync(src);
+        const f = Object.keys(z.files).find(n => /^word\/media\/.+\.(png|jpe?g)$/i.test(n));
+        return f ? URL.createObjectURL(new Blob([await z.file(f).async("uint8array")], {type:/png$/i.test(f) ? "image/png" : "image/jpeg"})) : ""; }
+  catch(e){ return ""; }
+}
+function rekFont(){
+  if (document.getElementById("rkFont")) return;
+  const l = document.createElement("link"); l.id = "rkFont"; l.rel = "stylesheet";
+  l.href = "https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400;1,700&display=swap"; document.head.appendChild(l);
+}
+async function rekPdf(v, src){
+  await Promise.all([loadLib("h2c"), loadLib("jspdf")]); rekFont();
+  const logo = await rekLogo(src), wrap = document.createElement("div");
+  wrap.className = "ov-render"; wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML = `<style>${RK_CSS}</style>${rekPages(v, logo)}`; document.body.appendChild(wrap);
+  try {
+    try { await Promise.race([Promise.all(["400", "700", "italic 400"].map(w => document.fonts.load(`${w} 14px Carlito`))), new Promise(r => setTimeout(r, 4000))]); } catch(e){}
+    await Promise.all([...wrap.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+    const pdf = new window.jspdf.jsPDF({unit:"pt", format:"a4", compress:true});
+    const pages = [...wrap.querySelectorAll(".rk-pg")];
+    for (let i = 0; i < pages.length; i++) {
+      const cv = await window.html2canvas(pages[i], {scale:2, backgroundColor:"#ffffff", logging:false, scrollX:0, scrollY:0,
+        onclone:(cd) => { const w = cd.querySelector(".ov-render"); if (w) w.style.cssText = "position:absolute;left:0;top:0;opacity:1;overflow:visible;width:auto;height:auto"; }});
+      if (i) pdf.addPage("a4", "p");
+      pdf.addImage(cv.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 595.28, 841.89);
+    }
+    return pdf.output("blob");
+  } finally { wrap.remove(); if (logo) URL.revokeObjectURL(logo); }
 }
 
 /* ---- admin: kelola template dokumen */

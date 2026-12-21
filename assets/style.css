@@ -1462,3 +1462,4 @@ body.qv-on{overflow:hidden}
 .ob-cta-2{background:#fff;border:1.5px solid var(--gold)}
 .ob-cta-off{background:#fff;border:1.5px dashed #c5ced8;color:var(--text-2);cursor:default}.ob-cta-off b{color:var(--text-2)}.ob-cta-off small{opacity:1;color:var(--text-2)}
 .ob-cta-off svg{stroke:var(--text-2);background:#eef1f5}
+.pj-seg{margin-bottom:16px}.pj-seg button{display:inline-flex;align-items:center;gap:6px}

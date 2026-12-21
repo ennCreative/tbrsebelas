@@ -25,8 +25,10 @@ const TIM = ["Endri", "Intan", "Dedy"];
 const STEP_LBL = ["Masuk", "Dicek", "Selesai cek", "Ke MTI", "MID terbit"];
 const PROD = {edc:"EDC", plink:"Payment Link"};
 const EDC_BUKA = new Date("2027-01-01T00:00:00+08:00");   // Pengajuan EDC tampil tapi terkunci sampai tanggal ini
-const edcOn = () => Date.now() >= EDC_BUKA.getTime();
-const EDC_ON = edcOn();
+const edcResmi = () => Date.now() >= EDC_BUKA.getTime();
+const edcOn = () => edcResmi() || OB.betaEdc || !!(OB.me && OB.me.penguji_edc);   // resmi, Beta EDC dibuka, atau akun penguji EDC
+const edcBeta = () => !edcResmi() && edcOn();
+const EDC_ON = edcResmi();
 const FITUR = EDC_ON ? "Pengajuan EDC & Payment Link" : "Pengajuan Payment Link";
 const PRODUK_TXT = EDC_ON ? "EDC dan Payment Link" : "Payment Link";
 const PG = {doku:"Doku", faspay:"Faspay", reddot:"Reddot", midtrans:"Midtrans"};
@@ -679,7 +681,7 @@ async function upTpl(d, file){
 }
 
 /* ================================================================== OUTBRANCH */
-const OB = {view:"home", id:null, list:[], logs:[], me:null, beta:false, busy:false, draft:{}, flt:"semua"};
+const OB = {view:"home", id:null, list:[], logs:[], me:null, beta:false, betaEdc:false, busy:false, draft:{}, flt:"semua"};
 const OB_F = {semua:["Semua", () => true], draf:["Draf", p => p.status === 0], proses:["Diproses", p => [1,2,4,5].includes(p.status)],
   perbaikan:["Perlu perbaikan", p => p.status === 3], selesai:["MID terbit", p => p.status === 6]};
 const isOb = () => { const u = T.user(); return !!u && (u.role === "outbranch" || u.role === "bm"); };     // tampilan aplikasi HP (Outbranch dan Branch Manager)
@@ -700,8 +702,8 @@ async function onStart(){
     if (Date.now() < BUKA.getTime() && !$("navPj").querySelector(".beta-tag")) $("navPj").insertAdjacentHTML("beforeend", `<span class="beta-tag">Beta</span>`); }
   obBrand();
   if (isOb()){
-    try { const r = await sb(`/rest/v1/profiles?id=eq.${T.uid()}&select=penguji,created_at`); OB.me = r && r[0] || {}; } catch(e){ OB.me = {}; }
-    OB.beta = !!(await loadBeta()).beta;
+    try { const r = await sb(`/rest/v1/profiles?id=eq.${T.uid()}&select=penguji,penguji_edc,created_at`); OB.me = r && r[0] || {}; } catch(e){ OB.me = {}; }
+    const st = await loadBeta(); OB.beta = !!st.beta; OB.betaEdc = !!st.beta_edc;
     if (T.tab() === "pjob") renderOb();
   }
 }
@@ -795,7 +797,7 @@ function drawHome(el){
     </div>
     ${tutup ? `<div class="ob-card ob-soon"><b>${esc(FITUR)} dibuka 14 Desember 2026</b><p>Mulai tanggal itu Anda bisa mengajukan ${PRODUK_TXT} dari aplikasi ini. Sementara ini, menu Cari Merchant tetap bisa dipakai.</p></div>`
       : `<button class="ob-cta" id="obNew"><span><b>Ajukan Payment Link</b><small>Isi data merchant dan upload dokumen PDF</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-      ${edcOn() ? `<button class="ob-cta ob-cta-2" id="obNewEdc"><span><b>Ajukan EDC</b><small>Isi data merchant dan upload dokumen PDF</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`
+      ${edcOn() ? `<button class="ob-cta ob-cta-2" id="obNewEdc"><span><b>Ajukan EDC${edcBeta() ? ` <span class="beta-tag">Beta</span>` : ""}</b><small>Isi data merchant dan upload dokumen PDF</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`
         : `<div class="ob-cta ob-cta-off" role="note"><span><b>Pengajuan EDC</b><small>Masih ditutup, dibuka 1 Januari 2027</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>`}`}
     <div class="ob-sec-title"><h2 class="ob-h2">Pengajuan saya <span>${list.length}</span></h2></div>
     ${list.length ? `<div class="ob-chips" role="tablist" aria-label="Saring pengajuan">${Object.entries(OB_F).map(([k, [l]]) => `<button role="tab" aria-selected="${OB.flt === k}" class="${OB.flt === k ? "on" : ""}" data-flt="${k}">${esc(l)}<span>${n(k)}</span></button>`).join("")}</div>` : ""}
@@ -870,7 +872,7 @@ function drawNew(el){
   el.innerHTML = obHead("Ajukan EDC atau Payment Link", "Langkah 1 dari 2: pilih produk dan isi data merchant", "home") + `
     <form class="ob-card ob-form" id="obForm" novalidate>
       <label for="obProd">Produk yang diajukan</label>
-      <select id="obProd" required><option value="">Pilih produk</option><option value="edc"${edc ? "" : " disabled"}>EDC${edc ? "" : " (dibuka 1 Januari 2027)"}</option><option value="plink">Payment Link</option></select>
+      <select id="obProd" required><option value="">Pilih produk</option><option value="edc"${edc ? "" : " disabled"}>EDC${edc ? (edcBeta() ? " (Beta)" : "") : " (dibuka 1 Januari 2027)"}</option><option value="plink">Payment Link</option></select>
       ${edc ? "" : `<small class="ob-hint">Pengajuan EDC masih ditutup dan dibuka 1 Januari 2027. Saat ini pilih Payment Link.</small>`}
       <div id="obJenisW" hidden><label for="obJenis">Jenis pemilik usaha</label>
         <select id="obJenis"><option value="">Pilih jenis</option><option value="perorangan">Perorangan</option><option value="badan">Badan Usaha</option></select></div>
@@ -2035,7 +2037,7 @@ async function drawSetCabang(el, judul = "SV Drop", ket = "Menu SV Drop menampil
 }
 
 /* ================================================================== ADMIN PENGAJUAN (Admin TBR, Ratu, Raja) */
-const AD = {list:[], f:"aktif", prod:"", q:"", id:null, cur:null, edits:{}, ob:[], prev:null, set:{beta:false}, mti:[], tm:null, toast:false};
+const AD = {list:[], f:"aktif", prod:"plink", q:"", id:null, cur:null, edits:{}, ob:[], prev:null, set:{beta:false}, mti:[], tm:null, toast:false};
 const isAdmPj = () => !!T.isPjAdm && T.isPjAdm();
 const isRaRa = () => { const u = T.user(); return !!u && (u.role === "raja" || u.role === "ratu"); };
 async function adminBadge(){
@@ -2066,33 +2068,63 @@ async function renderAdm(){
       sb(`/rest/v1/pengajuan?select=*,pengajuan_dok(id,kode,urut,ok,uploaded_at,reason_at,dihapus_at),profiles(nama,unit_kerja,username)&order=updated_at.desc`).then(r => r || []),
       sb(`/rest/v1/pengajuan_mti?select=id,pengajuan_id,dibaca,at&order=at.desc&limit=500`).then(r => r || []),
       loadBeta(), loadTpl(true)]);
-    AD.ob = isRaRa() ? await sb(`/rest/v1/profiles?role=eq.outbranch&select=id,username,nama,unit_kerja,status,penguji&order=nama.asc`) || [] : [];
+    AD.ob = isRaRa() ? await sb(`/rest/v1/profiles?role=eq.outbranch&select=id,username,nama,unit_kerja,status,penguji,penguji_edc&order=nama.asc`) || [] : [];
   } catch(e){ el.innerHTML = `<div class="panel"><p class="note bad">Gagal memuat: ${esc(e.message)}</p></div>`; return; }
   drawAdmList(el); adminBadge();
 }
-function drawAdmList(el){
-  const cnt = s => AD.list.filter(p => p.status === s).length;
-  const F = {aktif:"Perlu ditangani", semua:"Semua yang dikirim", 1:STAT[1].n, 2:STAT[2].n, 3:STAT[3].n, 4:STAT[4].n, 5:STAT[5].n, 6:STAT[6].n, 0:"Draf (belum dikirim)"};
-  const q = AD.q.toLowerCase();
+const PRODS = [["plink", "Pengajuan Payment Link"], ["edc", "Pengajuan EDC"]];
+function admRows(){                               // baris sesuai produk, filter status dan pencarian yang sedang aktif
+  const q = AD.q.toLowerCase(), L = AD.list.filter(p => p.produk === AD.prod);
   const unread = pid => AD.mti.filter(m => m.pengajuan_id === pid && !m.dibaca).length;
-  let rows = AD.list.filter(p => AD.f === "aktif" ? [1,2,4,5].includes(p.status) || unread(p.id) : AD.f === "semua" ? p.status > 0 : p.status === +AD.f);
-  if (AD.prod) rows = rows.filter(p => p.produk === AD.prod);
+  let rows = L.filter(p => AD.f === "aktif" ? [1,2,4,5].includes(p.status) || unread(p.id) : AD.f === "semua" ? p.status > 0 : p.status === +AD.f);
   if (q) rows = rows.filter(p => [kodePj(p), p.nama_merchant, p.kode_cabang, p.no_rek, p.mid, p.pemeriksa, p.profiles && p.profiles.nama, p.profiles && p.profiles.unit_kerja].some(x => String(x || "").toLowerCase().includes(q)));
-  const queue = AD.list.filter(p => p.status === 1).sort((a,b) => (a.status_at || "").localeCompare(b.status_at || ""));
+  return {L, rows, unread};
+}
+function admExcel(btn){                           // unduh daftar pengajuan produk aktif (sesuai filter) sebagai Excel
+  const {rows} = admRows(), X = T.xz, edc = AD.prod === "edc";
+  if (!X) { alert("Fitur unduh belum siap. Muat ulang halaman."); return; }
+  if (!rows.length) { alert("Tidak ada pengajuan untuk diunduh dengan filter ini."); return; }
+  const F = {aktif:"Perlu ditangani", semua:"Semua yang dikirim"};
+  const head = ["Kode", "Produk", ...(edc ? ["Jenis pemilik"] : []), "Nama merchant", "Kode cabang", ...(edc ? ["Izin usaha"] : ["No. rekening", "Jenis usaha sesuai NIB", "Payment Gateway"]),
+    "Pengaju", "Username", "Unit kerja", "Status", "Tim Pengecekan", "Email MTI", "MID", "Dibuat", "Dikirim", "Status diubah", "Diubah oleh", "Update terakhir", "Catatan admin"];
+  const t = v => v ? fT(v) : "";
+  const data = rows.map(p => { const pr = p.profiles || {};
+    return [kodePj(p), prodLbl(p), ...(edc ? [JENIS[p.jenis] || ""] : []), p.nama_merchant, p.kode_cabang || "",
+      ...(edc ? [p.izin === "ada" ? "Ada (NIB / SKU)" : p.izin === "tidak" ? "Tidak ada (Bapum)" : ""] : [p.no_rek || "", p.jenis_usaha || "", PG[p.pg] || ""]),
+      pr.nama || "", pr.username || "", pr.unit_kerja || "", STAT[p.status].n, p.pemeriksa || "",
+      p.email_status === "terkirim" ? "Terkirim " + fD(p.email_at) : p.email_status === "antri" ? "Dalam antrian" : p.email_status === "gagal" ? "Gagal" : "",
+      p.mid || "", t(p.created_at), t(p.submitted_at), t(p.status_at), p.reviewer_nama || "", t(p.updated_at), p.catatan || ""]; });
+  const nm = PRODS.find(x => x[0] === AD.prod)[1];
+  const ket = `Filter: ${F[AD.f] || STAT[+AD.f].n}${AD.q ? `, cari "${AD.q}"` : ""}. Diunduh ${fT(new Date().toISOString())}, ${rows.length} pengajuan.`;
+  const u8 = X.xlsx([{name:nm, freeze:3, widths:head.map((h, i) => i === 0 ? 14 : /merchant|Pengaju|Unit|Catatan|Jenis usaha/.test(h) ? 30 : 18),
+    rows:[[{v:nm + " - Transaction Banking Retail Region XI", s:1}], [{v:ket, s:5}], head.map(h => ({v:h, s:2})), ...data.map(r => r.map(v => ({v:String(v ?? ""), s:0})))]}]);
+  const d = new Date(), tg = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+  X.save(u8, `${nm.replace(/\s+/g, "_")}_${tg}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+function drawAdmList(el){
+  if (!PRODS.some(x => x[0] === AD.prod)) AD.prod = "plink";
+  const edcSeg = AD.prod === "edc";
+  const cnt = s => AD.list.filter(p => p.produk === AD.prod && p.status === s).length;
+  const F = {aktif:"Perlu ditangani", semua:"Semua yang dikirim", 1:STAT[1].n, 2:STAT[2].n, 3:STAT[3].n, 4:STAT[4].n, 5:STAT[5].n, 6:STAT[6].n, 0:"Draf (belum dikirim)"};
+  const {L, rows, unread} = admRows();
+  const queue = L.filter(p => p.status === 1).sort((a,b) => (a.status_at || "").localeCompare(b.status_at || ""));
   rows.sort((a,b) => (b.status === 1) - (a.status === 1) || (unread(b.id) > 0) - (unread(a.id) > 0) || (a.status === 1 ? (a.status_at || "").localeCompare(b.status_at || "") : b.updated_at.localeCompare(a.updated_at)));
-  const sebelum = Date.now() < BUKA.getTime(), nPeng = AD.ob.filter(x => x.penguji).length;
-  const nMasuk = cnt(1), nMti = AD.mti.filter(m => !m.dibaca).length, nGagal = AD.list.filter(p => p.email_status === "gagal").length;
-  const st = AD.set || {};
+  const sebelum = edcSeg ? !edcResmi() : Date.now() < BUKA.getTime(), nPeng = AD.ob.filter(x => edcSeg ? x.penguji_edc : x.penguji).length;
+  const ids = new Set(L.map(p => p.id));
+  const nMasuk = cnt(1), nMti = AD.mti.filter(m => !m.dibaca && ids.has(m.pengajuan_id)).length, nGagal = L.filter(p => p.email_status === "gagal").length;
+  const st = AD.set || {}, betaOn = edcSeg ? !!st.beta_edc : !!st.beta;
+  const segN = k => AD.list.filter(p => p.produk === k && ([1,2,4,5].includes(p.status) || unread(p.id))).length;
   el.innerHTML = `
+    <div class="seg pj-seg" role="tablist" aria-label="Jenis pengajuan">${PRODS.map(([k, l]) => `<button role="tab" data-prod="${k}" class="${AD.prod === k ? "on" : ""}" aria-selected="${AD.prod === k}">${l}${k === "edc" && !edcResmi() ? ` <span class="beta-tag">${st.beta_edc || AD.ob.some(o => o.penguji_edc) ? "Beta" : "Belum dibuka"}</span>` : ""}${segN(k) ? `<span class="qr-cnt">${segN(k)}</span>` : ""}</button>`).join("")}</div>
     ${nMasuk || nMti || nGagal ? `<div class="pj-alert">${nMasuk ? `<button data-f="1"><b>${nMasuk}</b> aplikasi masuk menunggu dicek</button>` : ""}${nMti ? `<button data-f="aktif"><b>${nMti}</b> balasan MTI belum dibaca</button>` : ""}${nGagal ? `<button data-f="semua" class="bad"><b>${nGagal}</b> email ke MTI gagal terkirim</button>` : ""}</div>` : ""}
     <div class="kpis pj-kpis">${[1,2,3,4,5,6].map(s => `<button class="kpi pj-k st-${STAT[s].c} ${String(AD.f) === String(s) ? "on" : ""}" data-f="${s}"><div class="lbl">${esc(STAT[s].n)}</div><div class="val">${cnt(s)}</div><div class="cmp">${s === 1 ? "antrian, terlama di atas" : s === 3 ? "menunggu perbaikan pengaju" : s === 4 ? "siap dikirim ke MTI" : s === 5 ? "menunggu MID" : "&nbsp;"}</div></button>`).join("")}</div>
     <div class="filters">
       <label>Status <select id="pjF">${Object.entries(F).map(([v,l]) => `<option value="${v}" ${String(AD.f) === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-      ${edcOn() || AD.list.some(p => p.produk === "edc") ? `<label>Produk <select id="pjP"><option value="">Semua</option><option value="edc" ${AD.prod === "edc" ? "selected" : ""}>EDC</option><option value="plink" ${AD.prod === "plink" ? "selected" : ""}>Payment Link</option></select></label>` : ""}
       <label>Cari <input type="search" id="pjQ" placeholder="Kode, merchant, MID, pengaju, cabang" value="${esc(AD.q)}"></label>
       <button class="btn-sm" id="pjReload">Muat ulang</button>
+      <button class="btn-sm pri" id="pjXls" title="Unduh daftar pengajuan sesuai filter sebagai file Excel">Download Excel</button>
     </div>
-    <div class="panel"><div class="panel-head"><h3>Waiting list pengajuan</h3><p>Klik baris untuk membuka pengajuan. Pengajuan berstatus Aplikasi Masuk otomatis menjadi Aplikasi sedang di Cek saat dibuka.</p></div>
+    <div class="panel"><div class="panel-head"><h3>Waiting list ${edcSeg ? "pengajuan EDC" : "pengajuan Payment Link"}</h3><p>Klik baris untuk membuka pengajuan. Pengajuan berstatus Aplikasi Masuk otomatis menjadi Aplikasi sedang di Cek saat dibuka.</p></div>
     ${rows.length ? `<div class="tbl-wrap full"><table class="pj-tbl"><thead><tr><th>Antrian</th><th>Kode</th><th>Dikirim</th><th>Pengaju</th><th>Produk</th><th>Merchant</th><th>Tim Pengecekan</th><th>Email MTI</th><th>MID</th><th>Status</th><th>Update terakhir</th></tr></thead><tbody>
       ${rows.map(p => { const qi = queue.indexOf(p), un = unread(p.id);
         const re = p.status === 1 && (p.pengajuan_dok || []).some(d => d.reason_at);
@@ -2104,22 +2136,23 @@ function drawAdmList(el){
           <td>${p.mid ? `<b>${esc(p.mid)}</b>` : "–"}</td>
           <td>${statHtml(p.status)}${re ? `<small class="pj-sub">kiriman ulang</small>` : ""}</td><td>${fT(p.updated_at)}</td></tr>`; }).join("")}</tbody></table></div>`
       : `<p class="note">Tidak ada pengajuan dengan filter ini.</p>`}</div>
-    <details class="panel pj-peng" id="pjTplP" ${AD.tplOpen ? "open" : ""}><summary><b>Template dokumen untuk Outbranch</b><span id="pjTplN">${TPL.filter(d => tplOf(d.k, d.pg)).length} dari ${TPL.length} template diupload</span></summary><div id="pjTpl"></div></details>
-    <details class="panel pj-peng" ${st.email_mti ? "" : "open"}><summary><b>Pengaturan email ke MTI</b><span>${st.email_mti ? `Dikirim ke ${esc(st.email_mti)}${st.email_cc ? `, cc ${esc(st.email_cc)}` : ""}` : "Alamat email MTI belum diatur"}</span></summary>
+    ${edcSeg ? "" : `<details class="panel pj-peng" id="pjTplP" ${AD.tplOpen ? "open" : ""}><summary><b>Template dokumen untuk Outbranch</b><span id="pjTplN">${TPL.filter(d => tplOf(d.k, d.pg)).length} dari ${TPL.length} template diupload</span></summary><div id="pjTpl"></div></details>`}
+    <details class="panel pj-peng" ${st.email_mti ? "" : "open"}><summary><b>Pengaturan email ke MTI</b><span id="pjMailSum">${st.email_mti ? `Dikirim ke ${esc(st.email_mti)}${st.email_cc ? `, cc ${esc(st.email_cc)}` : ""}` : "Alamat email MTI belum diatur"}</span></summary>
       <form class="pj-mail" id="pjMail"><p class="note">Email dikirim dari <b>tbr.areadenpasar145@gmail.com</b> dengan semua dokumen PDF sebagai lampiran. Balasan MTI ke email tersebut otomatis tampil di pengajuan terkait.</p>
         <label>Email MTI (penerima) <input type="email" id="pjMailTo" required value="${esc(st.email_mti || "")}" placeholder="nama@mti.co.id"></label>
         <label>CC <small>(opsional, pisahkan dengan koma)</small><input type="text" id="pjMailCc" value="${esc(st.email_cc || "")}" placeholder="atasan@bankmandiri.co.id"></label>
         <button class="btn-sm pri" type="submit">Simpan alamat email</button><span class="ob-err" id="pjMailMsg"></span></form>
     </details>
-    ${isRaRa() ? `<details class="panel pj-peng"><summary><b>Versi Beta untuk Outbranch</b><span>${sebelum ? (st.beta ? `Beta dibuka untuk ${AD.ob.filter(o => o.status === "aktif").length} akun Outbranch aktif` : `Beta ditutup, ${nPeng} akun penguji`) : "Fitur sudah resmi dibuka untuk semua Outbranch"}</span></summary>
-      ${sebelum ? `<label class="pj-beta"><input type="checkbox" id="pjBeta" ${st.beta ? "checked" : ""}><span><b>Buka Versi Beta untuk semua Outbranch terdaftar</b><small>Semua akun Outbranch yang aktif bisa mengajukan ${PRODUK_TXT} sebelum 14 Desember 2026. Akun baru ikut bisa setelah disetujui di Kelola pengguna.${st.updated_by ? ` Terakhir diubah ${esc(st.updated_by)}, ${fT(st.updated_at)}.` : ""}</small></span></label>
-      <p class="note">${st.beta ? "Centang penguji di bawah hanya berlaku bila beta ditutup." : "Beta ditutup: hanya akun yang dicentang sebagai penguji yang bisa mengajukan."}</p>` : ""}
-      ${AD.ob.length ? `<div class="pj-peng-list">${AD.ob.map(o => { const n = AD.list.filter(p => p.user_id === o.id && p.status > 0).length;
-        return `<label class="${o.status !== "aktif" ? "off" : ""}"><input type="checkbox" data-peng="${o.id}" ${o.penguji ? "checked" : ""} ${sebelum ? "" : "disabled"}><span><b>${esc(o.nama)}</b><small>${esc(o.username)}${o.unit_kerja ? ", " + esc(o.unit_kerja) : ""}${o.status !== "aktif" ? `, ${esc(o.status)}` : ""}, ${n} pengajuan dikirim${o.penguji ? ", penguji" : ""}</small></span></label>`; }).join("")}</div>` : `<p class="note">Belum ada akun berperan Outbranch.</p>`}
+    ${isRaRa() ? `<details class="panel pj-peng"><summary><b>Versi Beta ${edcSeg ? "Pengajuan EDC" : "Pengajuan Payment Link"} untuk Outbranch</b><span>${sebelum ? (betaOn ? `Beta dibuka untuk ${AD.ob.filter(o => o.status === "aktif").length} akun Outbranch aktif` : `Beta ditutup, ${nPeng} akun penguji`) : "Fitur sudah resmi dibuka untuk semua Outbranch"}</span></summary>
+      ${sebelum ? `<label class="pj-beta"><input type="checkbox" id="pjBeta" ${betaOn ? "checked" : ""}><span><b>Buka Versi Beta ${edcSeg ? "EDC " : ""}untuk semua Outbranch terdaftar</b><small>Semua akun Outbranch yang aktif bisa mengajukan ${edcSeg ? "EDC sebelum 1 Januari 2027" : `${PRODUK_TXT} sebelum 14 Desember 2026`}. Akun baru ikut bisa setelah disetujui di Kelola pengguna.${edcSeg ? (st.beta_edc_by ? ` Terakhir diubah ${esc(st.beta_edc_by)}, ${fT(st.beta_edc_at)}.` : "") : st.updated_by ? ` Terakhir diubah ${esc(st.updated_by)}, ${fT(st.updated_at)}.` : ""}</small></span></label>
+      <p class="note">${betaOn ? "Centang penguji di bawah hanya berlaku bila beta ditutup." : "Beta ditutup: hanya akun yang dicentang sebagai penguji yang bisa mengajukan."}</p>` : ""}
+      ${AD.ob.length ? `<div class="pj-peng-list">${AD.ob.map(o => { const n = L.filter(p => p.user_id === o.id && p.status > 0).length, pg = edcSeg ? o.penguji_edc : o.penguji;
+        return `<label class="${o.status !== "aktif" ? "off" : ""}"><input type="checkbox" data-peng="${o.id}" ${pg ? "checked" : ""} ${sebelum ? "" : "disabled"}><span><b>${esc(o.nama)}</b><small>${esc(o.username)}${o.unit_kerja ? ", " + esc(o.unit_kerja) : ""}${o.status !== "aktif" ? `, ${esc(o.status)}` : ""}, ${n} pengajuan dikirim${pg ? ", penguji" : ""}</small></span></label>`; }).join("")}</div>` : `<p class="note">Belum ada akun berperan Outbranch.</p>`}
     </details>` : ""}`;
   el.querySelectorAll(".pj-k, .pj-alert [data-f]").forEach(b => b.onclick = () => { AD.f = b.classList.contains("pj-k") && String(AD.f) === b.dataset.f ? "aktif" : b.dataset.f; drawAdmList(el); });
   $("pjF").onchange = e => { AD.f = e.target.value; drawAdmList(el); };
-  if ($("pjP")) $("pjP").onchange = e => { AD.prod = e.target.value; drawAdmList(el); };
+  el.querySelectorAll("[data-prod]").forEach(b => b.onclick = () => { if (AD.prod !== b.dataset.prod) { AD.prod = b.dataset.prod; AD.f = "aktif"; drawAdmList(el); } });
+  $("pjXls").onclick = () => admExcel($("pjXls"));
   drawTplAdm($("pjTpl"));
   let t; $("pjQ").oninput = e => { clearTimeout(t); t = setTimeout(() => { AD.q = e.target.value; drawAdmList(el); const i = $("pjQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
   $("pjReload").onclick = renderAdm;
@@ -2129,20 +2162,21 @@ function drawAdmList(el){
     e.preventDefault(); const m = $("pjMailMsg"); m.className = "ob-err"; m.textContent = "Menyimpan…";
     try { await sb("/rest/v1/rpc/pj_set_email", {method:"POST", body:{ke:$("pjMailTo").value, cc:$("pjMailCc").value}});
           T.logAct("atur email MTI", $("pjMailTo").value); AD.set = await loadBeta(); m.className = "ob-err ok"; m.textContent = "Tersimpan.";
-          el.querySelector(".pj-peng summary span").textContent = `Dikirim ke ${AD.set.email_mti}${AD.set.email_cc ? `, cc ${AD.set.email_cc}` : ""}`; }
+          $("pjMailSum").textContent = `Dikirim ke ${AD.set.email_mti}${AD.set.email_cc ? `, cc ${AD.set.email_cc}` : ""}`; }
     catch(err){ m.textContent = "Gagal menyimpan: " + errMsg(err); }
   };
   if ($("pjBeta")) $("pjBeta").onchange = async e => {
     const c = e.target, val = c.checked;
-    if (!confirm(val ? "Buka Versi Beta untuk semua akun Outbranch yang aktif?" : "Tutup Versi Beta? Outbranch yang bukan penguji tidak bisa membuat atau mengubah pengajuan sampai 14 Desember 2026.")) { c.checked = !val; return; }
+    if (!confirm(edcSeg ? (val ? "Buka Versi Beta Pengajuan EDC untuk semua akun Outbranch yang aktif?" : "Tutup Versi Beta EDC? Outbranch yang bukan penguji EDC tidak bisa membuat pengajuan EDC baru sampai 1 Januari 2027.")
+      : (val ? "Buka Versi Beta untuk semua akun Outbranch yang aktif?" : "Tutup Versi Beta? Outbranch yang bukan penguji tidak bisa membuat atau mengubah pengajuan sampai 14 Desember 2026."))) { c.checked = !val; return; }
     c.disabled = true;
-    try { await sb("/rest/v1/rpc/raja_set_beta", {method:"POST", body:{val}}); T.logAct("atur beta pengajuan", val ? "dibuka" : "ditutup"); renderAdm(); }
+    try { await sb(edcSeg ? "/rest/v1/rpc/raja_set_beta_edc" : "/rest/v1/rpc/raja_set_beta", {method:"POST", body:{val}}); T.logAct(edcSeg ? "atur beta pengajuan EDC" : "atur beta pengajuan", val ? "dibuka" : "ditutup"); renderAdm(); }
     catch(err){ alert("Gagal menyimpan: " + err.message); c.checked = !val; c.disabled = false; }
   };
   el.querySelectorAll("[data-peng]").forEach(c => c.onchange = async () => {
     c.disabled = true;
-    try { await sb("/rest/v1/rpc/raja_set_penguji", {method:"POST", body:{uid:c.dataset.peng, val:c.checked}});
-          const o = AD.ob.find(x => x.id === c.dataset.peng); o.penguji = c.checked; T.logAct("atur penguji pengajuan", `${o.username}: ${c.checked ? "ya" : "tidak"}`); }
+    try { await sb(edcSeg ? "/rest/v1/rpc/raja_set_penguji_edc" : "/rest/v1/rpc/raja_set_penguji", {method:"POST", body:{uid:c.dataset.peng, val:c.checked}});
+          const o = AD.ob.find(x => x.id === c.dataset.peng); o[edcSeg ? "penguji_edc" : "penguji"] = c.checked; T.logAct(edcSeg ? "atur penguji pengajuan EDC" : "atur penguji pengajuan", `${o.username}: ${c.checked ? "ya" : "tidak"}`); }
     catch(e){ alert("Gagal menyimpan: " + e.message); c.checked = !c.checked; }
     c.disabled = false;
     drawAdmList(el);

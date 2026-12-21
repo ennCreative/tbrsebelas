@@ -3360,7 +3360,7 @@ document.querySelectorAll(".ao-seg [data-go]").forEach(b => b.addEventListener("
 
 const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, pjob:() => window.PJ && window.PJ.renderOb(), qris:() => window.PJ && window.PJ.renderQris && window.PJ.renderQris(), pengajuan:() => window.PJ && window.PJ.renderAdm(), wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, cif:renderCif, kopra:renderKopra, giro:renderGiro, meja:renderMeja, aktob:renderAktOb, reason:renderReason, upload:renderUpload, log:renderLog};
 let TAB = "ringkasan";
-const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", cif:"Akuisisi New CIF 3P + I", kopra:"Dashboard USAK Kopra", giro:"Dashboard Giro New CIF", meja:"Meja Kerja", aktob:"Aktivitas Outbranch", qris:"Aktivitas Outbranch", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan Payment Link", pengajuan:"Pengajuan Payment Link"};
+const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", cif:"Akuisisi New CIF 3P + I", kopra:"Dashboard USAK Kopra", giro:"Dashboard Giro New CIF", meja:"Meja Kerja", aktob:"Aktivitas Outbranch", qris:"Aktivitas Outbranch", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan Payment Link", pengajuan:"Pengajuan"};
 const PARENT = {duta:"ringkasan", usak:"lvm", reason:"aktob", qris:"aktob"};        // halaman turunan: tidak punya menu sendiri
 function subTitle(){
   if (USER && USER.atf) return TAB === "upload" ? "Khusus Admin ATF. Upload file Akuisisi New CIF, Dashboard USAK Kopra, atau Dashboard Giro New CIF terbaru; data diolah otomatis lalu terupdate untuk Pengguna ATF."
@@ -3377,7 +3377,7 @@ function subTitle(){
     cabang:`ATM ${BLN[D.atm.last]}, EDC minggu ${D.edc.week}, Livin' Merchant ${d} ${BLN[m-1]} ${y}`,
     merchant: USER.lim ? `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya` : `Cari merchant e-Channel, Livin' Merchant, atau mesin ATM, lalu lihat performance lengkapnya`,
     users:`Setujui pendaftaran, atur akses area, dan nonaktifkan akun`,
-    pengajuan: "Admin TBR, Admin Ratu, Admin Raja. Antrian pengajuan Payment Link dari Outbranch: periksa dokumen bersama Tim Pengecekan, kirim ke MTI lewat email, lalu isi MID.",
+    pengajuan: "Admin TBR, Admin Ratu, Admin Raja. Antrian pengajuan Payment Link dan EDC dari Outbranch, dipisah per menu: periksa dokumen bersama Tim Pengecekan, kirim ke MTI lewat email, lalu isi MID.",
     cif: D.cif ? `Monitoring akuisisi New CIF Tabungan All Segmen 3P + I, Region XI, posisi ${D.cif.posisi}. Data unit ATF.` : "",
     kopra: D.kopra ? `Monitoring UREG dan USAK Kopra TB SVI Region XI, posisi ${D.kopra.posisi} (YtD). Data unit ATF.` : "",
     giro: D.giro ? `Monitoring akuisisi Giro New CIF Region XI (source TBW Group), posisi ${D.giro.posisi}. Data unit ATF.` : "",
@@ -3778,7 +3778,7 @@ function kelOpen(kind, i){                 // buka performance lengkap di Cari M
   setTimeout(() => { const d = $("msDetail"); if (d && d.innerHTML) d.scrollIntoView({block:"start"}); }, 400);
 }
 // jembatan untuk assets/pengajuan.js (fitur Pengajuan Payment Link)
-window.TBR = {$, esc, sb, avatarHtml, goTab, logAct, dlgOpen, dlgClose, AuthErr, isPjAdm, wpr:() => loadBox("wpr"),
+window.TBR = {$, esc, sb, avatarHtml, goTab, logAct, dlgOpen, dlgClose, AuthErr, isPjAdm, xz:XZ, wpr:() => loadBox("wpr"),
   user:() => USER, tab:() => TAB, token:() => SESSION && SESSION.access_token, uid:() => SESSION && SESSION.user && SESSION.user.id,
   refresh:() => refreshSession(SESSION.refresh_token), base:SBU, key:CFG.supabaseAnonKey,
   // menu SV Drop Outbranch: merchant cabang sendiri + reason

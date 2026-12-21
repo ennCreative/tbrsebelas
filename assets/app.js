@@ -1859,7 +1859,7 @@ function renderMeja(){
     ["Salin teks update data", "Posisi data semua dashboard, siap kirim ke WhatsApp", (b) => { copyText(updateDataText(), b.querySelector("b")); logAct("salin", "Copy update data"); }],
     ["Presentasi semua dashboard", "Susun slide Overview sampai Weekly Report, unduh PDF", () => { goTab("ringkasan"); setTimeout(() => $("pvBtn").click(), 300); }],
     ["Update data", "Upload file Excel terbaru", () => goTab("upload")],
-    ...(isRaja() ? [["Aktivitas Outbranch", "Kunjungan, Pin Point merchant, dan Reason SV Drop", () => goTab("aktob")]] : []),
+    ...(isRaja() ? [["Aktivitas Outbranch", "Kunjungan, Pin Point merchant, dan Reason SV Drop", () => goTab("aktob")], ["Permintaan QR", "QR dari menu Add QRIS Outbranch dan Branch Manager", () => goTab("qris")]] : []),
     ["Pencarian merchant", "Cari merchant e-Channel, Livin' Merchant, ATM", () => goTab("merchant")],
     ["Kelola pengguna", "Setujui pendaftaran dan atur akses", () => goTab("users")],
     ["Log aktivitas", "Siapa membuka dashboard dan apa yang diunduh", () => goTab("log")]];
@@ -3353,10 +3353,10 @@ $("aoReload").addEventListener("click", async () => { const b = $("aoReload"); b
 $("aoXls").addEventListener("click", aoExcel);
 document.querySelectorAll(".ao-seg [data-go]").forEach(b => b.addEventListener("click", () => goTab(b.dataset.go)));
 
-const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, pjob:() => window.PJ && window.PJ.renderOb(), pengajuan:() => window.PJ && window.PJ.renderAdm(), wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, cif:renderCif, kopra:renderKopra, giro:renderGiro, meja:renderMeja, aktob:renderAktOb, reason:renderReason, upload:renderUpload, log:renderLog};
+const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, pjob:() => window.PJ && window.PJ.renderOb(), qris:() => window.PJ && window.PJ.renderQris && window.PJ.renderQris(), pengajuan:() => window.PJ && window.PJ.renderAdm(), wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, cif:renderCif, kopra:renderKopra, giro:renderGiro, meja:renderMeja, aktob:renderAktOb, reason:renderReason, upload:renderUpload, log:renderLog};
 let TAB = "ringkasan";
-const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", cif:"Akuisisi New CIF 3P + I", kopra:"Dashboard USAK Kopra", giro:"Dashboard Giro New CIF", meja:"Meja Kerja", aktob:"Aktivitas Outbranch", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan Payment Link", pengajuan:"Pengajuan Payment Link"};
-const PARENT = {duta:"ringkasan", usak:"lvm", reason:"aktob"};        // halaman turunan: tidak punya menu sendiri
+const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", cif:"Akuisisi New CIF 3P + I", kopra:"Dashboard USAK Kopra", giro:"Dashboard Giro New CIF", meja:"Meja Kerja", aktob:"Aktivitas Outbranch", qris:"Aktivitas Outbranch", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan Payment Link", pengajuan:"Pengajuan Payment Link"};
+const PARENT = {duta:"ringkasan", usak:"lvm", reason:"aktob", qris:"aktob"};        // halaman turunan: tidak punya menu sendiri
 function subTitle(){
   if (USER && USER.atf) return TAB === "upload" ? "Khusus Admin ATF. Upload file Akuisisi New CIF, Dashboard USAK Kopra, atau Dashboard Giro New CIF terbaru; data diolah otomatis lalu terupdate untuk Pengguna ATF."
     : TAB === "kopra" ? (D.kopra ? `Monitoring UREG dan USAK Kopra TB SVI Region XI, posisi ${D.kopra.posisi} (YtD). Data unit ATF.` : "")
@@ -3380,6 +3380,7 @@ function subTitle(){
     log: "Khusus admin. Siapa membuka dashboard, halaman apa, dan file apa yang diunduh. Waktu dalam WITA.",
     upload: USER && USER.atf ? "Khusus Admin ATF. Upload file Akuisisi New CIF terbaru; data diolah otomatis lalu terupdate untuk Pengguna ATF." : "Upload file Excel terbaru sesuai unit Anda; data diolah otomatis lalu dashboard terupdate untuk pengguna unit tersebut.",
     aktob: "Khusus Admin Raja. Kunjungan Outbranch ke merchant kelolaan dan titik lokasi merchant (Pin Point) dari menu Kelolaan.",
+    qris: "Khusus Admin Raja. Permintaan QR dari menu Add QRIS Outbranch dan Branch Manager. Upload atau tempel gambar QR, lalu QR muncul di Kelolaan cabang pengaju.",
     reason: `Khusus Admin Raja. Alasan penurunan sales volume merchant e-Channel, diisi oleh tim cabang. Pembanding: Top 20 SV drop per cabang, YTD W${D.edc.week} ${D.edc.year}`,
     duta: D.duta ? `Region XI Bali & Nusra, posisi ${D.duta.asof}${D.duta.since?`, dihitung sejak ${D.duta.since}`:""}` : "",
     usak: D.usak ? `Akuisisi Livin' Merchant oleh pegawai${D.usak.period?`, ${D.usak.period}`:""}${D.usak.asof && !D.usak.period.endsWith(D.usak.asof)?`, posisi USAK ${D.usak.asof}`:""}` : "",
@@ -3398,9 +3399,9 @@ function renderTab(){
 function goTab(t){
   if (USER.lim && !(["outbranch","bm"].includes(USER.role) && t === "pjob")) t = "merchant";
   if (USER.atf && !(ATF_TABS.includes(t) || (t === "upload" && isAtf()))) t = atfHome();
-  if ((t === "aktob" || t === "reason") && !isRaja()) t = "ringkasan";
+  if ((t === "aktob" || t === "reason" || t === "qris") && !isRaja()) t = "ringkasan";
   TAB = t; document.body.dataset.tab = t;
-  $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja" || t === "pengajuan" || t === "pjob" || ATF_TABS.includes(t);
+  $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja" || t === "pengajuan" || t === "pjob" || t === "qris" || ATF_TABS.includes(t);
   const navT = document.querySelector(`#tabs button[data-tab="${t}"]`) ? t : (PARENT[t] || t);
   document.querySelectorAll("#tabs button[data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab===navT));
   if (["duta","usak","senator","akuisisi","klik"].includes(t)) setWeekly(true);
@@ -3410,7 +3411,7 @@ function goTab(t){
 }
 // ===== Presentasi (slide 16:9) dan PDF =====
 const PV = {busy:false, i:0, n:0};
-const PV_SKIP = ["merchant","users","upload","log","meja","pengajuan","pjob","aktob"];
+const PV_SKIP = ["merchant","users","upload","log","meja","pengajuan","pjob","aktob","qris"];
 const PV_ALL = ["ringkasan","edc","atm","lvm","cabang","reason","wpr","duta","usak","senator","akuisisi","klik"];
 function pvAvail(t){
   if (t === "reason") return isRaja();
@@ -3755,6 +3756,14 @@ function kelLvm(kc){
     al:(m.al && m.al[i]) || "", kab:c(m.kab,i), reg:m.d[i] || "", usak:!!m.u[i], sv:m.svy[i] || 0, fq:m.fqy[i] || 0, fb:m.fby[i] || 0, svm:m.svm[i] || 0, fqm:m.fqm[i] || 0});
   return {list:out, asof:m.asof};
 }
+function kelFind(q){                       // Add QRIS: cari MID di semua cabang (e-Channel dan Livin' Merchant)
+  const key = v => String(v == null ? "" : v).replace(/[^0-9A-Za-z]/g, "").toUpperCase(), k = key(q), out = [];
+  if (!k) return out;
+  const me = BOX.merchant, ml = BOX.lvm;
+  if (me) for (let i = 0; i < me.n; i++) if (key(midTxt(me, i)) === k) { const c = me.c[i]; const x = (kelEdc(c) || {list:[]}).list.find(r => r.i === i); if (x) out.push(Object.assign({k:"edc", kc:c}, x)); }
+  if (ml) for (let i = 0; i < ml.n; i++) if (key(ml.mid[i]) === k || key(ml.mid2[i]) === k) { const c = ml.c[i]; const x = (kelLvm(c) || {list:[]}).list.find(r => r.i === i); if (x) out.push(Object.assign({k:"lvm", kc:c}, x)); }
+  return out;
+}
 function kelOpen(kind, i){                 // buka performance lengkap di Cari Merchant
   const m = BOX[MS_MODES[kind].box]; if (!m) return;
   MS.mode = kind; MS.page = 0; MS.sel = {kind, i}; msModes();
@@ -3771,5 +3780,5 @@ window.TBR = {$, esc, sb, avatarHtml, goTab, logAct, dlgOpen, dlgClose, AuthErr,
   drop:{load:force => Promise.all([loadBox("merchant"), loadReasons(force)]), targets:dropTargets, reasonsFor, rsDate, rsTime, RS_KAT,
     box:() => BOX.merchant, form:(info, edit) => openReasonForm(info, edit), hook:fn => { REASON_HOOK = fn; },
     fC, fP, fRp, fN, edcTag, bn:c => bn(c), cabang:() => suCabangList(), cabangOptions, title},
-  kelola:{load:k => loadBox(k === "lvm" ? "lvm" : "merchant"), edc:kelEdc, lvm:kelLvm, open:kelOpen}};
+  kelola:{load:k => loadBox(k === "lvm" ? "lvm" : "merchant"), edc:kelEdc, lvm:kelLvm, open:kelOpen, find:kelFind}};
 })();

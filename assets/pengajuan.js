@@ -1,4 +1,4 @@
-/* Pengajuan Payment Link (Pengajuan EDC disembunyikan sementara, lihat EDC_ON)
+/* Pengajuan Payment Link dan EDC (Pengajuan EDC tampil terkunci sampai 1 Januari 2027, lihat EDC_BUKA)
  * Outbranch: mengisi data, mengunduh template dokumen, mengisi Surat Pernyataan Overseas dari sistem,
  * mengupload dokumen PDF, mengirim, dan memantau status. Admin mengupload template dokumen.
  * Admin TBR, Admin Ratu, Admin Raja: antrian pengajuan, Tim Pengecekan, pemeriksaan per dokumen, kirim email ke MTI,
@@ -24,7 +24,9 @@ const STAT = [
 const TIM = ["Endri", "Intan", "Dedy"];
 const STEP_LBL = ["Masuk", "Dicek", "Selesai cek", "Ke MTI", "MID terbit"];
 const PROD = {edc:"EDC", plink:"Payment Link"};
-const EDC_ON = false;                 // Pengajuan EDC disembunyikan sementara. Ubah ke true untuk membukanya lagi.
+const EDC_BUKA = new Date("2027-01-01T00:00:00+08:00");   // Pengajuan EDC tampil tapi terkunci sampai tanggal ini
+const edcOn = () => Date.now() >= EDC_BUKA.getTime();
+const EDC_ON = edcOn();
 const FITUR = EDC_ON ? "Pengajuan EDC & Payment Link" : "Pengajuan Payment Link";
 const PRODUK_TXT = EDC_ON ? "EDC dan Payment Link" : "Payment Link";
 const PG = {doku:"Doku", faspay:"Faspay", reddot:"Reddot", midtrans:"Midtrans"};
@@ -792,14 +794,17 @@ function drawHome(el){
       <button data-flt="selesai" class="${n("selesai") ? "good" : ""}"><b>${n("selesai")}</b><span>MID terbit</span></button>
     </div>
     ${tutup ? `<div class="ob-card ob-soon"><b>${esc(FITUR)} dibuka 14 Desember 2026</b><p>Mulai tanggal itu Anda bisa mengajukan ${PRODUK_TXT} dari aplikasi ini. Sementara ini, menu Cari Merchant tetap bisa dipakai.</p></div>`
-      : `<button class="ob-cta" id="obNew"><span><b>Ajukan ${EDC_ON ? "EDC atau Payment Link" : "Payment Link"}</b><small>Isi data merchant dan upload dokumen PDF</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`}
+      : `<button class="ob-cta" id="obNew"><span><b>Ajukan Payment Link</b><small>Isi data merchant dan upload dokumen PDF</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      ${edcOn() ? `<button class="ob-cta ob-cta-2" id="obNewEdc"><span><b>Ajukan EDC</b><small>Isi data merchant dan upload dokumen PDF</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`
+        : `<div class="ob-cta ob-cta-off" role="note"><span><b>Pengajuan EDC</b><small>Masih ditutup, dibuka 1 Januari 2027</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>`}`}
     <div class="ob-sec-title"><h2 class="ob-h2">Pengajuan saya <span>${list.length}</span></h2></div>
     ${list.length ? `<div class="ob-chips" role="tablist" aria-label="Saring pengajuan">${Object.entries(OB_F).map(([k, [l]]) => `<button role="tab" aria-selected="${OB.flt === k}" class="${OB.flt === k ? "on" : ""}" data-flt="${k}">${esc(l)}<span>${n(k)}</span></button>`).join("")}</div>` : ""}
     ${rows.length ? `<div class="ob-list">${rows.map(p => p.status === 0 ? `<div class="ob-pj-w">${cardPj(p)}<button class="ob-pj-del" data-del="${p.id}" aria-label="Hapus draf ${esc(kodePj(p))}" title="Hapus draf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>` : cardPj(p)).join("")}</div>`
       : `<div class="ob-empty"><p>${list.length ? "Tidak ada pengajuan di kelompok ini." : `Belum ada pengajuan.${tutup ? "" : " Ketuk <b>Ajukan</b> di menu bawah untuk membuat pengajuan pertama."}`}</p></div>`}
     <h2 class="ob-h2">Aktivitas terakhir</h2>
     ${OB.logs.length ? `<ol class="ob-tl">${OB.logs.slice(0, 8).map(l => tlItem(l)).join("")}</ol>` : `<div class="ob-empty"><p>Belum ada aktivitas.</p></div>`}`;
-  if ($("obNew")) $("obNew").onclick = () => { OB.draft = {}; obGo("new"); };
+  if ($("obNew")) $("obNew").onclick = () => { OB.draft = {produk:"plink"}; obGo("new"); };
+  if ($("obNewEdc")) $("obNewEdc").onclick = () => { OB.draft = {produk:"edc"}; obGo("new"); };
   if ($("obAtt")) $("obAtt").onclick = () => { OB.kv = "att"; OB.kq = ""; OB.kn = KEL_PER; obGo("kelola"); };
   el.querySelectorAll("[data-pj]").forEach(b => b.onclick = () => obGo("detail", +b.dataset.pj));
   el.querySelectorAll("[data-del]").forEach(b => b.onclick = async e => { e.stopPropagation(); const p = list.find(x => x.id === +b.dataset.del); if (p && await hapusDraf(p)) drawHome(el); });
@@ -860,11 +865,13 @@ function tlItem(l, inDetail){
 function drawNew(el){
   if (!buka()) { el.innerHTML = obHead("Ajukan", "") + `<div class="ob-card ob-soon"><b>Dibuka 14 Desember 2026</b><p>${esc(FITUR)} belum bisa dibuat sebelum tanggal tersebut.</p></div>`; return; }
   const d = OB.draft;
-  el.innerHTML = obHead(EDC_ON ? "Ajukan EDC atau Payment Link" : "Ajukan Payment Link", EDC_ON ? "Langkah 1 dari 2: pilih produk dan isi data merchant" : "Langkah 1 dari 2: isi data merchant", "home") + `
+  const edc = edcOn();
+  if (!edc && d.produk === "edc") d.produk = "";
+  el.innerHTML = obHead("Ajukan EDC atau Payment Link", "Langkah 1 dari 2: pilih produk dan isi data merchant", "home") + `
     <form class="ob-card ob-form" id="obForm" novalidate>
-      ${EDC_ON ? `<label for="obProd">Produk yang diajukan</label>
-      <select id="obProd" required><option value="">Pilih produk</option><option value="edc">EDC</option><option value="plink">Payment Link</option></select>`
-      : `<input type="hidden" id="obProd" value="plink">`}
+      <label for="obProd">Produk yang diajukan</label>
+      <select id="obProd" required><option value="">Pilih produk</option><option value="edc"${edc ? "" : " disabled"}>EDC${edc ? "" : " (dibuka 1 Januari 2027)"}</option><option value="plink">Payment Link</option></select>
+      ${edc ? "" : `<small class="ob-hint">Pengajuan EDC masih ditutup dan dibuka 1 Januari 2027. Saat ini pilih Payment Link.</small>`}
       <div id="obJenisW" hidden><label for="obJenis">Jenis pemilik usaha</label>
         <select id="obJenis"><option value="">Pilih jenis</option><option value="perorangan">Perorangan</option><option value="badan">Badan Usaha</option></select></div>
       <div id="obFields"></div>
@@ -872,7 +879,7 @@ function drawNew(el){
       <button class="ob-btn pri" id="obNext" type="submit" disabled>Lanjut ke upload dokumen</button>
     </form>
     <div class="ob-card ob-docs-pre" id="obPre" hidden></div>`;
-  $("obProd").value = EDC_ON ? d.produk || "" : "plink"; $("obJenis").value = d.jenis || "";
+  $("obProd").value = d.produk || ""; $("obJenis").value = d.jenis || "";
   const fields = () => {
     const p = $("obProd").value, j = $("obJenis").value;
     d.produk = p; d.jenis = j;
@@ -894,7 +901,7 @@ function drawNew(el){
   };
   const check = () => {
     const p = $("obProd").value, v = id => ($(id) && $(id).value.trim()) || "";
-    const ok = p && (p !== "edc" || $("obJenis").value) && v("obNama").length >= 2 && v("obCab") && (p !== "plink" || (/^\d{6,20}$/.test(v("obRek")) && v("obUsaha")));
+    const ok = p && (p !== "edc" || (edcOn() && $("obJenis").value)) && v("obNama").length >= 2 && v("obCab") && (p !== "plink" || (/^\d{6,20}$/.test(v("obRek")) && v("obUsaha")));
     $("obNext").disabled = !ok;
   };
   $("obProd").onchange = fields; $("obJenis").onchange = fields; fields();
@@ -2081,7 +2088,7 @@ function drawAdmList(el){
     <div class="kpis pj-kpis">${[1,2,3,4,5,6].map(s => `<button class="kpi pj-k st-${STAT[s].c} ${String(AD.f) === String(s) ? "on" : ""}" data-f="${s}"><div class="lbl">${esc(STAT[s].n)}</div><div class="val">${cnt(s)}</div><div class="cmp">${s === 1 ? "antrian, terlama di atas" : s === 3 ? "menunggu perbaikan pengaju" : s === 4 ? "siap dikirim ke MTI" : s === 5 ? "menunggu MID" : "&nbsp;"}</div></button>`).join("")}</div>
     <div class="filters">
       <label>Status <select id="pjF">${Object.entries(F).map(([v,l]) => `<option value="${v}" ${String(AD.f) === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-      ${EDC_ON || AD.list.some(p => p.produk === "edc") ? `<label>Produk <select id="pjP"><option value="">Semua</option><option value="edc" ${AD.prod === "edc" ? "selected" : ""}>EDC</option><option value="plink" ${AD.prod === "plink" ? "selected" : ""}>Payment Link</option></select></label>` : ""}
+      ${edcOn() || AD.list.some(p => p.produk === "edc") ? `<label>Produk <select id="pjP"><option value="">Semua</option><option value="edc" ${AD.prod === "edc" ? "selected" : ""}>EDC</option><option value="plink" ${AD.prod === "plink" ? "selected" : ""}>Payment Link</option></select></label>` : ""}
       <label>Cari <input type="search" id="pjQ" placeholder="Kode, merchant, MID, pengaju, cabang" value="${esc(AD.q)}"></label>
       <button class="btn-sm" id="pjReload">Muat ulang</button>
     </div>

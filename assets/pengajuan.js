@@ -1291,12 +1291,14 @@ async function drawQrMerchant(k, x){             // bagian QRIS di detail mercha
   const keys = [x.mid, x.mid2].map(qrKey).filter(Boolean);
   const rows = (await loadQr()).filter(r => keys.includes(qrKey(r.mid)));
   if (!$("kQr")) return;
-  const ok = rows.filter(r => r.status === 1), wait = rows.filter(r => r.status === 0);
+  const ok = rows.filter(r => r.status === 1), wait = rows.filter(r => r.status === 0), lvm = k === "lvm";
+  if (!lvm && !ok.length) { box.hidden = true; return; }     // e-Channel: tanpa Minta QR, panel hanya bila QR sudah ada
+  box.hidden = false;
   box.innerHTML = `<h3>QRIS merchant</h3>
     ${ok.length ? `<ul class="qr-list">${ok.map(r => `<li><img class="qr-th" data-qrimg="${esc(r.qr_path)}" alt="QR ${esc(r.nama_merchant)}">
         <div><b>MID ${esc(r.mid)}</b><span>Diupload ${esc(fT(r.done_at))}</span><div class="qr-acts"><button class="ob-sm" data-qrdl="${r.id}">Download QR</button></div></div></li>`).join("")}</ul>`
       : `<p class="km-last">${wait.length ? "Permintaan QR sedang diproses Admin." : "Belum ada QR untuk merchant ini."}</p>`}
-    ${keys.length && !wait.length ? `<button class="ob-btn" id="kQrMinta">${ok.length ? "Minta QR lagi" : "Minta QR"}</button>` : ""}`;
+    ${lvm && keys.length && !wait.length ? `<button class="ob-btn" id="kQrMinta">${ok.length ? "Minta QR lagi" : "Minta QR"}</button>` : ""}`;
   qrImgs(box);
   box.querySelectorAll("[data-qrdl]").forEach(b => b.onclick = () => qrDownload(ok.find(r => r.id === +b.dataset.qrdl), b));
   if ($("kQrMinta")) $("kQrMinta").onclick = () => { OB.qPre = {jenis:"mid", nilai:keys[0]}; obGo("qris"); };

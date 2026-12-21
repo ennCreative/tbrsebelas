@@ -795,7 +795,9 @@ function msSearch(){
             ["Blended YTD", x=>{ const iY = m.labels.length-3, sv = src.score(x.i); return pBl(sv ? (mv(m,"md",iY,x.i)||0)/sv : null); }, 1]];
   } else if (mode==="lvm"){
     items = hits.map(i => ({kind:"lvm", i}));
-    cols = [["Nama merchant", x=>esc(m.nm[x.i]||"–")], ["MID", x=>m.mid[x.i]||"–"], ["Cabang pengelola", x=>esc(m.c[x.i]+" - "+bn(m.c[x.i]))],
+    const PJ = window.PJ, qm = PJ && PJ.qrReady ? PJ.qrReady(() => { if (TAB === "merchant" && MS.mode === "lvm") msSearch(); }) : null;
+    const qrN = i => !qm ? 0 : [m.mid[i], m.mid2[i]].reduce((s, v) => s + (v ? qm.get(PJ.qrKey(v)) || 0 : 0), 0);
+    cols = [["Nama merchant", x=>esc(m.nm[x.i]||"–") + (qrN(x.i) ? ` <span class="qr-st qr-ok ms-qr" title="QRIS sudah diupload Admin, unduh di detail merchant">QR ada</span>` : "")], ["MID", x=>m.mid[x.i]||"–"], ["Cabang pengelola", x=>esc(m.c[x.i]+" - "+bn(m.c[x.i]))],
             ["Grading", x=>esc(cv(m.g,x.i))], ["Alamat", x=>`<span class="addr" title="${esc(m.al?m.al[x.i]:"")}">${esc(m.al?m.al[x.i]:""||"–")}</span>`], ["SV YTD", x=>fC(m.svy[x.i]), 1],
             ["Blended YTD", x=>pBl(m.svy[x.i] ? m.fby[x.i]/m.svy[x.i] : null), 1]];
   } else {
@@ -931,6 +933,9 @@ function lvmDetail(i){
       <div class="panel"><div class="panel-head"><h3>Avg balance tabungan</h3><p>${lyM}, ${prevM}, dan ${curM}</p></div><div class="chart sm"><div id="msl_bal" class="mc"></div></div></div>
       <div class="panel"><div class="panel-head"><h3>Avg balance CIF</h3><p>${lyM}, ${prevM}, dan ${curM}</p></div><div class="chart sm"><div id="msl_cif" class="mc"></div></div></div>
     </div>`;
+  const qh = document.createElement("div"); qh.className = "panel ms-qrp"; qh.id = "msQr"; qh.hidden = true;
+  $("msDetail").querySelector(".ms-head").after(qh);
+  if (window.PJ && window.PJ.qrSection) window.PJ.qrSection(qh, [m.mid[i], m.mid2[i]]);
   const labs = [lyM, prevM, curM], cols = [C.prev, "#86d9b9", C.s3];
   drawChart($("msl_bal"), {labels:labs, fmt:fC, series:[S_("Avg balance tabungan", [m.bal[i]-m.baly[i], m.bal[i]-m.balm[i], m.bal[i]], cols)]});
   drawChart($("msl_cif"), {labels:labs, fmt:fC, series:[S_("Avg balance CIF", [m.cif[i]-m.cify[i], m.cif[i]-m.cifm[i], m.cif[i]], cols)]});

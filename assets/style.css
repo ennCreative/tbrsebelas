@@ -1444,3 +1444,5 @@ body.ob-mode .pj-notif{display:none}
 .qa-drop.on,.qa-drop:focus{border-color:var(--ink);outline:none;background:#eef4fc}
 .qa-drop img{max-width:220px;max-height:220px;object-fit:contain;background:#fff}
 .qa-tbl td{white-space:normal}
+.ms-qr{margin-left:6px;padding:2px 8px;font-size:11px;vertical-align:1px;white-space:nowrap}
+.ms-qrp .qr-list{margin:0}

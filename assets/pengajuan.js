@@ -1282,6 +1282,32 @@ async function drawQrMerchant(k, x){             // bagian QRIS di detail mercha
   if ($("kQrMinta")) $("kQrMinta").onclick = () => { OB.qPre = {jenis:"mid", nilai:keys[0]}; obGo("qris"); };
 }
 
+/* ---- Pencarian Livin' Merchant: tanda "QR ada" dan unduh QR */
+function qrReady(cb){                             // Map MID -> jumlah QR siap; null bila belum dimuat
+  if ((!QR.rows || Date.now() - QR.at > 60000) && !QR.busy){
+    QR.busy = true;
+    loadQr(true).then(() => { QR.busy = false; QR.at = Date.now(); if (cb) cb(); });
+  }
+  if (!QR.rows) return null;
+  const m = new Map();
+  for (const r of QR.rows) if (r.status === 1 && r.mid) { const k = qrKey(r.mid); m.set(k, (m.get(k) || 0) + 1); }
+  return m;
+}
+async function qrSection(host, mids){            // panel QRIS di detail hasil pencarian
+  if (!host) return;
+  const keys = mids.map(qrKey).filter(Boolean);
+  const rows = (await loadQr()).filter(r => r.status === 1 && keys.includes(qrKey(r.mid)));
+  if (!host.isConnected) return;
+  host.hidden = !rows.length;
+  if (!rows.length) { host.innerHTML = ""; return; }
+  host.innerHTML = `<div class="panel-head"><h3>QRIS merchant</h3><p>QR yang sudah diupload Admin. Hasil unduhan otomatis masuk ke frame.</p></div>
+    <ul class="qr-list">${rows.map(r => `<li><img class="qr-th" data-qrimg="${esc(r.qr_path)}" alt="QR ${esc(r.nama_merchant)}">
+      <div><b>MID ${esc(r.mid)}</b><span>${esc(r.nama_merchant)}</span><span>Diupload ${esc(fT(r.done_at))}${r.done_by_nama ? " oleh " + esc(r.done_by_nama) : ""}</span>
+      <div class="qr-acts">${qrStat(1)}<button class="ob-sm" data-qrdl="${r.id}">Download QR</button></div></div></li>`).join("")}</ul>`;
+  qrImgs(host);
+  host.querySelectorAll("[data-qrdl]").forEach(b => b.onclick = () => qrDownload(rows.find(r => r.id === +b.dataset.qrdl), b));
+}
+
 /* ---- Admin Raja: Aktivitas Outbranch > Permintaan QR */
 const QA = {flt:"0", q:""};
 function qrCount(){ const n = (QR.rows || []).filter(r => r.status === 0).length;
@@ -2270,5 +2296,5 @@ async function saveReview(p, to){
   } catch(e){ msg.textContent = "Gagal menyimpan: " + errMsg(e); btns.forEach(b => b.disabled = false); }
 }
 
-window.PJ = {onStart, onLogin, renderOb, renderAdm, renderQris};
+window.PJ = {onStart, onLogin, renderOb, renderAdm, renderQris, qrReady, qrSection, qrKey};
 })();

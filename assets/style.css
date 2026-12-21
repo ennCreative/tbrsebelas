@@ -1446,3 +1446,15 @@ body.ob-mode .pj-notif{display:none}
 .qa-tbl td{white-space:normal}
 .ms-qr{margin-left:6px;padding:2px 8px;font-size:11px;vertical-align:1px;white-space:nowrap}
 .ms-qrp .qr-list{margin:0}
+/* Lihat QR */
+.ob-sm.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+img.qr-tap{cursor:zoom-in}
+body.qv-on{overflow:hidden}
+.qv{position:fixed;inset:0;z-index:1000;background:rgba(10,20,35,.72);display:flex;align-items:center;justify-content:center;padding:12px}
+.qv-box{background:#fff;border-radius:16px;width:min(480px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.qv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.qv-head div{display:flex;flex-direction:column;min-width:0}.qv-head b{font-size:15px;overflow-wrap:anywhere}.qv-head span{font-size:12.5px;color:var(--muted)}
+.qv-x{border:0;background:none;font-size:26px;line-height:1;color:var(--text-2);padding:0 4px;cursor:pointer}
+.qv-img{flex:1;min-height:200px;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f4f6f9;padding:10px}
+.qv-img img{display:block;max-width:100%;max-height:calc(100vh - 170px);height:auto;border-radius:6px}
+.qv-acts{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}.qv-acts .ob-btn{flex:1;margin-top:0}

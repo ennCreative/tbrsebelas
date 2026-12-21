@@ -1164,15 +1164,53 @@ async function qrFramed(blob){                   // QR di dalam frame; tanpa fra
   }
   return {blob:await new Promise(r => c.toBlob(r, "image/jpeg", 0.95)), framed:true};
 }
+const qrName = (r, framed) => `QRIS_${safeNm(r.nama_merchant)}${r.mid ? "_" + r.mid : ""}.${framed ? "jpg" : /png$/i.test(r.qr_path) ? "png" : "jpg"}`;
+const QV = new Map();                            // id -> hasil QR berframe (dipakai ulang untuk lihat dan unduh)
+const qrMake = r => { if (!QV.has(r.id)) QV.set(r.id, qrGet(r.qr_path).then(qrFramed).catch(e => { QV.delete(r.id); throw e; })); return QV.get(r.id); };
 async function qrDownload(r, btn){
   const t = btn && btn.textContent; if (btn) { btn.disabled = true; btn.textContent = "Menyiapkan…"; }
   try {
-    const d = await qrFramed(await qrGet(r.qr_path));
-    saveBlob(d.blob, `QRIS_${safeNm(r.nama_merchant)}${r.mid ? "_" + r.mid : ""}.${d.framed ? "jpg" : /png$/i.test(r.qr_path) ? "png" : "jpg"}`);
+    const d = await qrMake(r);
+    saveBlob(d.blob, qrName(r, d.framed));
     T.logAct("aktivitas outbranch", `unduh QR: ${r.nama_merchant}`.slice(0, 300));
-    if (!d.framed && btn) btn.insertAdjacentHTML("afterend", `<small class="ob-hint">Frame QR belum diatur Admin, QR diunduh tanpa frame.</small>`);
+    if (!d.framed && btn && !btn.nextElementSibling?.classList.contains("ob-hint")) btn.insertAdjacentHTML("afterend", `<small class="ob-hint">Frame QR belum diatur Admin, QR diunduh tanpa frame.</small>`);
   } catch(e){ alert("QR tidak bisa diunduh: " + e.message); }
   if (btn) { btn.disabled = false; btn.textContent = t; }
+}
+function qrView(r){                               // lihat QR berframe layar penuh, tanpa mengunduh
+  if (!r) return;
+  document.querySelector(".qv")?.remove();
+  const ov = document.createElement("div"); ov.className = "qv"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "QRIS " + (r.nama_merchant || ""));
+  ov.innerHTML = `<div class="qv-box"><div class="qv-head"><div><b>${esc(r.nama_merchant)}</b><span>${r.mid ? "MID " + esc(r.mid) : ""}</span></div>
+      <button class="qv-x" type="button" aria-label="Tutup">&times;</button></div>
+    <div class="qv-img"><div class="ob-load"><div class="spin"></div></div></div>
+    <div class="qv-acts"><button class="ob-btn pri" type="button" data-qvdl disabled>Download QR</button><button class="ob-btn" type="button" data-qvx>Tutup</button></div></div>`;
+  document.body.appendChild(ov); document.body.classList.add("qv-on");
+  let url = null, pushed = false;
+  const close = (fromPop) => { if (!ov.isConnected) return; ov.remove(); document.body.classList.remove("qv-on"); if (url) URL.revokeObjectURL(url);
+    removeEventListener("popstate", onPop); removeEventListener("keydown", onKey); if (pushed && !fromPop) history.back(); };
+  const onPop = () => close(true), onKey = e => { if (e.key === "Escape") close(); };
+  try { history.pushState({qv:1}, ""); pushed = true; } catch(e){}
+  addEventListener("popstate", onPop); addEventListener("keydown", onKey);
+  ov.onclick = e => { if (e.target === ov) close(); };
+  ov.querySelector(".qv-x").onclick = () => close(); ov.querySelector("[data-qvx]").onclick = () => close();
+  const dl = ov.querySelector("[data-qvdl]"); dl.onclick = () => qrDownload(r, dl);
+  ov.querySelector(".qv-x").focus();
+  qrMake(r).then(d => { if (!ov.isConnected) return; url = URL.createObjectURL(d.blob);
+      ov.querySelector(".qv-img").innerHTML = `<img src="${url}" alt="QRIS ${esc(r.nama_merchant)}">${d.framed ? "" : `<p class="ob-hint">Frame QR belum diatur Admin, QR ditampilkan tanpa frame.</p>`}`;
+      dl.disabled = false; T.logAct("aktivitas outbranch", `lihat QR: ${r.nama_merchant}`.slice(0, 300)); })
+    .catch(e => { if (ov.isConnected) ov.querySelector(".qv-img").innerHTML = `<p class="ob-err">QR tidak bisa ditampilkan: ${esc(e.message)}</p>`; });
+}
+function qrBind(root, rows){                      // tombol Lihat QR + Download QR, thumbnail bisa diketuk
+  root.querySelectorAll("[data-qrdl]").forEach(b => {
+    const r = rows.find(x => x.id === +b.dataset.qrdl); if (!r) return;
+    b.onclick = () => qrDownload(r, b);
+    const v = document.createElement("button"); v.type = "button"; v.className = "ob-sm pri"; v.textContent = "Lihat QR"; v.onclick = () => qrView(r);
+    b.before(v);
+    const th = b.closest("li")?.querySelector("img.qr-th");
+    if (th) { th.classList.add("qr-tap"); th.tabIndex = 0; th.setAttribute("role", "button"); th.title = "Lihat QR";
+      th.onclick = () => qrView(r); th.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); qrView(r); } }; }
+  });
 }
 function qrInfoHtml(x){                          // ringkasan merchant existing
   const r = [["Jenis", KEL[x.k].l], ["Cabang", `${x.kc} ${T.drop.title(T.drop.bn(x.kc))}`], ["MID", x.k === "lvm" ? [x.mid, x.mid2].filter(Boolean).join(" / ") : x.mid],
@@ -1279,7 +1317,7 @@ async function drawQrMine(){
           ${r.status === 1 ? `<button class="ob-sm" data-qrdl="${r.id}">Download QR</button>` : ""}
           ${r.status === 0 && r.created_by === T.uid() ? `<button class="km-del" data-qrbatal="${r.id}">Batalkan</button>` : ""}</div></div></li>`).join("")}</ul>`;
   qrImgs(box);
-  box.querySelectorAll("[data-qrdl]").forEach(b => b.onclick = () => qrDownload(rows.find(r => r.id === +b.dataset.qrdl), b));
+  qrBind(box, rows);
   box.querySelectorAll("[data-qrbatal]").forEach(b => b.onclick = async () => {
     if (!confirm("Batalkan permintaan QR ini?")) return;
     try { await sb(`/rest/v1/qris_req?id=eq.${b.dataset.qrbatal}`, {method:"DELETE"}); QR.rows = QR.rows.filter(r => r.id !== +b.dataset.qrbatal); drawQrMine(); }
@@ -1300,7 +1338,7 @@ async function drawQrMerchant(k, x){             // bagian QRIS di detail mercha
       : `<p class="km-last">${wait.length ? "Permintaan QR sedang diproses Admin." : "Belum ada QR untuk merchant ini."}</p>`}
     ${lvm && keys.length && !wait.length ? `<button class="ob-btn" id="kQrMinta">${ok.length ? "Minta QR lagi" : "Minta QR"}</button>` : ""}`;
   qrImgs(box);
-  box.querySelectorAll("[data-qrdl]").forEach(b => b.onclick = () => qrDownload(ok.find(r => r.id === +b.dataset.qrdl), b));
+  qrBind(box, ok);
   if ($("kQrMinta")) $("kQrMinta").onclick = () => { OB.qPre = {jenis:"mid", nilai:keys[0]}; obGo("qris"); };
 }
 
@@ -1327,7 +1365,7 @@ async function qrSection(host, mids){            // panel QRIS di detail hasil p
       <div><b>MID ${esc(r.mid)}</b><span>${esc(r.nama_merchant)}</span><span>Diupload ${esc(fT(r.done_at))}${r.done_by_nama ? " oleh " + esc(r.done_by_nama) : ""}</span>
       <div class="qr-acts">${qrStat(1)}<button class="ob-sm" data-qrdl="${r.id}">Download QR</button></div></div></li>`).join("")}</ul>`;
   qrImgs(host);
-  host.querySelectorAll("[data-qrdl]").forEach(b => b.onclick = () => qrDownload(rows.find(r => r.id === +b.dataset.qrdl), b));
+  qrBind(host, rows);
 }
 
 /* ---- Admin Raja: Aktivitas Outbranch > Permintaan QR */
@@ -2002,7 +2040,7 @@ async function adminBadge(){
     const t = $("pjNotif");
     if (t && (n || nm) && !AD.toast && T.tab() !== "pengajuan") {
       AD.toast = true;
-      t.innerHTML = `<button class="pj-notif-go"><b>${n ? `${n} aplikasi masuk` : ""}${n && nm ? " dan " : ""}${nm ? `${nm} balasan MTI` : ""}</b><span>${n ? "Menunggu dicek Tim Pengecekan." : "Belum dibaca."} Buka Pengajuan</span></button><button class="pj-notif-x" aria-label="Tutup">×</button>`;
+      t.innerHTML = `<button class="pj-notif-go"><b>${n ? `${n} aplikasi masuk` : ""}${n && nm ? " dan " : ""}${nm ? `${nm} balasan MTI` : ""}</b><span>${n ? "Menunggu dicek Tim Pengecekan." : "Belum dibaca."} Buka Pengajuan</span></button><button class="pj-notif-x" aria-label="Tutup">&times;</button>`;
       t.hidden = false;
       t.querySelector(".pj-notif-go").onclick = () => { t.hidden = true; T.goTab("pengajuan"); };
       t.querySelector(".pj-notif-x").onclick = () => { t.hidden = true; };

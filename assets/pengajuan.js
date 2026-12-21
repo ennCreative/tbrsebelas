@@ -1131,17 +1131,37 @@ async function qrFrame(force){
   return QR.frame;
 }
 const blobImg = b => new Promise((ok, no) => { const u = URL.createObjectURL(b), i = new Image(); i.onload = () => { ok(i); setTimeout(() => URL.revokeObjectURL(u), 1000); }; i.onerror = () => { URL.revokeObjectURL(u); no(new Error("Gambar tidak bisa dibaca")); }; i.src = u; });
+function qrCard(img){                            // stiker QRIS lengkap (latar kuning)? ambil kartu putihnya saja
+  const w = img.naturalWidth, h = img.naturalHeight, c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d", {willReadFrequently:true}); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
+  const Y = (x, y) => { const i = (y * w + x) * 4, r = d[i], gg = d[i + 1], b = d[i + 2]; return r > 215 && gg > 140 && gg < 215 && b < 90; };
+  if ([[3, 3], [w - 4, 3], [3, h - 4], [w - 4, h - 4]].filter(([x, y]) => Y(x, y)).length < 3) return null;
+  const cx = w >> 1, runs = [];
+  for (let y = 0; y < h;) { if (Y(cx, y)) { y++; continue; } const s0 = y; while (y < h && !Y(cx, y)) y++; runs.push([s0, y]); }
+  if (!runs.length) return null;
+  const [t, b] = runs.reduce((m, r) => r[1] - r[0] > m[1] - m[0] ? r : m);
+  let l = 0, r = w;
+  for (const k of [6, 12, 20]) { const yy = Math.min(h - 1, t + k); let a = cx, z = cx;
+    while (a > 0 && !Y(a - 1, yy)) a--; while (z < w - 1 && !Y(z + 1, yy)) z++; l = Math.max(l, a); r = Math.min(r, z + 1); }
+  return r - l > w * 0.5 && b - t > h * 0.5 ? {x:l, y:t, w:r - l, h:b - t} : null;
+}
 async function qrFramed(blob){                   // QR di dalam frame; tanpa frame bila Admin belum mengupload frame
   const fb = await qrFrame(), img = await blobImg(blob);
   if (!fb) return {blob, framed:false};
   const fr = await blobImg(fb), c = document.createElement("canvas"); c.width = fr.naturalWidth; c.height = fr.naturalHeight;
   const g = c.getContext("2d"); g.drawImage(fr, 0, 0);
-  const bx = QR_BOX.x * c.width, by = QR_BOX.y * c.height, bw = QR_BOX.w * c.width, bh = QR_BOX.h * c.height, pad = Math.min(bw, bh) * 0.04;
-  const s = Math.min((bw - 2 * pad) / img.naturalWidth, (bh - 2 * pad) / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
-  const x = bx + (bw - w) / 2, y = by + (bh - h) / 2;
-  g.fillStyle = "#fff"; g.fillRect(x, y, w, h);
-  g.imageSmoothingEnabled = s < 1; g.imageSmoothingQuality = "high";
-  g.drawImage(img, x, y, w, h);
+  const bx = QR_BOX.x * c.width, by = QR_BOX.y * c.height, bw = QR_BOX.w * c.width, bh = QR_BOX.h * c.height;
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  const k = qrCard(img);
+  if (k) {                                       // kartu putih stiker: penuhi kotak frame (sedikit terpotong di tepi bila rasio beda)
+    const s = Math.max(bw / k.w, bh / k.h), sw = bw / s, sh = bh / s;
+    g.drawImage(img, k.x + (k.w - sw) / 2, k.y + (k.h - sh) / 2, sw, sh, bx, by, bw, bh);
+  } else {                                       // gambar QR biasa: sebesar mungkin di dalam kotak, latar putih
+    const s = Math.min(bw / img.naturalWidth, bh / img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
+    g.fillStyle = "#fff"; g.fillRect(bx, by, bw, bh);
+    g.drawImage(img, bx + (bw - w) / 2, by + (bh - h) / 2, w, h);
+  }
   return {blob:await new Promise(r => c.toBlob(r, "image/jpeg", 0.95)), framed:true};
 }
 async function qrDownload(r, btn){

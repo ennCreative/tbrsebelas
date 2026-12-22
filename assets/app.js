@@ -3727,6 +3727,7 @@ function start(){
   $("navMeja").hidden = !isRatu();
   $("navPj").hidden = !isPjAdm();
   $("navAktOb").hidden = !isRaja();
+  $("navYokke").hidden = !isRaja();
   $("navWeekly").hidden = lim || atf || !(D.duta || D.usak || D.senator || D.akuisisi || D.klik);
   if (isAdm()) loadUsers().catch(e => console.warn(e));
   else if (TAB === "users" || (TAB === "upload" && !isAtf()) || TAB === "log") TAB = "ringkasan";
@@ -3748,6 +3749,25 @@ function setWeekly(open){
 }
 $("navWeeklyBtn").addEventListener("click", () => setWeekly(!$("navWeekly").classList.contains("open")));
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) goTab(b.dataset.tab); });
+/* ---- Admin Raja: masuk ke Dashboard Yokke tanpa login (token sekali pakai dari Edge Function Yokke) */
+const YOKKE = {url:"https://enncreative.github.io/DashboardYokke/", fn:"https://tdeofaooumcvzynfyvvv.supabase.co/functions/v1/masuk-dari-tbr"};
+$("navYokke").addEventListener("click", async () => {
+  const b = $("navYokke"); if (b.disabled || !isRaja() || !SESSION) return;
+  b.disabled = true; b.classList.add("busy");
+  const w = window.open("about:blank", "_blank");          // dibuka langsung saat diklik supaya tidak diblokir browser
+  if (w) { try { w.opener = null; w.document.title = "Membuka Dashboard Yokke…"; w.document.body.innerHTML = '<p style="font:16px system-ui;padding:24px">Membuka Dashboard Yokke…</p>'; } catch(e){} }
+  try {
+    const call = () => fetch(YOKKE.fn, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({tbr_token:SESSION.access_token})});
+    let r = await call();
+    if (r.status === 401 && SESSION.refresh_token) { await refreshSession(SESSION.refresh_token); r = await call(); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.token_hash) throw new Error(j.error || `Layanan Yokke belum siap (HTTP ${r.status})`);
+    const url = YOKKE.url + "#tbr=" + encodeURIComponent(j.token_hash);
+    if (w && !w.closed) w.location.replace(url); else window.open(url, "_blank", "noopener");
+    logAct("buka dashboard yokke", j.username || "");
+  } catch(e){ if (w && !w.closed) w.close(); alert("Tidak bisa masuk ke Dashboard Yokke: " + e.message); }
+  b.disabled = false; b.classList.remove("busy");
+});
 ["atmJenis","atmGroup","atmMetric","edcSeg","edcLob","edcTipe","lvmKelas"].forEach(id => $(id).addEventListener("change", renderTab));
 $("lobArea").addEventListener("change", () => { $("lobCab").value = ""; renderEdcLob(); });
 $("edcRankCab").addEventListener("change", renderEdcRank);

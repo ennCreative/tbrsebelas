@@ -1473,3 +1473,7 @@ body.qv-on{overflow:hidden}
 body:not(.ob-mode) .qr-notif{bottom:20px;left:auto;right:20px}
 .qr-list li.qr-new{background:#fff8e1;border-radius:12px}
 .qr-list .qr-baru,.qr-baru{display:inline-block;color:#fff !important;padding:2px 9px;border-radius:999px;background:#c62828;color:#fff;font-size:11.5px;font-weight:800}
+/* Tombol Dashboard Yokke (Admin Raja) */
+.d-yk{background:#00AEEF}
+.side-nav .nav-ext{display:flex;align-items:center}.side-nav .nav-ext .ext{width:14px;height:14px;margin-left:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+.side-nav .nav-ext.busy{opacity:.6;cursor:progress}

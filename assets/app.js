@@ -3713,10 +3713,10 @@ function start(){
     opts($("edcLob"), [...new Set(D.edc.cube.map(r=>r[3]))].sort());
     opts($("edcTipe"), [...new Set(D.edc.cube.map(r=>r[4]))].filter(v=>v!=="-").sort());
     opts($("lvmKelas"), [...new Set(Object.values(KELAS))].sort());
-    $("navEdc").innerHTML = `<i class="dot d-edc"></i>Merchant W${D.edc.week}`;
+    $("navEdcWk").textContent = `W${D.edc.week}`;
     $("navWpr").hidden = !D.wpr;
     $("navDuta").hidden = !D.duta; $("navUsak").hidden = !D.usak; $("navSenator").hidden = !D.senator; $("navAkq").hidden = !D.akuisisi; $("navKlik").hidden = !D.klik;
-    if (D.wpr) $("navWpr").innerHTML = `<i class="dot d-wpr"></i>WPR W${D.wpr.weeks[D.wpr.weeks.length-1]} ${D.wpr.year}`;
+    if (D.wpr) $("navWprWk").textContent = `W${D.wpr.weeks[D.wpr.weeks.length-1]}`;
   }
   $("userLine").textContent = USER.nama;
   $("roleLine").textContent = [lim || atf ? ROLE_LBL[USER.role] : USER.jabatan, USER.unit].filter(Boolean).join(", ");
@@ -3749,6 +3749,17 @@ function setWeekly(open){
 }
 $("navWeeklyBtn").addEventListener("click", () => setWeekly(!$("navWeekly").classList.contains("open")));
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) goTab(b.dataset.tab); });
+function navSec(){                     // judul kelompok menu tampil hanya bila ada menu terlihat di bawahnya
+  let sec = null, any = false;
+  const flush = () => { if (sec) sec.hidden = !any; };
+  for (const el of $("tabs").children) {
+    if (el.classList.contains("nav-sec")) { flush(); sec = el; any = false; }
+    else if (!el.hidden) any = true;
+  }
+  flush();
+}
+new MutationObserver(navSec).observe($("tabs"), {subtree:true, attributes:true, attributeFilter:["hidden"]});
+navSec();
 /* ---- Admin Raja: masuk ke Dashboard Yokke tanpa login (token sekali pakai dari Edge Function Yokke) */
 const YOKKE = {url:"https://enncreative.github.io/DashboardYokke/", fn:"https://tdeofaooumcvzynfyvvv.supabase.co/functions/v1/masuk-dari-tbr"};
 $("navYokke").addEventListener("click", async () => {

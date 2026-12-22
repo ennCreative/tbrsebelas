@@ -1532,3 +1532,16 @@ body:not(.ob-mode) .qr-notif{bottom:20px;left:auto;right:20px}
 .pj-upform summary b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin-right:8px;vertical-align:middle}
 @media (min-width:801px){.pj-flow.edc .pj-midp{grid-column:auto}}
 .pj-edc th,.pj-edc td{padding-left:8px;padding-right:8px}
+/* ---- Payment Link: staging MTI dan Download ZIP */
+.pj-stage{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;white-space:nowrap;background:#e8f0fb;color:#1d4f91}
+.pj-stage.s70{background:var(--good-bg);color:var(--good)}
+.pj-stage.s61{background:#fff3cf;color:#8a5a00}
+.pj-stsel{min-width:190px}
+.pj-zip-go{background:var(--gold)!important;border-color:var(--gold)!important;color:var(--ink)!important}
+.pj-zipp #pjZip{background:var(--gold);border-color:var(--gold);color:var(--ink);padding:9px 14px;font-size:13px}
+.pj-stagep .pj-tim select{min-width:240px}
+.ob-pj-top .pj-stage,.ob-status-top .pj-stage{margin-left:0}
+.pj-edc .pj-act{white-space:normal;width:230px}
+.pj-edc .pj-act-g{flex-wrap:wrap;justify-content:flex-start;width:230px}
+.pj-edc .pj-act-g .pj-kirim{flex-basis:100%}
+.pj-edc td{font-size:12.5px}

@@ -3751,14 +3751,14 @@ $("navWeeklyBtn").addEventListener("click", () => setWeekly(!$("navWeekly").clas
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) goTab(b.dataset.tab); });
 function navSec(){                     // judul kelompok menu tampil hanya bila ada menu terlihat di bawahnya
   let sec = null, any = false;
-  const flush = () => { if (sec) sec.hidden = !any; };
+  const flush = () => { if (sec && sec.hidden !== !any) sec.hidden = !any; };   // ubah hanya bila berbeda (hindari loop observer)
   for (const el of $("tabs").children) {
     if (el.classList.contains("nav-sec")) { flush(); sec = el; any = false; }
     else if (!el.hidden) any = true;
   }
   flush();
 }
-new MutationObserver(navSec).observe($("tabs"), {subtree:true, attributes:true, attributeFilter:["hidden"]});
+new MutationObserver(ms => { if (ms.some(m => !m.target.classList.contains("nav-sec"))) navSec(); }).observe($("tabs"), {subtree:true, attributes:true, attributeFilter:["hidden"]});
 navSec();
 /* ---- Admin Raja: masuk ke Dashboard Yokke tanpa login (token sekali pakai dari Edge Function Yokke) */
 const YOKKE = {url:"https://enncreative.github.io/DashboardYokke/", fn:"https://tdeofaooumcvzynfyvvv.supabase.co/functions/v1/masuk-dari-tbr"};

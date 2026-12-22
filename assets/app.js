@@ -3713,10 +3713,10 @@ function start(){
     opts($("edcLob"), [...new Set(D.edc.cube.map(r=>r[3]))].sort());
     opts($("edcTipe"), [...new Set(D.edc.cube.map(r=>r[4]))].filter(v=>v!=="-").sort());
     opts($("lvmKelas"), [...new Set(Object.values(KELAS))].sort());
-    $("navEdcWk").textContent = `W${D.edc.week}`;
+    if ($("navEdcWk")) $("navEdcWk").textContent = `W${D.edc.week}`; else $("navEdc").textContent = `Merchant W${D.edc.week}`;
     $("navWpr").hidden = !D.wpr;
     $("navDuta").hidden = !D.duta; $("navUsak").hidden = !D.usak; $("navSenator").hidden = !D.senator; $("navAkq").hidden = !D.akuisisi; $("navKlik").hidden = !D.klik;
-    if (D.wpr) $("navWprWk").textContent = `W${D.wpr.weeks[D.wpr.weeks.length-1]}`;
+    if (D.wpr) { const w = `W${D.wpr.weeks[D.wpr.weeks.length-1]}`; if ($("navWprWk")) $("navWprWk").textContent = w; else $("navWpr").textContent = `WPR ${w} ${D.wpr.year}`; }
   }
   $("userLine").textContent = USER.nama;
   $("roleLine").textContent = [lim || atf ? ROLE_LBL[USER.role] : USER.jabatan, USER.unit].filter(Boolean).join(", ");
@@ -3727,7 +3727,7 @@ function start(){
   $("navMeja").hidden = !isRatu();
   $("navPj").hidden = !isPjAdm();
   $("navAktOb").hidden = !isRaja();
-  $("navYokke").hidden = !isRaja();
+  if ($("navYokke")) $("navYokke").hidden = !isRaja();
   $("navWeekly").hidden = lim || atf || !(D.duta || D.usak || D.senator || D.akuisisi || D.klik);
   if (isAdm()) loadUsers().catch(e => console.warn(e));
   else if (TAB === "users" || (TAB === "upload" && !isAtf()) || TAB === "log") TAB = "ringkasan";
@@ -3762,7 +3762,7 @@ new MutationObserver(ms => { if (ms.some(m => !m.target.classList.contains("nav-
 navSec();
 /* ---- Admin Raja: masuk ke Dashboard Yokke tanpa login (token sekali pakai dari Edge Function Yokke) */
 const YOKKE = {url:"https://enncreative.github.io/DashboardYokke/", fn:"https://tdeofaooumcvzynfyvvv.supabase.co/functions/v1/masuk-dari-tbr"};
-$("navYokke").addEventListener("click", async () => {
+if ($("navYokke")) $("navYokke").addEventListener("click", async () => {
   const b = $("navYokke"); if (b.disabled || !isRaja() || !SESSION) return;
   b.disabled = true; b.classList.add("busy");
   const w = window.open("about:blank", "_blank");          // dibuka langsung saat diklik supaya tidak diblokir browser

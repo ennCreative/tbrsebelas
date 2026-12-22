@@ -210,7 +210,24 @@ async function doLogin(username, password){
     showLogin();
   } finally { busy(false); PW_LOGIN = null; }
 }
+async function masukDariYokke(tiket){   // tombol "Dashboard TBR" di Dashboard Yokke (khusus Admin Raja)
+  busy(true); $("loginMsg").textContent = "";
+  try {
+    const r = await fetch(SBU + "/functions/v1/masuk-dari-yokke", {method:"POST", headers:{"Content-Type":"application/json", apikey: CFG.supabaseAnonKey}, body: JSON.stringify({tiket})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.token_hash) throw new AuthErr(j.error || "Gagal masuk dari Dashboard Yokke.");
+    setSession(await sb("/auth/v1/verify", {method:"POST", auth:false, body:{type:"magiclink", token_hash:j.token_hash}}));
+    await enterDashboard(await loadProfile());
+    logAct("masuk dari Dashboard Yokke"); if (window.PJ) window.PJ.onLogin();
+  } catch(e){
+    console.error(e); setSession(null);
+    $("loginMsg").textContent = e instanceof AuthErr ? e.message : "Gagal masuk dari Dashboard Yokke: " + e.message;
+    showLogin();
+  } finally { busy(false); }
+}
 async function resume(){            // lanjutkan sesi setelah halaman di-refresh
+  const qs = new URLSearchParams(location.search), tiket = qs.get("yokke");
+  if (tiket) { qs.delete("yokke"); history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs : "") + location.hash); return masukDariYokke(tiket); }
   const rt = sessionStorage.getItem("tbr_rt"); if (!rt) return;
   busy(true);
   try { await refreshSession(rt); await enterDashboard(await loadProfile()); logAct("lanjut sesi"); }

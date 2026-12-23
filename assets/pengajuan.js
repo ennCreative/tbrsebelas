@@ -2454,10 +2454,10 @@ async function drawAdmDetail(el){
   const sl = slots(p), docs = p.pengajuan_dok || [];
   const rows = [];
   sl.forEach((s, i) => {
-    if (s.choice) { const k = izinKode(p); rows.push({no:i + 1, l:`Izin usaha: ${k ? LBL[k] : "belum dipilih"}`, d:k && docsOf(p, k)[0], req:1}); return; }
+    if (s.choice) { const k = izinKode(p); rows.push({no:i + 1, l:`Izin usaha: ${k ? LBL[k] : "belum dipilih"}`, d:k && docsOf(p, k)[0], req:1, k, u:0}); return; }
     const ds = docsOf(p, s.k);
-    if (s.multi) { if (!ds.length) rows.push({no:i + 1, l:s.l, d:null, req:0, none:1}); ds.forEach(d => rows.push({no:i + 1, l:`${s.l} ${d.urut}`, d, req:0})); return; }
-    rows.push({no:i + 1, l:s.k === "fds_pg" && p.pg ? `${s.l} (${PG[p.pg]})` : s.l, d:ds[0], req:!s.opt, none:s.opt && !ds[0]});
+    if (s.multi) { if (!ds.length) rows.push({no:i + 1, l:s.l, d:null, req:0, none:1, k:s.k, u:1}); ds.forEach(d => rows.push({no:i + 1, l:`${s.l} ${d.urut}`, d, req:0, k:s.k, u:d.urut})); return; }
+    rows.push({no:i + 1, l:s.k === "fds_pg" && p.pg ? `${s.l} (${PG[p.pg]})` : s.l, d:ds[0], req:!s.opt, none:s.opt && !ds[0], k:s.k, u:0});
   });
   const val = d => d.id in ed ? ed[d.id] : {ok:d.ok, reason:d.reason || ""};
   const info = [["Pengaju", `${pr.nama || "–"}${pr.username ? ` (${pr.username})` : ""}`], ["Unit kerja", pr.unit_kerja], ["Login terakhir pengaju", fT(p._login)],
@@ -2517,9 +2517,11 @@ async function drawAdmDetail(el){
     <div class="pj-rev${p.dok_hapus_at ? " no-prev" : ""}">
       <div class="panel pj-docs"><div class="panel-head"><h3>Pemeriksaan dokumen</h3><p>${p.dok_hapus_at ? "File dokumen sudah dihapus dari sistem setelah MID terbit. Hasil pemeriksaan tetap tersimpan." : "Pilih Tim Pengecekan, lalu tandai Sesuai atau Kurang untuk setiap dokumen. Bila kurang, tulis keterangannya agar pengaju tahu apa yang harus diperbaiki."}</p></div>
         <label class="pj-tim"><b>Tim Pengecekan</b><select id="pjTim" ${locked ? "disabled" : ""}><option value="">Pilih petugas</option>${TIM.map(n => `<option ${tim === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-        ${rows.map(r => { const d = r.d, v = d ? val(d) : null, gnt = d && d.reason_at && d.uploaded_at > d.reason_at;
+        ${rows.map((r, ri) => { const d = r.d, v = d ? val(d) : null, rj = d && d.diganti_at && d.uploaded_at <= d.diganti_at, gnt = !rj && d && d.reason_at && d.uploaded_at > d.reason_at;
+          const bisaGanti = isRj() && r.k && p.status !== 0 && !p.dok_hapus_at;
           return `<div class="pj-doc ${!d ? "none" : v.ok === true ? "ok" : v.ok === false ? "bad" : ""}" ${d ? `data-d="${d.id}"` : ""}>
-            <div class="pj-doc-h"><span class="ob-no">${r.no}</span><b>${esc(r.l)}</b>${r.req ? "" : `<span class="ob-tag opt">Opsional</span>`}${gnt ? `<span class="ob-ds new">Diganti pengaju</span>` : ""}</div>
+            <div class="pj-doc-h"><span class="ob-no">${r.no}</span><b>${esc(r.l)}</b>${r.req ? "" : `<span class="ob-tag opt">Opsional</span>`}${gnt ? `<span class="ob-ds new">Diganti pengaju</span>` : ""}${rj ? `<span class="ob-ds rj" title="${esc(fT(d.diganti_at))}">Dikoreksi ${esc(d.diganti_oleh || "Admin Raja")}</span>` : ""}
+              ${bisaGanti ? `<button class="btn-sm pj-ganti" data-ganti="${ri}" title="Upload PDF dari Admin Raja untuk menggantikan file pengaju">${d ? "Ganti file" : "Upload file"}</button><input type="file" accept="application/pdf,.pdf" hidden data-gin="${ri}">` : ""}</div>
             ${d ? (d.dihapus_at ? `<div class="pj-file gone">${PDF_ICO}<span><b>${esc(d.nama_file || "dokumen.pdf")}</b><small>File dihapus ${fT(d.dihapus_at)}</small></span></div>`
                 : `<button class="pj-file" data-prev="${d.id}">${PDF_ICO}<span><b>${esc(d.nama_file || "dokumen.pdf")}</b><small>${fKB(d.ukuran)}, diupload ${fT(d.uploaded_at)}</small></span></button>`)
               + `<div class="pj-ok" role="group" aria-label="Hasil pemeriksaan ${esc(r.l)}">
@@ -2562,6 +2564,31 @@ async function drawAdmDetail(el){
     const ta = box.querySelector("textarea"); if (ta) ta.oninput = () => { cur().reason = ta.value; };
   });
   $("pjTim").onchange = e => { ed.pemeriksa = e.target.value; };
+  el.querySelectorAll("[data-ganti]").forEach(b => b.onclick = () => {
+    if (dirty() && !confirm("Ada hasil pemeriksaan yang belum disimpan dan akan hilang setelah file diganti. Lanjutkan?")) return;
+    el.querySelector(`[data-gin="${b.dataset.ganti}"]`).click();
+  });
+  el.querySelectorAll("[data-gin]").forEach(inp => inp.onchange = async () => {
+    const r = rows[+inp.dataset.gin], file = inp.files[0]; inp.value = "";
+    if (!file) return;
+    const m = $("pjMsg"), b = el.querySelector(`[data-ganti="${inp.dataset.gin}"]`);
+    const say = (t, ok) => { m.className = "ob-err" + (ok ? " ok" : ""); m.textContent = t; };
+    if (!(file.type === "application/pdf" || /\.pdf$/i.test(file.name))) { say("File harus berformat PDF."); return; }
+    if (!file.size) { say("File kosong."); return; }
+    if (!confirm(`${r.d ? "Ganti" : "Upload"} ${r.l} untuk ${kodePj(p)} dengan file "${file.name}" (${fKB(file.size)})?${r.d ? "\n\nFile dari pengaju akan digantikan dan dokumen ditandai Sesuai." : ""}`)) return;
+    b.disabled = true; b.textContent = "Mengupload…"; say("");
+    const path = `${p.user_id}/${p.id}/${r.k}${r.u ? "-" + r.u : ""}-raja-${Date.now()}.pdf`;
+    try {
+      await putFile(path, file.type === "application/pdf" ? file : new Blob([file], {type:"application/pdf"}));
+      let lama;
+      try { lama = await sb("/rest/v1/rpc/pj_raja_ganti_dok", {method:"POST", body:{pid:p.id, p_kode:r.k, p_urut:r.u, p_path:path, p_nama:file.name, p_ukuran:file.size}}); }
+      catch(e){ await delFile(path); throw e; }
+      if (lama && typeof lama === "string") await delFile(lama);
+      T.logAct("koreksi dokumen pengajuan", `${kodePj(p)} ${r.l}: ${file.name}`);
+      AD.edits = {}; await drawAdmDetail(el);
+      const m2 = $("pjMsg"); if (m2) { m2.className = "ob-err ok"; m2.textContent = `${r.l} berhasil ${r.d ? "diganti" : "diupload"} oleh Admin Raja.`; }
+    } catch(e){ say("Gagal mengupload: " + errMsg(e)); b.disabled = false; b.textContent = r.d ? "Ganti file" : "Upload file"; }
+  });
   if ($("pjZip")) $("pjZip").onclick = () => zipKeMti(p, $("pjZip"), (t, ok) => { const m = $("pjZipMsg"); if (m) { m.className = "ob-err" + (ok ? " ok" : ""); m.textContent = t; } });
   if ($("pjStage")) $("pjStage").onchange = e => simpanStage(p, e.target, (t, ok) => { const m = $("pjStageMsg"); if (m) { m.className = "ob-err" + (ok ? " ok" : ""); m.textContent = t; } });
   if ($("pjYokke")) $("pjYokke").onclick = () => {

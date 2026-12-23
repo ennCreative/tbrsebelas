@@ -1545,3 +1545,6 @@ body:not(.ob-mode) .qr-notif{bottom:20px;left:auto;right:20px}
 .pj-edc .pj-act-g{flex-wrap:wrap;justify-content:flex-start;width:230px}
 .pj-edc .pj-act-g .pj-kirim{flex-basis:100%}
 .pj-edc td{font-size:12.5px}
+/* ---- Admin Raja: koreksi file dokumen pengaju */
+.pj-doc-h .pj-ganti{margin-left:auto;padding:4px 10px;font-size:12px}
+.ob-ds.rj{background:#efe7fb;color:#5b2fa0}

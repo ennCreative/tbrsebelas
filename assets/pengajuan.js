@@ -13,6 +13,7 @@ const {$, esc, sb} = T;
 
 const BUKA = new Date("2026-12-14T00:00:00+08:00");
 const MAX_MB = 10;
+const BEBAS_UKURAN = ["formulir"]; // Formulir Aplikasi boleh berukuran berapa pun (batas akhir dari penyimpanan Supabase)
 const STAT = [
   {n:"Draf", d:"Belum dikirim. Lengkapi data dan dokumen, lalu kirim pengajuan.", c:"draft"},
   {n:"Aplikasi Masuk", d:"Mohon ditunggu karena sedang dalam antrian.", c:"in"},
@@ -94,7 +95,7 @@ async function raw(path, opt={}, retry=true){             // permintaan ke Stora
   if (!r.ok){
     let m = "HTTP " + r.status; try { const j = await r.json(); m = j.message || j.error || m; } catch(e){}
     if (/mime|type/i.test(m)) m = "File harus berformat PDF.";
-    if (/size|large|exceed/i.test(m)) m = `Ukuran file maksimal ${MAX_MB} MB.`;
+    if (/size|large|exceed/i.test(m)) m = "File terlalu besar untuk penyimpanan (batas 50 MB per file). Perkecil ukuran PDF lalu upload lagi.";
     if (/row-level|policy|unauthor/i.test(m)) m = "Tidak punya akses. Pengajuan yang sedang diproses admin tidak bisa diubah.";
     throw new Error(m);
   }
@@ -964,7 +965,7 @@ function drawDetail(el, p){
     </section>
     <section class="ob-card">
       <div class="ob-sec-h"><h3>${edit ? "Upload dokumen anda, pastikan semua lengkap" : "Dokumen pengajuan"}</h3><span class="ob-count">${ada}/${w.length} wajib</span></div>
-      <p class="ob-hint">${p.dok_hapus_at ? "File dokumen sudah dihapus dari sistem setelah MID terbit, untuk menghemat penyimpanan. Daftar dan riwayatnya tetap tersimpan." : `Format PDF, maksimal ${MAX_MB} MB per file.${edit ? "" : " Dokumen tidak bisa diubah selama pengajuan diproses admin."}`}</p>
+      <p class="ob-hint">${p.dok_hapus_at ? "File dokumen sudah dihapus dari sistem setelah MID terbit, untuk menghemat penyimpanan. Daftar dan riwayatnya tetap tersimpan." : `Format PDF, maksimal ${MAX_MB} MB per file. Formulir Aplikasi bebas ukuran.${edit ? "" : " Dokumen tidak bisa diubah selama pengajuan diproses admin."}`}</p>
       <div class="ob-docs">${slots(p).map((s, i) => docSlot(p, s, i + 1, edit)).join("")}</div>
     </section>
     ${edit ? `<div class="ob-submit"><p id="obSubMsg" class="ob-err" role="alert"></p>
@@ -1056,7 +1057,7 @@ function docSlot(p, s, no, edit){
 }
 async function uploadDoc(p, kode, urut, file){
   if (!(file.type === "application/pdf" || /\.pdf$/i.test(file.name))) throw new Error("File harus berformat PDF.");
-  if (file.size > MAX_MB * 1048576) throw new Error(`Ukuran file maksimal ${MAX_MB} MB. File ini ${fKB(file.size)}.`);
+  if (!BEBAS_UKURAN.includes(kode) && file.size > MAX_MB * 1048576) throw new Error(`Ukuran file maksimal ${MAX_MB} MB. File ini ${fKB(file.size)}.`);
   if (!file.size) throw new Error("File kosong.");
   const old = docsOf(p, kode).find(d => d.urut === urut);
   const path = `${T.uid()}/${p.id}/${kode}${urut ? "-" + urut : ""}-${Date.now()}.pdf`;

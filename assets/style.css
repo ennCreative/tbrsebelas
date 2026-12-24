@@ -1559,3 +1559,10 @@ body:not(.ob-mode) .qr-notif{bottom:20px;left:auto;right:20px}
 #qmMsg:empty{display:none}
 #qmMore{margin-top:10px}
 @media (max-width:700px){.qm-kpis{grid-template-columns:1fr}}
+/* ---- Semua header tabel berwarna (biru tinta, teks putih) */
+table thead th,table thead th.fz,.frz thead th.fz{background:var(--ink-2)!important;color:#fff!important;border-bottom:1px solid var(--ink)!important;border-right:1px solid rgba(255,255,255,.08)}
+table thead th:hover{color:var(--gold)!important}
+table thead th small,table thead th .pj-sub,table thead th span{color:inherit}
+table thead tr:first-child th:first-child{border-top-left-radius:8px}
+table thead tr:first-child th:last-child{border-top-right-radius:8px;border-right:0}
+.kc-tbl thead th,.up-tbl thead th,.ru-tbl thead th{padding:6px 8px!important}

@@ -3402,7 +3402,7 @@ function subTitle(){
     log: "Khusus admin. Siapa membuka dashboard, halaman apa, dan file apa yang diunduh. Waktu dalam WITA.",
     upload: USER && USER.atf ? "Khusus Admin ATF. Upload file Akuisisi New CIF terbaru; data diolah otomatis lalu terupdate untuk Pengguna ATF." : "Upload file Excel terbaru sesuai unit Anda; data diolah otomatis lalu dashboard terupdate untuk pengguna unit tersebut.",
     aktob: "Khusus Admin Raja. Kunjungan Outbranch ke merchant kelolaan dan titik lokasi merchant (Pin Point) dari menu Kelolaan.",
-    qrisadd: "Khusus Admin Raja. Upload QR untuk Livin' Merchant yang belum punya QRIS. QR tersimpan sesuai MID dan langsung tampil di Livin' Merchant Outbranch.",
+    qrisadd: "Admin Raja dan Admin TBR. Upload QR untuk Livin' Merchant yang belum punya QRIS. QR tersimpan sesuai MID dan langsung tampil di Livin' Merchant Outbranch.",
     qris: "Khusus Admin Raja. Permintaan QR dari menu Add QRIS Outbranch dan Branch Manager. Upload atau tempel gambar QR, lalu QR muncul di Kelolaan cabang pengaju.",
     reason: `Khusus Admin Raja. Alasan penurunan sales volume merchant e-Channel, diisi oleh tim cabang. Pembanding: Top 20 SV drop per cabang, YTD W${D.edc.week} ${D.edc.year}`,
     duta: D.duta ? `Region XI Bali & Nusra, posisi ${D.duta.asof}${D.duta.since?`, dihitung sejak ${D.duta.since}`:""}` : "",
@@ -3422,7 +3422,8 @@ function renderTab(){
 function goTab(t){
   if (USER.lim && !(["outbranch","bm"].includes(USER.role) && t === "pjob")) t = "merchant";
   if (USER.atf && !(ATF_TABS.includes(t) || (t === "upload" && isAtf()))) t = atfHome();
-  if ((t === "aktob" || t === "reason" || t === "qris" || t === "qrisadd") && !isRaja()) t = "ringkasan";
+  if ((t === "aktob" || t === "reason" || t === "qris") && !isRaja()) t = "ringkasan";
+  if (t === "qrisadd" && !isQrisAdm()) t = "ringkasan";
   TAB = t; document.body.dataset.tab = t;
   $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja" || t === "pengajuan" || t === "pjob" || t === "qris" || ATF_TABS.includes(t);
   const navT = document.querySelector(`#tabs button[data-tab="${t}"]`) ? t : (PARENT[t] || t);
@@ -3698,6 +3699,8 @@ function cifNav(){ const on = k => !!(D && D[k] && USER && !USER.lim) || (k === 
   [["navCif","cif"],["navKopra","kopra"],["navGiro","giro"]].forEach(([id, k]) => { const n = $(id); if (n) n.hidden = !on(k); }); }
 // Admin TBR, Admin Ratu, Admin Raja: pengelola Pengajuan Payment Link
 const isPjAdm = () => isAdm();
+// Add QRIS (upload QR per Livin' Merchant): Admin Raja dan Admin TBR
+const isQrisAdm = () => !!USER && (USER.role === "raja" || USER.role === "admin");
 function start(){
   const lim = USER.lim;
   const ORD = ["AREA DENPASAR","AREA KUTA","AREA MATARAM","AREA KUPANG"];
@@ -3728,7 +3731,7 @@ function start(){
   $("navMeja").hidden = !isRatu();
   $("navPj").hidden = !isPjAdm();
   $("navAktOb").hidden = !isRaja();
-  if ($("navQrisAdd")) $("navQrisAdd").hidden = !isRaja();
+  if ($("navQrisAdd")) $("navQrisAdd").hidden = !isQrisAdm();
   if ($("navYokke")) $("navYokke").hidden = !isRaja();
   $("navWeekly").hidden = lim || atf || !(D.duta || D.usak || D.senator || D.akuisisi || D.klik);
   if (isAdm()) loadUsers().catch(e => console.warn(e));

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=20261223d">
+<link rel="stylesheet" href="assets/style.css?v=20261224a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 </head>
@@ -106,6 +106,7 @@
       <symbol id="ni-meja" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
       <symbol id="ni-pj" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></symbol>
       <symbol id="ni-aktob" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+      <symbol id="ni-qris" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><path d="M17.5 14v7M14 17.5h7"/></symbol>
       <symbol id="ni-yokke" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M7 14h4M7 17h2"/></symbol>
       <symbol id="ni-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
       <symbol id="ni-weekly" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3M8 17h6"/></symbol>
@@ -133,6 +134,7 @@
       <button data-tab="meja" id="navMeja" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-meja"/></svg><span class="nl">Meja Kerja</span></button>
       <button data-tab="pengajuan" id="navPj" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-pj"/></svg><span class="nl">Pengajuan</span> <b class="badge" id="pjBadge" hidden></b></button>
       <button data-tab="aktob" id="navAktOb" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-aktob"/></svg><span class="nl">Aktivitas Outbranch</span></button>
+      <button data-tab="qrisadd" id="navQrisAdd" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-qris"/></svg><span class="nl">Add QRIS</span></button>
       <p class="nav-sec">Data produk</p>
       <button data-tab="ringkasan" class="active"><svg class="ni" aria-hidden="true"><use href="#ni-overview"/></svg><span class="nl">Overview</span></button>
       <button data-tab="edc" id="navEdc"><svg class="ni" aria-hidden="true"><use href="#ni-edc"/></svg><span class="nl">EDC Merchant</span><small class="nav-wk" id="navEdcWk"></small></button>
@@ -323,6 +325,11 @@
     <section class="tab" id="tab-qris" hidden>
       <div class="seg ao-seg" role="tablist" aria-label="Aktivitas Outbranch"><button role="tab" data-go="aktob" class="" aria-selected="false">Kunjungan &amp; Pin Point</button><button role="tab" data-go="reason" class="" aria-selected="false">Reason SV Drop</button><button role="tab" data-go="qris" class="on" aria-selected="true">Permintaan QR<span class="qr-cnt" data-qrcnt hidden></span></button></div>
       <div id="qrAdm"><p class="note">Memuat permintaan QR…</p></div>
+    </section>
+
+    <!-- ADD QRIS (Admin Raja): upload QR langsung per Livin' Merchant -->
+    <section class="tab" id="tab-qrisadd" hidden>
+      <div id="qmAdm"><p class="note">Memuat daftar merchant…</p></div>
     </section>
 
     <!-- REASON SV DROP (bagian dari Aktivitas Outbranch) -->
@@ -571,8 +578,8 @@
 </dialog>
 <script src="assets/config.js"></script>
 <script src="assets/charts.js"></script>
-<script src="assets/app.js?v=20261223d"></script>
-<script src="assets/pengajuan.js?v=20261223d"></script>
+<script src="assets/app.js?v=20261224a"></script>
+<script src="assets/pengajuan.js?v=20261224a"></script>
 <script src="assets/pwa.js"></script>
 </body>
 </html>

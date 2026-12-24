@@ -1657,9 +1657,7 @@ function qmOpen(x){
       ${r ? `<img id="qaPrev" data-qrimg="${esc(r.qr_path)}" alt="QR saat ini">` : `<img id="qaPrev" alt="" hidden>`}
       <span id="qaDropT">Klik untuk memilih gambar, seret ke sini, atau tempel (Ctrl+V)</span></div>
     <input type="file" id="qaFile" accept="image/png,image/jpeg" hidden>
-    <label for="qaMid">MID merchant <small>(QR disimpan sesuai MID ini)</small></label>
-    ${x.mid2 && qrKey(x.mid2) !== qrKey(x.mid) ? `<select id="qaMid"><option value="${esc(qrKey(x.mid))}">${esc(x.mid)}</option><option value="${esc(qrKey(x.mid2))}">${esc(x.mid2)}</option></select>`
-      : `<input id="qaMid" maxlength="30" autocomplete="off" value="${esc(qrKey(x.mid))}">`}
+    <dl class="ob-dl qm-mid"><div><dt>MID merchant</dt><dd><b>${esc(x.mid || x.mid2 || "–")}</b>${x.mid && x.mid2 && qrKey(x.mid2) !== qrKey(x.mid) ? `<small class="pj-sub">MID kedua ${esc(x.mid2)}</small>` : ""}</dd></div></dl>
     <p class="ob-err" id="qaErr" role="alert"></p>
     <div class="ov-acts"><button class="ob-btn pri" type="submit">${r ? "Simpan QR baru" : "Simpan QR"}</button>
       ${r ? `<button class="ob-btn" type="button" id="qaDl">Download dengan frame</button>` : ""}</div></form>`);
@@ -1684,9 +1682,9 @@ function qmOpen(x){
   if ($("qaDl")) $("qaDl").onclick = () => qrDownload(r, $("qaDl"));
   $("qaF").onsubmit = async e => {
     e.preventDefault();
-    const mid = qrKey($("qaMid").value);
+    const mid = qrKey(x.mid) || qrKey(x.mid2);
     err.className = "ob-err"; err.textContent = "";
-    if (!/^[0-9A-Z]{5,30}$/.test(mid)) { err.textContent = "MID hanya huruf dan angka, 5 sampai 30 karakter."; return; }
+    if (!/^[0-9A-Z]{5,30}$/.test(mid)) { err.textContent = "Merchant ini belum punya MID yang valid di data Livin' Merchant."; return; }
     if (!file) { err.textContent = "Pilih, seret, atau tempel gambar QR dulu."; return; }
     const bs = [...$("qaF").querySelectorAll("button")]; bs.forEach(b => b.disabled = true);
     const path = `m/${mid}/${Date.now()}.${file.type === "image/png" ? "png" : "jpg"}`;

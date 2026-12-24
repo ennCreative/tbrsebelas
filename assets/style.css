@@ -1548,3 +1548,14 @@ body:not(.ob-mode) .qr-notif{bottom:20px;left:auto;right:20px}
 /* ---- Admin Raja: koreksi file dokumen pengaju */
 .pj-doc-h .pj-ganti{margin-left:auto;padding:4px 10px;font-size:12px}
 .ob-ds.rj{background:#efe7fb;color:#5b2fa0}
+/* ---- Add QRIS Admin Raja */
+.qm-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+.qm-kpis .kpi{text-align:left;cursor:pointer;background:none;font:inherit;color:inherit;border:0;border-right:1px solid var(--grid)}
+.qm-kpis .kpi.on{outline:2px solid var(--gold);outline-offset:-2px}
+.qm-k-belum .val{color:#b45309}.qm-k-sudah .val{color:var(--good)}
+.qm-tbl td{vertical-align:middle}
+.qm-has{display:inline-flex;align-items:center;gap:8px}
+.qr-th.sm{width:34px;height:34px;object-fit:contain;border-radius:4px;background:#fff;border:1px solid var(--line)}
+#qmMsg:empty{display:none}
+#qmMore{margin-top:10px}
+@media (max-width:700px){.qm-kpis{grid-template-columns:1fr}}

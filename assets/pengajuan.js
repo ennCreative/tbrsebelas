@@ -1137,7 +1137,9 @@ const qrPut = (path, file, up) => qrRaw(`/storage/v1/object/${QR_BUCKET}/${enc(p
 const qrDel = path => raw(`/storage/v1/object/${QR_BUCKET}`, {method:"DELETE", headers:{"Content-Type":"application/json"}, body:JSON.stringify({prefixes:[path]})}).catch(() => {});
 async function loadQr(force){
   if (!force && QR.rows && Date.now() - QR.at < 60000) return QR.rows;
-  try { QR.rows = await sb("/rest/v1/qris_req?select=*&order=created_at.desc&limit=2000") || []; QR.err = ""; QR.at = Date.now(); }
+  try { const all = [];                          // dibaca per 1000 baris (batas server), QR Admin bisa ribuan
+        for (let off = 0; off < 50000; off += 1000) { const r = await sb(`/rest/v1/qris_req?select=*&order=id.desc&limit=1000&offset=${off}`) || []; all.push(...r); if (r.length < 1000) break; }
+        QR.rows = all; QR.err = ""; QR.at = Date.now(); }
   catch(e){ QR.err = /relation|does not exist|42P01/.test(e.message) ? "Tabel permintaan QR belum dibuat di server." : e.message; QR.rows = QR.rows || []; }
   return QR.rows;
 }
@@ -1570,6 +1572,141 @@ document.addEventListener("paste", e => {        // tempel gambar QR dari clipbo
   const f = it.getAsFile();
   QR.paste(new File([f], `qr-tempel.${it.type === "image/png" ? "png" : "jpg"}`, {type:it.type}));
 });
+
+/* ================================================================== ADD QRIS ADMIN RAJA
+ * Semua Livin' Merchant (ikut filter Area di atas). Admin Raja mengupload / menempel QR per merchant; QR disimpan per MID
+ * dan langsung tampil untuk Outbranch di Kelolaan dan Pencarian Livin' Merchant. Permintaan QR yang menunggu untuk MID sama ikut terpenuhi. */
+const QM = {st:"belum", q:"", kc:"", n:50};
+const QM_ST = {belum:"Belum ada QR", sudah:"Sudah ada QR", "":"Semua merchant"};
+function qmIndex(){                                // MID -> baris QR siap terbaru
+  const m = new Map();
+  for (const r of QR.rows || []) if (r.status === 1 && r.mid && r.qr_path) { const k = qrKey(r.mid); const o = m.get(k); if (!o || (r.sumber === "admin" && o.sumber !== "admin") || (r.sumber === o.sumber && r.id > o.id)) m.set(k, r); }
+  return m;
+}
+const qmQr = (x, ix) => ix.get(qrKey(x.mid)) || (x.mid2 ? ix.get(qrKey(x.mid2)) : null) || null;
+async function renderQrisAdd(){
+  const el = $("qmAdm"); if (!el) return;
+  const K = T.kelola;
+  if (!K || !K.all) { el.innerHTML = `<p class="note bad">Data merchant belum tersedia. Muat ulang halaman.</p>`; return; }
+  if (!QM.data) el.innerHTML = `<div class="ob-load"><div class="spin"></div></div><p class="note" style="text-align:center">Memuat daftar Livin' Merchant dan QR…</p>`;
+  try { await Promise.all([K.load("lvm"), loadQr(true), qrFrame()]); }
+  catch(e){ el.innerHTML = `<p class="note bad">Gagal memuat data: ${esc(e.message)}</p><button class="btn-sm" id="qmRetry">Coba lagi</button>`; $("qmRetry").onclick = renderQrisAdd; return; }
+  QM.data = K.all();
+  if (!QM.data) { el.innerHTML = `<p class="note">Data Livin' Merchant belum diupload.</p>`; return; }
+  qrCount();
+  qmDraw();
+}
+function qmDraw(){
+  const el = $("qmAdm"); if (!el || !QM.data) return;
+  const area = T.area(), ix = qmIndex();
+  const L = QM.data.list.filter(x => !area || x.area === area);
+  const cabs = [...L.reduce((m, x) => m.set(x.kc, (m.get(x.kc) || 0) + 1), new Map())].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  if (QM.kc && !cabs.some(([c]) => c === QM.kc)) QM.kc = "";
+  const inCab = QM.kc ? L.filter(x => x.kc === QM.kc) : L;
+  const sudah = inCab.filter(x => qmQr(x, ix)).length;
+  const wilayah = area ? T.drop.title(area) : "Region XI";
+  el.innerHTML = `
+    <div class="kpis qm-kpis">
+      <button class="kpi ${QM.st === "" ? "on" : ""}" data-st=""><div class="lbl">Livin' Merchant</div><div class="val">${fNum(inCab.length)}</div><div class="cmp">${esc(QM.kc ? `cabang ${QM.kc}` : wilayah)}</div></button>
+      <button class="kpi qm-k-belum ${QM.st === "belum" ? "on" : ""}" data-st="belum"><div class="lbl">Belum ada QR</div><div class="val">${fNum(inCab.length - sudah)}</div><div class="cmp">perlu diupload</div></button>
+      <button class="kpi qm-k-sudah ${QM.st === "sudah" ? "on" : ""}" data-st="sudah"><div class="lbl">Sudah ada QR</div><div class="val">${fNum(sudah)}</div><div class="cmp">${inCab.length ? Math.round(sudah / inCab.length * 100) : 0}% merchant</div></button>
+    </div>
+    <div class="panel"><div class="panel-head"><h3>${QM.st === "belum" ? "Merchant yang belum ada QR" : QM.st === "sudah" ? "Merchant yang sudah ada QR" : "Semua Livin' Merchant"}</h3><p>Klik merchant untuk upload atau tempel gambar QR. QR tersimpan sesuai MID dan langsung tampil di Livin' Merchant Outbranch. Gunakan filter Area di kanan atas untuk memilih wilayah.</p></div>
+      <div class="filters"><label>Cabang <select id="qmKc"><option value="">Semua cabang (${fNum(L.length)})</option>${cabs.map(([c, n]) => `<option value="${esc(c)}" ${QM.kc === c ? "selected" : ""}>${esc(c)} ${esc(T.drop.title(T.drop.bn(c)))} (${fNum(n)})</option>`).join("")}</select></label>
+        <label>Status QR <select id="qmSt">${Object.entries(QM_ST).map(([v, l]) => `<option value="${v}" ${QM.st === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label>Cari <input id="qmQ" type="search" placeholder="Nama merchant atau MID" value="${esc(QM.q)}" autocomplete="off"></label></div>
+      <p class="ob-err" id="qmMsg" role="status"></p>
+      <div id="qmList"></div></div>
+    <p class="note">Sumber: data Livin' Merchant posisi ${esc(tglLvm(QM.data.asof))}.</p>`;
+  el.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { QM.st = b.dataset.st; QM.n = 50; qmDraw(); });
+  $("qmKc").onchange = () => { QM.kc = $("qmKc").value; QM.n = 50; qmDraw(); };
+  $("qmSt").onchange = () => { QM.st = $("qmSt").value; QM.n = 50; qmDraw(); };
+  $("qmQ").oninput = () => { QM.q = $("qmQ").value; QM.n = 50; qmList(inCab, ix); };
+  qmList(inCab, ix);
+}
+function qmList(L, ix){
+  const box = $("qmList"); if (!box) return;
+  const q = QM.q.trim().toLowerCase(), qk = qrKey(QM.q);
+  const rows = L.filter(x => { const has = !!qmQr(x, ix); return (QM.st === "" || (QM.st === "sudah") === has)
+    && (!q || x.nm.toLowerCase().includes(q) || (qk && (qrKey(x.mid).includes(qk) || qrKey(x.mid2).includes(qk)))); })
+    .sort((a, b) => String(a.kc).localeCompare(String(b.kc)) || b.sv - a.sv);
+  const shown = rows.slice(0, QM.n);
+  box.innerHTML = !rows.length ? `<p class="note">${QM.st === "belum" && !q ? "Semua merchant di filter ini sudah punya QR." : "Tidak ada merchant yang cocok."}</p>`
+    : `<p class="km-count">${fNum(rows.length)} merchant</p><div class="tbl-wrap full"><table class="qa-tbl qm-tbl"><thead><tr><th>Cabang</th><th>Merchant</th><th>MID</th><th>LOB</th><th>QR</th></tr></thead><tbody>
+      ${shown.map(x => { const r = qmQr(x, ix); return `<tr class="clk" data-qm="${x.i}" tabindex="0"><td>${esc(x.kc || "–")} <small class="pj-sub">${esc(T.drop.title(T.drop.bn(x.kc || "")))}</small></td>
+        <td><b>${esc(x.nm)}</b>${x.al || x.kab ? `<small class="pj-sub">${esc([x.al, x.kab].filter(Boolean).join(", ").slice(0, 90))}</small>` : ""}</td>
+        <td>${esc(x.mid || "–")}${x.mid2 ? `<small class="pj-sub">${esc(x.mid2)}</small>` : ""}</td><td>${esc(x.lob ? T.drop.title(x.lob) : "–")}</td>
+        <td>${r ? `<span class="qm-has"><img class="qr-th sm" data-qrimg="${esc(r.qr_path)}" alt="">${qrStat(1)}</span>` : `<span class="qr-st qr-wait">Belum ada QR</span>`}</td></tr>`; }).join("")}</tbody></table></div>
+      ${rows.length > shown.length ? `<button class="btn-sm" id="qmMore">Tampilkan ${fNum(Math.min(50, rows.length - shown.length))} lagi <small>(${fNum(rows.length - shown.length)} tersisa)</small></button>` : ""}`;
+  qrImgs(box);
+  box.querySelectorAll("[data-qm]").forEach(t => { const go = () => qmOpen(QM.data.list.find(x => x.i === +t.dataset.qm)); t.onclick = go; t.onkeydown = e => { if (e.key === "Enter") go(); }; });
+  if ($("qmMore")) $("qmMore").onclick = () => { QM.n += 50; qmList(L, ix); };
+}
+function qmOpen(x){
+  if (!x) return;
+  const r = qmQr(x, qmIndex());
+  let file = null;
+  T.dlgOpen(r ? "Ganti QR" : "Upload QR", `${x.nm}, cabang ${x.kc || "–"}`, `<form id="qaF" class="rs-form ob-form qa-form" novalidate>
+    <dl class="ob-dl"><div><dt>Cabang</dt><dd>${esc(x.kc || "–")} ${esc(T.drop.title(T.drop.bn(x.kc || "")))}</dd></div>
+      ${x.area ? `<div><dt>Area</dt><dd>${esc(T.drop.title(x.area))}</dd></div>` : ""}
+      ${x.al || x.kab ? `<div><dt>Alamat</dt><dd>${esc([x.al, x.kab].filter(Boolean).join(", "))}</dd></div>` : ""}
+      ${x.lob ? `<div><dt>LOB</dt><dd>${esc(T.drop.title(x.lob))}</dd></div>` : ""}
+      ${r ? `<div><dt>QR saat ini</dt><dd>${qrStat(1)} ${esc(fT(r.done_at))}${r.done_by_nama ? " oleh " + esc(r.done_by_nama) : ""}</dd></div>` : ""}</dl>
+    <label>Gambar QR <small>(JPG atau PNG, maksimal 5 MB)</small></label>
+    <div class="qa-drop" id="qaDrop" tabindex="0" role="button" aria-label="Pilih, seret, atau tempel gambar QR">
+      ${r ? `<img id="qaPrev" data-qrimg="${esc(r.qr_path)}" alt="QR saat ini">` : `<img id="qaPrev" alt="" hidden>`}
+      <span id="qaDropT">Klik untuk memilih gambar, seret ke sini, atau tempel (Ctrl+V)</span></div>
+    <input type="file" id="qaFile" accept="image/png,image/jpeg" hidden>
+    <label for="qaMid">MID merchant <small>(QR disimpan sesuai MID ini)</small></label>
+    ${x.mid2 && qrKey(x.mid2) !== qrKey(x.mid) ? `<select id="qaMid"><option value="${esc(qrKey(x.mid))}">${esc(x.mid)}</option><option value="${esc(qrKey(x.mid2))}">${esc(x.mid2)}</option></select>`
+      : `<input id="qaMid" maxlength="30" autocomplete="off" value="${esc(qrKey(x.mid))}">`}
+    <p class="ob-err" id="qaErr" role="alert"></p>
+    <div class="ov-acts"><button class="ob-btn pri" type="submit">${r ? "Simpan QR baru" : "Simpan QR"}</button>
+      ${r ? `<button class="ob-btn" type="button" id="qaDl">Download dengan frame</button>` : ""}</div></form>`);
+  qrImgs($("qaF"));
+  const drop = $("qaDrop"), prev = $("qaPrev"), err = $("qaErr");
+  const take = f => {
+    err.className = "ob-err"; err.textContent = "";
+    if (!f) return;
+    if (!/^image\/(png|jpeg)$/.test(f.type)) { err.textContent = "Gambar harus berformat JPG atau PNG."; return; }
+    if (f.size > QR_MAX) { err.textContent = "Ukuran gambar maksimal 5 MB."; return; }
+    file = f; prev.hidden = false; prev.removeAttribute("data-qrimg"); prev.src = URL.createObjectURL(f); prev.alt = "Pratinjau QR";
+    $("qaDropT").textContent = `${f.name || "Gambar tempelan"} (${fKB(f.size)}). Klik, seret, atau tempel untuk mengganti.`;
+  };
+  QR.paste = take;
+  drop.onclick = () => $("qaFile").click();
+  drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("qaFile").click(); } };
+  $("qaFile").onchange = () => { take($("qaFile").files[0]); $("qaFile").value = ""; };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("on"); };
+  drop.ondragleave = () => drop.classList.remove("on");
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove("on"); take([...e.dataTransfer.files].find(f => /^image\//.test(f.type)) || e.dataTransfer.files[0]); };
+  drop.focus();
+  if ($("qaDl")) $("qaDl").onclick = () => qrDownload(r, $("qaDl"));
+  $("qaF").onsubmit = async e => {
+    e.preventDefault();
+    const mid = qrKey($("qaMid").value);
+    err.className = "ob-err"; err.textContent = "";
+    if (!/^[0-9A-Z]{5,30}$/.test(mid)) { err.textContent = "MID hanya huruf dan angka, 5 sampai 30 karakter."; return; }
+    if (!file) { err.textContent = "Pilih, seret, atau tempel gambar QR dulu."; return; }
+    const bs = [...$("qaF").querySelectorAll("button")]; bs.forEach(b => b.disabled = true);
+    const path = `m/${mid}/${Date.now()}.${file.type === "image/png" ? "png" : "jpg"}`;
+    try {
+      err.textContent = "Mengupload QR…";
+      await qrPut(path, file, false);
+      const other = [x.mid, x.mid2].map(qrKey).find(k => k && k !== mid) || null;
+      let res;
+      try { res = await sb("/rest/v1/rpc/qris_admin_simpan", {method:"POST", body:{p_mid:mid, p_mid2:other, p_nama:x.nm, p_kode_cabang:x.kc || null, p_path:path,
+              p_info:{on:x.on || "", al:x.al || "", cabang:x.kc || "", sumber:"Add QRIS Admin"}}}); }
+      catch(e2){ qrDel(path); throw e2; }
+      (res && res.hapus || []).forEach(qrDel);
+      QV.clear();
+      T.logAct("add QRIS admin", `${x.nm}, MID ${mid}${res && res.terpenuhi ? `, ${res.terpenuhi} permintaan ikut terpenuhi` : ""}`.slice(0, 300));
+      T.dlgClose(); QR.paste = null;
+      await loadQr(true); qrCount(); qmDraw();
+      const m = $("qmMsg"); if (m) { m.className = "ob-err ok"; m.textContent = `QR ${x.nm} (MID ${mid}) tersimpan dan sudah tampil di Livin' Merchant Outbranch.${res && res.terpenuhi ? ` ${res.terpenuhi} permintaan QR yang menunggu ikut terpenuhi.` : ""}`; }
+    } catch(e3){ bs.forEach(b => b.disabled = false); err.className = "ob-err"; err.textContent = "Gagal menyimpan: " + e3.message; }
+  };
+}
 
 /* ================================================================== MERCHANT KELOLAAN (Outbranch)
  * Semua merchant milik kode cabang akun, dipisah per sub-halaman: e-Channel (MID EDC & e-commerce) dan Livin' Merchant. */
@@ -2682,5 +2819,5 @@ async function saveReview(p, to){
   } catch(e){ msg.textContent = "Gagal menyimpan: " + errMsg(e); btns.forEach(b => b.disabled = false); }
 }
 
-window.PJ = {onStart, onLogin, renderOb, renderAdm, renderQris, qrReady, qrSection, qrKey};
+window.PJ = {onStart, onLogin, renderOb, renderAdm, renderQris, renderQrisAdd, qrReady, qrSection, qrKey};
 })();

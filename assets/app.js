@@ -3375,9 +3375,9 @@ $("aoReload").addEventListener("click", async () => { const b = $("aoReload"); b
 $("aoXls").addEventListener("click", aoExcel);
 document.querySelectorAll(".ao-seg [data-go]").forEach(b => b.addEventListener("click", () => goTab(b.dataset.go)));
 
-const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, pjob:() => window.PJ && window.PJ.renderOb(), qris:() => window.PJ && window.PJ.renderQris && window.PJ.renderQris(), pengajuan:() => window.PJ && window.PJ.renderAdm(), wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, cif:renderCif, kopra:renderKopra, giro:renderGiro, meja:renderMeja, aktob:renderAktOb, reason:renderReason, upload:renderUpload, log:renderLog};
+const RENDER = {ringkasan:renderSummary, atm:renderATM, edc:renderEDC, lvm:renderLVM, cabang:renderCabang, merchant:renderMerchant, users:renderUsers, pjob:() => window.PJ && window.PJ.renderOb(), qris:() => window.PJ && window.PJ.renderQris && window.PJ.renderQris(), qrisadd:() => window.PJ && window.PJ.renderQrisAdd && window.PJ.renderQrisAdd(), pengajuan:() => window.PJ && window.PJ.renderAdm(), wpr:renderWPR, duta:renderDuta, usak:renderUsak, senator:renderSenator, akuisisi:renderAkuisisi, klik:renderKlik, cif:renderCif, kopra:renderKopra, giro:renderGiro, meja:renderMeja, aktob:renderAktOb, reason:renderReason, upload:renderUpload, log:renderLog};
 let TAB = "ringkasan";
-const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", cif:"Akuisisi New CIF 3P + I", kopra:"Dashboard USAK Kopra", giro:"Dashboard Giro New CIF", meja:"Meja Kerja", aktob:"Aktivitas Outbranch", qris:"Aktivitas Outbranch", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan Payment Link", pengajuan:"Pengajuan"};
+const TITLES = {ringkasan:"Overview", atm:"ATM & CRM", edc:"EDC Merchant", lvm:"Livin' Merchant", cabang:"Scorecard cabang", merchant:"Pencarian", users:"Kelola pengguna", wpr:"Weekly Performance Report", duta:"Dashboard GMM Duta Transaksi", usak:"Dashboard GMM USAK Livin' Merchant Fase 3", senator:"Dashboard Monitoring Senator", akuisisi:"Dashboard Akuisisi EDC", klik:"Experience KLIK Livin' Food", cif:"Akuisisi New CIF 3P + I", kopra:"Dashboard USAK Kopra", giro:"Dashboard Giro New CIF", meja:"Meja Kerja", aktob:"Aktivitas Outbranch", qris:"Aktivitas Outbranch", qrisadd:"Add QRIS", reason:"Reason SV Drop", upload:"Update data", log:"Log aktivitas", pjob:"Pengajuan Payment Link", pengajuan:"Pengajuan"};
 const PARENT = {duta:"ringkasan", usak:"lvm", reason:"aktob", qris:"aktob"};        // halaman turunan: tidak punya menu sendiri
 function subTitle(){
   if (USER && USER.atf) return TAB === "upload" ? "Khusus Admin ATF. Upload file Akuisisi New CIF, Dashboard USAK Kopra, atau Dashboard Giro New CIF terbaru; data diolah otomatis lalu terupdate untuk Pengguna ATF."
@@ -3402,6 +3402,7 @@ function subTitle(){
     log: "Khusus admin. Siapa membuka dashboard, halaman apa, dan file apa yang diunduh. Waktu dalam WITA.",
     upload: USER && USER.atf ? "Khusus Admin ATF. Upload file Akuisisi New CIF terbaru; data diolah otomatis lalu terupdate untuk Pengguna ATF." : "Upload file Excel terbaru sesuai unit Anda; data diolah otomatis lalu dashboard terupdate untuk pengguna unit tersebut.",
     aktob: "Khusus Admin Raja. Kunjungan Outbranch ke merchant kelolaan dan titik lokasi merchant (Pin Point) dari menu Kelolaan.",
+    qrisadd: "Khusus Admin Raja. Upload QR untuk Livin' Merchant yang belum punya QRIS. QR tersimpan sesuai MID dan langsung tampil di Livin' Merchant Outbranch.",
     qris: "Khusus Admin Raja. Permintaan QR dari menu Add QRIS Outbranch dan Branch Manager. Upload atau tempel gambar QR, lalu QR muncul di Kelolaan cabang pengaju.",
     reason: `Khusus Admin Raja. Alasan penurunan sales volume merchant e-Channel, diisi oleh tim cabang. Pembanding: Top 20 SV drop per cabang, YTD W${D.edc.week} ${D.edc.year}`,
     duta: D.duta ? `Region XI Bali & Nusra, posisi ${D.duta.asof}${D.duta.since?`, dihitung sejak ${D.duta.since}`:""}` : "",
@@ -3421,7 +3422,7 @@ function renderTab(){
 function goTab(t){
   if (USER.lim && !(["outbranch","bm"].includes(USER.role) && t === "pjob")) t = "merchant";
   if (USER.atf && !(ATF_TABS.includes(t) || (t === "upload" && isAtf()))) t = atfHome();
-  if ((t === "aktob" || t === "reason" || t === "qris") && !isRaja()) t = "ringkasan";
+  if ((t === "aktob" || t === "reason" || t === "qris" || t === "qrisadd") && !isRaja()) t = "ringkasan";
   TAB = t; document.body.dataset.tab = t;
   $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja" || t === "pengajuan" || t === "pjob" || t === "qris" || ATF_TABS.includes(t);
   const navT = document.querySelector(`#tabs button[data-tab="${t}"]`) ? t : (PARENT[t] || t);
@@ -3433,7 +3434,7 @@ function goTab(t){
 }
 // ===== Presentasi (slide 16:9) dan PDF =====
 const PV = {busy:false, i:0, n:0};
-const PV_SKIP = ["merchant","users","upload","log","meja","pengajuan","pjob","aktob","qris"];
+const PV_SKIP = ["merchant","users","upload","log","meja","pengajuan","pjob","aktob","qris","qrisadd"];
 const PV_ALL = ["ringkasan","edc","atm","lvm","cabang","reason","wpr","duta","usak","senator","akuisisi","klik"];
 function pvAvail(t){
   if (t === "reason") return isRaja();
@@ -3727,6 +3728,7 @@ function start(){
   $("navMeja").hidden = !isRatu();
   $("navPj").hidden = !isPjAdm();
   $("navAktOb").hidden = !isRaja();
+  if ($("navQrisAdd")) $("navQrisAdd").hidden = !isRaja();
   if ($("navYokke")) $("navYokke").hidden = !isRaja();
   $("navWeekly").hidden = lim || atf || !(D.duta || D.usak || D.senator || D.akuisisi || D.klik);
   if (isAdm()) loadUsers().catch(e => console.warn(e));
@@ -3809,6 +3811,13 @@ function kelLvm(kc){
     al:(m.al && m.al[i]) || "", kab:c(m.kab,i), reg:m.d[i] || "", usak:!!m.u[i], sv:m.svy[i] || 0, fq:m.fqy[i] || 0, fb:m.fby[i] || 0, svm:m.svm[i] || 0, fqm:m.fqm[i] || 0});
   return {list:out, asof:m.asof};
 }
+function kelLvmAll(){                       // Add QRIS Admin Raja: semua Livin' Merchant + area cabangnya
+  const m = BOX.lvm; if (!m) return null; const out = [];
+  const c = (o, i) => { const v = o ? cv(o, i) : ""; return v == null || v === "0" ? "" : String(v); };
+  for (let i = 0; i < m.n; i++) out.push({i, kc:m.c[i] || "", area:BAREA[m.c[i]] || "", nm:String(m.nm[i] || "–"), mid:m.mid[i] || "", mid2:m.mid2[i] || "",
+    lob:c(m.lob,i), al:(m.al && m.al[i]) || "", kab:c(m.kab,i), sv:m.svy[i] || 0});
+  return {list:out, asof:m.asof};
+}
 function kelFind(q){                       // Add QRIS: cari MID di semua cabang (e-Channel dan Livin' Merchant)
   const key = v => String(v == null ? "" : v).replace(/[^0-9A-Za-z]/g, "").toUpperCase(), k = key(q), out = [];
   if (!k) return out;
@@ -3833,5 +3842,5 @@ window.TBR = {$, esc, sb, avatarHtml, goTab, logAct, dlgOpen, dlgClose, AuthErr,
   drop:{load:force => Promise.all([loadBox("merchant"), loadReasons(force)]), targets:dropTargets, reasonsFor, rsDate, rsTime, RS_KAT,
     box:() => BOX.merchant, form:(info, edit) => openReasonForm(info, edit), hook:fn => { REASON_HOOK = fn; },
     fC, fP, fRp, fN, edcTag, bn:c => bn(c), cabang:() => suCabangList(), cabangOptions, title},
-  kelola:{load:k => loadBox(k === "lvm" ? "lvm" : "merchant"), edc:kelEdc, lvm:kelLvm, open:kelOpen, find:kelFind}};
+  kelola:{load:k => loadBox(k === "lvm" ? "lvm" : "merchant"), edc:kelEdc, lvm:kelLvm, all:kelLvmAll, open:kelOpen, find:kelFind}, area:() => AREA};
 })();

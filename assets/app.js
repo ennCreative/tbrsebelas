@@ -744,6 +744,25 @@ function scFmt(p, k, v){
   if (k === "sv" || k === "md" || k === "af") return fRp(v);
   return fC(v);
 }
+const scCalm = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function scConfetti(){                    // kertas emas jatuh pelan di belakang podium
+  const C = ["#f5b800","#ffe08a","#ffffff","#c9d1da","#d8935b"];
+  return Array.from({length:26}, (_,i) => `<b class="sc-cf" style="left:${(i*37+11)%100}%;--d:${(i*0.61)%7}s;--t:${7+(i*1.3)%5}s;--x:${(i%2?1:-1)*(10+(i*7)%30)}px;background:${C[i%5]}"></b>`).join("");
+}
+function scAnimate(met){                  // angka berjalan, sinkron dengan podium yang naik
+  const host = $("scPodium"), tok = SC.tok = (SC.tok||0) + 1, p = SC.p;
+  host.classList.remove("sc-go"); void host.offsetWidth; host.classList.add("sc-go");
+  const sec = $("tab-cabang"); sec && (sec.classList.remove("sc-in"), void sec.offsetWidth, sec.classList.add("sc-in"));
+  if (scCalm()) return;
+  const delay = {"sc-p3":900, "sc-p2":1300, "sc-p1":1800};
+  host.querySelectorAll(".sc-val[data-n]").forEach(el => {
+    const end = +el.dataset.n, cls = el.closest(".sc-place").classList[1], wait = delay[cls] || 900, dur = 2600;
+    el.innerHTML = scFmt(p, met, 0); let t0 = null;
+    const step = t => { if (SC.tok !== tok) return; t0 ??= t; const k = Math.min(1, Math.max(0, (t - t0 - wait) / dur));
+      const e = 1 - Math.pow(1 - k, 4); el.innerHTML = scFmt(p, met, k < 1 ? (Number.isInteger(end) ? Math.round(end * e) : end * e) : end); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
 function scSub(p, o){                     // keterangan kedua di podium
   if (p === "edc" || p === "ecom") return `${fN(o.merch)} merchant${o.gSv!=null?`, SV ${o.gSv>=0?"naik":"turun"} ${fP(Math.abs(o.gSv))}`:""}`;
   if (p === "lvm") return `${fN(o.ak)} akuisisi${o.pAk!=null?`, ${fP(o.pAk)} target`:""}`;
@@ -765,12 +784,14 @@ function renderCabang(){
   const wil = AREA ? title(AREA) : "Region XI";
   const top = ranked.slice(0, 3), place = ["sc-p2","sc-p1","sc-p3"], order = [top[1], top[0], top[2]];
   $("scPodium").innerHTML = !top.length ? `<p class="note">Belum ada data ${esc(P.l)} untuk filter ini.</p>` : `
-    <div class="sc-pod-h"><b>Podium ${esc(P.l)}</b><span>${esc(mLbl)}, ${esc(wil)}${SC.kelas?`, kelas ${esc(SC.kelas)}`:""}</span></div>
+    <div class="sc-stage" aria-hidden="true"><i class="sc-rays"></i><i class="sc-spot"></i><i class="sc-floor"></i>${scConfetti()}</div>
+    <div class="sc-pod-h"><b><svg class="sc-cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4Zm10 1h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3m5 2v4m-4 4h8m-6 0 .5-4h3l.5 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Juara ${esc(P.l)}</b><span>${esc(mLbl)}, ${esc(wil)}${SC.kelas?`, kelas ${esc(SC.kelas)}`:""}</span></div>
     <div class="sc-pod">${order.map((o,i) => o ? `<div class="sc-place ${place[i]}">
       <div class="sc-card"><span class="sc-medal" aria-label="Peringkat ${o.rk}">${o.rk}</span>
         <b class="sc-nm">${esc(o.nm || o.c)}</b><small>${esc(o.c)}, ${esc(title(o.a))}</small>
-        <span class="sc-val">${scFmt(SC.p, met, o[met])}</span><small class="sc-sub">${scSub(SC.p, o)}</small></div>
+        <span class="sc-val" data-n="${o[met]}">${scFmt(SC.p, met, o[met])}</span><small class="sc-sub">${scSub(SC.p, o)}</small></div>
       <div class="sc-step"><span>${o.rk}</span></div></div>` : `<div class="sc-place ${place[i]} kosong"></div>`).join("")}</div>`;
+  scAnimate(met);
   $("scTitle").textContent = `Peringkat ${P.l}, posisi 4 dan seterusnya`;
   $("scSub").textContent = `${P.src}. Diurutkan menurut ${mLbl}.${tanpa ? ` ${tanpa} cabang belum punya nilai ini sehingga tidak diberi peringkat.` : ""}`;
   const base = [{k:"rk",l:"#",num:1,f:fN}, {k:"c",l:"Kode"}, {k:"nm",l:"Cabang"}, {k:"a",l:"Area",f:title}, {k:"k",l:"Kelas"}];

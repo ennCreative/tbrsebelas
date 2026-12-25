@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=20261224d">
+<link rel="stylesheet" href="assets/style.css?v=20261225a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 </head>
@@ -554,7 +554,12 @@
 
     <!-- CABANG -->
     <section class="tab" id="tab-cabang" hidden>
-      <div class="panel"><div class="panel-head"><h3>Kinerja cabang lintas produk</h3><p>ATM menurut cabang mapping mesin, EDC menurut cabang rekening, Livin' Merchant menurut cabang final.</p></div><div id="tCabang"></div></div>
+      <div class="sc-bar">
+        <div class="sc-tabs" id="scProd" role="group" aria-label="Pilih produk"></div>
+        <div class="sc-filt"><label>Peringkat menurut <select id="scMet"></select></label><label>Kelas cabang <select id="scKelas"></select></label></div>
+      </div>
+      <div class="panel sc-podp" id="scPodium"></div>
+      <div class="panel"><div class="panel-head"><h3 id="scTitle">Peringkat cabang</h3><p id="scSub"></p></div><div id="tCabang"></div></div>
     </section>
   </div>
 </div>
@@ -578,8 +583,8 @@
 </dialog>
 <script src="assets/config.js"></script>
 <script src="assets/charts.js"></script>
-<script src="assets/app.js?v=20261224d"></script>
-<script src="assets/pengajuan.js?v=20261224d"></script>
+<script src="assets/app.js?v=20261225a"></script>
+<script src="assets/pengajuan.js?v=20261225a"></script>
 <script src="assets/pwa.js"></script>
 </body>
 </html>

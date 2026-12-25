@@ -711,22 +711,72 @@ function renderLVM(){
 }
 
 /* ================================================================== SCORECARD */
+/* ---- Scorecard cabang per produk: podium 3 besar + peringkat 4 dan seterusnya ---- */
+const SC = {p:"edc", met:{}, kelas:""};
+const SC_EDCM = [["sv","Sales volume YTD"],["gSv","Growth sales volume"],["md","MDFG / fee YTD"],["tx","Transaksi YTD"],["merch","Jumlah merchant"]];
+const SC_PROD = {
+  edc: {l:"EDC", mets:SC_EDCM, src:"EDC menurut cabang rekening, tanpa segmen E-Commerce"},
+  lvm: {l:"Livin' Merchant", mets:[["ak","Akuisisi YTD"],["pAk","% target akuisisi"],["usak","USAK"],["pU","% target USAK"]], src:"Livin' Merchant menurut cabang final"},
+  ecom:{l:"E-Commerce", mets:SC_EDCM, src:"Merchant segmen E-Commerce menurut cabang rekening"},
+  atm: {l:"ATM & CRM", mets:[["at","Transaksi YTD"],["af","FBI YTD"],["avg","Transaksi per mesin"],["atm","Jumlah mesin"]], src:"ATM & CRM menurut cabang mapping mesin"}};
+function scRows(p){
+  const R = {}, g = c => R[c] || (R[c] = {c, nm:bn(c), a:BAREA[c]||"", k:KELAS[c]||"Lainnya"});
+  if (p === "edc" || p === "ecom"){
+    const E = D.edc, I = Object.fromEntries(E.cols.map((c,i)=>[c,i]));
+    for (const r of E.cube) if (inArea(r[0]) && ((r[2] === "E-COMMERCE") === (p === "ecom"))){
+      const o = g(r[1]); for (const k of ["sv","svp","md","mdp","tx","txp","merch"]) o[k] = (o[k]||0) + (r[I[k]]||0); }
+    for (const o of Object.values(R)) o.gSv = gr(o.sv, o.svp);
+  } else if (p === "lvm"){
+    for (const r of D.lvm.cube) if (inArea(r[0])){ const o = g(r[1]); o.ak = (o.ak||0) + (r[3].startsWith("New Akuisisi") ? r[4] : 0); o.usak = (o.usak||0) + r[6]; }
+    for (const o of Object.values(R)){ const t = tgtFor([o.c]); o.pAk = t.akYtd ? o.ak/t.akYtd : null; o.pU = t.usak ? o.usak/t.usak : null; }
+  } else {
+    for (const m of D.atm.machines) if (inArea(m.a)){ const o = g(m.c); o.atm = (o.atm||0) + 1; o.af = (o.af||0) + mYtd(m,"f"); o.at = (o.at||0) + mYtd(m,"t"); }
+    for (const o of Object.values(R)) o.avg = o.atm ? o.at/o.atm : null;
+  }
+  return Object.values(R).filter(o => o.c && inArea(o.a) && (!SC.kelas || o.k === SC.kelas));
+}
+function scFmt(p, k, v){
+  if (v == null) return "–";
+  if (k === "gSv") return `<span class="${v>=0?"up":"down"}">${v>=0?"▲":"▼"} ${fP(Math.abs(v))}</span>`;
+  if (k === "pAk" || k === "pU") return pctHtml(v);
+  if (k === "merch" || k === "atm" || k === "ak" || k === "usak") return fN(v);
+  if (k === "avg") return fN(Math.round(v));
+  if (k === "sv" || k === "md" || k === "af") return fRp(v);
+  return fC(v);
+}
+function scSub(p, o){                     // keterangan kedua di podium
+  if (p === "edc" || p === "ecom") return `${fN(o.merch)} merchant${o.gSv!=null?`, SV ${o.gSv>=0?"naik":"turun"} ${fP(Math.abs(o.gSv))}`:""}`;
+  if (p === "lvm") return `${fN(o.ak)} akuisisi${o.pAk!=null?`, ${fP(o.pAk)} target`:""}`;
+  return `${fN(o.atm)} mesin, ${fC(o.at)} transaksi`;
+}
 function renderCabang(){
-  const A = D.atm, E = D.edc, EI = Object.fromEntries(E.cols.map((c,i)=>[c,i])), n = A.last+1;
-  const R = {};
-  const g = c => R[c] || (R[c] = {c, nm:bn(c), a:BAREA[c]||"", k:KELAS[c]||"-", atm:0, af:0, at:0, sv:0, svp:0, md:0, ak:0, usak:0});
-  for (const m of A.machines) if (inArea(m.a)) { const o = g(m.c); o.atm++; o.af += mYtd(m,"f"); o.at += mYtd(m,"t"); }
-  for (const r of E.cube) if (inArea(r[0])) { const o = g(r[1]); o.sv += r[EI.sv]; o.svp += r[EI.svp]; o.md += r[EI.md]; }
-  for (const r of D.lvm.cube) if (inArea(r[0])) { const o = g(r[1]); if (r[3].startsWith("New Akuisisi")) o.ak += r[4]; o.usak += r[6]; }
-  const rows = Object.values(R).filter(o => o.c && inArea(o.a)).map(o => { const t = tgtFor([o.c]);
-    return {...o, pAk: t.akYtd ? o.ak/t.akYtd : null, pU: t.usak ? o.usak/t.usak : null, gSv: gr(o.sv,o.svp)}; });
-  const gh = (x,v) => v==null?"–":`<span class="${v>=0?"up":"down"}">${fP(v)}</span>`;
-  table($("tCabang"), {csv:"scorecard_cabang", sort:"md", page:30, rows, cols:[
-    {k:"c",l:"Kode"}, {k:"nm",l:"Cabang"}, {k:"a",l:"Area",f:title}, {k:"k",l:"Kelas"},
-    {k:"atm",l:"ATM/CRM",num:1,f:fN}, {k:"at",l:`Trx ATM YTD ${BLN[A.last]}`,num:1,f:fC}, {k:"af",l:"FBI ATM YTD",num:1,f:fC},
-    {k:"sv",l:`SV EDC YTD W${E.week}`,num:1,f:fC}, {k:"gSv",l:"Growth SV",num:1,h:gh}, {k:"md",l:"MDFG EDC",num:1,f:fC},
-    {k:"ak",l:"Akuisisi LVM YTD",num:1,f:fN}, {k:"pAk",l:"% Target",num:1,f:pctHtml}, {k:"usak",l:"USAK",num:1,f:fN}, {k:"pU",l:"% USAK",num:1,f:pctHtml}],
-    foot: r => { const s=k=>sum(r,x=>x[k]); return ["","Total","","", fN(s("atm")), fC(s("at")), fC(s("af")), fC(s("sv")), gh(0,gr(s("sv"),s("svp"))), fC(s("md")), fN(s("ak")), "", fN(s("usak")), ""]; }});
+  const host = $("tab-cabang"); if (!host) return;
+  const P = SC_PROD[SC.p], mets = P.mets, met = SC.met[SC.p] || mets[0][0], mLbl = mets.find(x=>x[0]===met)[1];
+  const all = scRows(SC.p);
+  const ranked = all.filter(o => o[met] != null && isFinite(o[met])).sort((x,y) => y[met] - x[met]).map((o,i) => ({...o, rk:i+1}));
+  const tanpa = all.length - ranked.length;
+  const kelasList = [...new Set(Object.values(KELAS).filter(Boolean))].sort();
+  $("scProd").innerHTML = Object.entries(SC_PROD).map(([k,x]) => `<button type="button" data-p="${k}" class="${k===SC.p?"on":""}" aria-pressed="${k===SC.p}">${x.l}</button>`).join("");
+  $("scMet").innerHTML = mets.map(([k,l]) => `<option value="${k}"${k===met?" selected":""}>${l}</option>`).join("");
+  $("scKelas").innerHTML = `<option value="">Semua kelas</option>` + kelasList.map(k => `<option${k===SC.kelas?" selected":""}>${esc(k)}</option>`).join("");
+  $("scProd").querySelectorAll("button").forEach(b => b.onclick = () => { if (SC.p === b.dataset.p) return; SC.p = b.dataset.p; $("tCabang")._st = null; renderCabang(); });
+  $("scMet").onchange = e => { SC.met[SC.p] = e.target.value; $("tCabang")._st = null; renderCabang(); };
+  $("scKelas").onchange = e => { SC.kelas = e.target.value; renderCabang(); };
+  const wil = AREA ? title(AREA) : "Region XI";
+  const top = ranked.slice(0, 3), place = ["sc-p2","sc-p1","sc-p3"], order = [top[1], top[0], top[2]];
+  $("scPodium").innerHTML = !top.length ? `<p class="note">Belum ada data ${esc(P.l)} untuk filter ini.</p>` : `
+    <div class="sc-pod-h"><b>Podium ${esc(P.l)}</b><span>${esc(mLbl)}, ${esc(wil)}${SC.kelas?`, kelas ${esc(SC.kelas)}`:""}</span></div>
+    <div class="sc-pod">${order.map((o,i) => o ? `<div class="sc-place ${place[i]}">
+      <div class="sc-card"><span class="sc-medal" aria-label="Peringkat ${o.rk}">${o.rk}</span>
+        <b class="sc-nm">${esc(o.nm || o.c)}</b><small>${esc(o.c)}, ${esc(title(o.a))}</small>
+        <span class="sc-val">${scFmt(SC.p, met, o[met])}</span><small class="sc-sub">${scSub(SC.p, o)}</small></div>
+      <div class="sc-step"><span>${o.rk}</span></div></div>` : `<div class="sc-place ${place[i]} kosong"></div>`).join("")}</div>`;
+  $("scTitle").textContent = `Peringkat ${P.l}, posisi 4 dan seterusnya`;
+  $("scSub").textContent = `${P.src}. Diurutkan menurut ${mLbl}.${tanpa ? ` ${tanpa} cabang belum punya nilai ini sehingga tidak diberi peringkat.` : ""}`;
+  const base = [{k:"rk",l:"#",num:1,f:fN}, {k:"c",l:"Kode"}, {k:"nm",l:"Cabang"}, {k:"a",l:"Area",f:title}, {k:"k",l:"Kelas"}];
+  const cols = base.concat(mets.map(([k,l]) => ({k, l:k===met?`<b>${l}</b>`:l, num:1, h:(x,v)=>scFmt(SC.p,k,v)})));
+  if (SC.p === "edc" || SC.p === "ecom") cols.splice(6, 0, {k:"svp",l:`SV YTD ${D.edc.year-1}`,num:1,f:fRp});
+  table($("tCabang"), {csv:`peringkat_cabang_${SC.p}_${met}`, sort:"rk", dir:1, page:30, rows:ranked.slice(3), cols});
 }
 
 /* ================================================================== CARI MERCHANT */

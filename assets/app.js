@@ -112,6 +112,19 @@ function setSession(s){
 async function refreshSession(rt){
   setSession(await sb("/auth/v1/token?grant_type=refresh_token", {method:"POST", auth:false, body:{refresh_token:rt}}));
 }
+/* ---- tema tampilan: Normal / White / Dark, disimpan per browser */
+const TEMA = (() => {
+  const ok = t => t === "white" || t === "dark" ? t : "normal";
+  function set(t, simpan){
+    t = ok(t);
+    if (t === "normal") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    if (simpan) try { localStorage.setItem("tbr-tema", t); } catch(e){}
+    document.querySelectorAll("[data-tema]").forEach(b => { const on = b.dataset.tema === t; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  }
+  document.querySelectorAll("[data-tema]").forEach(b => b.addEventListener("click", () => set(b.dataset.tema, true)));
+  set(document.documentElement.dataset.theme);
+  return {set};
+})();
 /* ---- tema Natal: otomatis 1 Desember s.d. 6 Januari; tiap pengguna bisa mematikannya */
 const XMAS = (() => {
   const season = () => { const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6); };

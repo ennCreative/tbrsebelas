@@ -90,8 +90,9 @@ const PDF_ICO = `<svg class="pj-ico" viewBox="0 0 24 24" aria-hidden="true"><pat
 
 /* ------------------------------------------------------------------ server */
 async function raw(path, opt={}, retry=true){             // permintaan ke Storage (bukan JSON)
+  if (retry) await T.fresh();
   const r = await fetch(T.base + path, Object.assign({}, opt, {headers:Object.assign({apikey:T.key, Authorization:"Bearer " + T.token()}, opt.headers || {})}));
-  if (r.status === 401 && retry){ await T.refresh(); return raw(path, opt, false); }
+  if (retry && (r.status === 401 || (r.status === 400 || r.status === 403) && T.jwtBad.test(await r.clone().text().catch(() => "")))){ await T.refresh(); return raw(path, opt, false); }
   if (!r.ok){
     let m = "HTTP " + r.status; try { const j = await r.json(); m = j.message || j.error || m; } catch(e){}
     if (/mime|type/i.test(m)) m = "File harus berformat PDF.";

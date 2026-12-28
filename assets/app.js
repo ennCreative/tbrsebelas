@@ -90,15 +90,25 @@ const USER_RE = /^[a-z0-9._]{3,30}$/;
 const toEmail = u => `${u}@${CFG.emailDomain || "users.tbr11.example.com"}`;
 let SESSION = null;
 class AuthErr extends Error {}
+const JWT_BAD = /jwt|exp"? claim|token (is )?expired|invalid token/i;
+const jwtExp = t => { try { return JSON.parse(atob(String(t).split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).exp * 1000; } catch(e){ return 0; } };
+async function freshSession(force){        // perbarui token sebelum habis (laptop tidur / tab lama terbuka)
+  if (!SESSION || !SESSION.refresh_token) return;
+  if (!force && jwtExp(SESSION.access_token) - Date.now() > 120000) return;
+  try { await refreshSession(SESSION.refresh_token); }
+  catch(e){ if (e.status === 400 || e.status === 401) throw new AuthErr("Sesi login sudah habis. Muat ulang halaman lalu masuk lagi."); throw e; }
+}
 async function sb(path, {method="GET", body, auth=true, headers={}, retry=true} = {}){
   if (!SBU || !CFG.supabaseAnonKey) throw new AuthErr("Server login belum diatur. Isi assets/config.js sesuai panduan SETUP_LOGIN.md.");
+  if (auth && SESSION && retry) await freshSession();
   const h = {apikey:CFG.supabaseAnonKey, "Content-Type":"application/json", ...headers,
              Authorization:"Bearer " + (auth && SESSION ? SESSION.access_token : CFG.supabaseAnonKey)};
   let r;
   try { r = await fetch(SBU + path, {method, headers:h, body: body ? JSON.stringify(body) : undefined}); }
   catch(e){ throw new AuthErr("Tidak bisa terhubung ke server login. Periksa koneksi internet."); }
-  if (r.status === 401 && auth && SESSION && retry){ await refreshSession(SESSION.refresh_token); return sb(path, {method, body, auth, headers, retry:false}); }
   const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch(e){}
+  if (auth && SESSION && retry && (r.status === 401 || (r.status === 400 || r.status === 403) && JWT_BAD.test(t))){
+    await freshSession(true); return sb(path, {method, body, auth, headers, retry:false}); }
   if (!r.ok){
     const err = new AuthErr((j && (j.msg || j.message || j.error_description || j.error)) || ("HTTP " + r.status));
     err.status = r.status; err.code = j && (j.error_code || j.code); throw err;
@@ -109,9 +119,13 @@ function setSession(s){
   SESSION = s && s.access_token ? s : null;
   if (SESSION) sessionStorage.setItem("tbr_rt", SESSION.refresh_token); else sessionStorage.removeItem("tbr_rt");
 }
-async function refreshSession(rt){
-  setSession(await sb("/auth/v1/token?grant_type=refresh_token", {method:"POST", auth:false, body:{refresh_token:rt}}));
+let REFRESHING = null;                      // satu proses perbarui token sekaligus
+function refreshSession(rt){
+  if (!REFRESHING) REFRESHING = sb("/auth/v1/token?grant_type=refresh_token", {method:"POST", auth:false, body:{refresh_token:rt}})
+    .then(setSession).finally(() => { REFRESHING = null; });
+  return REFRESHING;
 }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) freshSession().catch(() => {}); });
 /* ---- tema tampilan: Normal / White / Dark, disimpan per browser */
 const TEMA = (() => {
   const ok = t => t === "white" || t === "dark" ? t : "normal";
@@ -3104,7 +3118,7 @@ function upPut(path, blob, onProg){
       x.onerror = () => rej(new Error("Koneksi terputus saat mengupload. Coba lagi."));
       x.send(blob);
     };
-    go(true);
+    freshSession().then(() => go(true), rej);
   });
 }
 function upRenderList(){
@@ -3857,6 +3871,7 @@ if ($("navYokke")) $("navYokke").addEventListener("click", async () => {
   const w = window.open("about:blank", "_blank");          // dibuka langsung saat diklik supaya tidak diblokir browser
   if (w) { try { w.opener = null; w.document.title = "Membuka Dashboard Yokke…"; w.document.body.innerHTML = '<p style="font:16px system-ui;padding:24px">Membuka Dashboard Yokke…</p>'; } catch(e){} }
   try {
+    await freshSession();
     const call = () => fetch(YOKKE.fn, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({tbr_token:SESSION.access_token})});
     let r = await call();
     if (r.status === 401 && SESSION.refresh_token) { await refreshSession(SESSION.refresh_token); r = await call(); }
@@ -3924,7 +3939,7 @@ function kelOpen(kind, i){                 // buka performance lengkap di Cari M
 // jembatan untuk assets/pengajuan.js (fitur Pengajuan Payment Link)
 window.TBR = {$, esc, sb, avatarHtml, goTab, logAct, dlgOpen, dlgClose, AuthErr, isPjAdm, xz:XZ, wpr:() => loadBox("wpr"),
   user:() => USER, tab:() => TAB, token:() => SESSION && SESSION.access_token, uid:() => SESSION && SESSION.user && SESSION.user.id,
-  refresh:() => refreshSession(SESSION.refresh_token), base:SBU, key:CFG.supabaseAnonKey,
+  refresh:() => freshSession(true), fresh:() => freshSession(), jwtBad:JWT_BAD, base:SBU, key:CFG.supabaseAnonKey,
   // menu SV Drop Outbranch: merchant cabang sendiri + reason
   drop:{load:force => Promise.all([loadBox("merchant"), loadReasons(force)]), targets:dropTargets, reasonsFor, rsDate, rsTime, RS_KAT,
     box:() => BOX.merchant, form:(info, edit) => openReasonForm(info, edit), hook:fn => { REASON_HOOK = fn; },

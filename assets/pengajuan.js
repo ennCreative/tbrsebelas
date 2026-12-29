@@ -1456,7 +1456,7 @@ function qrCount(){ const n = (QR.rows || []).filter(r => r.status === 0).length
 async function renderQris(){
   const el = $("qrAdm"); if (!el) return;
   if (!QR.rows) el.innerHTML = `<p class="note">Memuat permintaan QR…</p>`;
-  const [rows] = await Promise.all([loadQr(true), qrFrame(true)]);
+  const [rows] = await Promise.all([loadQr(true), qrFrame(true), loadNmid()]);
   qrCount();
   if (QR.err) { el.innerHTML = `<p class="note bad">${esc(QR.err)}</p>`; return; }
   const n = s => rows.filter(r => r.status === s).length;
@@ -1464,7 +1464,8 @@ async function renderQris(){
     <div class="kpis">${[["Menunggu QR", n(0), "permintaan belum diupload QR"], ["QR siap", n(1), "sudah bisa diunduh Outbranch"], ["Ditolak", n(2), "permintaan ditolak"]]
       .map(([l, v, c]) => `<div class="kpi"><div class="lbl">${l}</div><div class="val">${fNum(v)}</div><div class="cmp">${c}</div></div>`).join("")}</div>
     <div class="grid g21">
-      <div class="panel"><div class="panel-head"><h3>Permintaan QR</h3><p>Dari menu Add QRIS Outbranch dan Branch Manager. Klik baris untuk upload atau tempel gambar QR.</p></div>
+      <div class="panel"><div class="panel-head qa-head"><div><h3>Permintaan QR</h3><p>Dari menu Add QRIS Outbranch dan Branch Manager. Klik baris untuk upload atau tempel gambar QR. Isi NMID lalu pakai Upload bulk untuk banyak QR sekaligus.</p></div>
+          <button class="ob-btn pri" type="button" id="qaBulkBtn">Upload bulk QR (NMID)</button></div>
         <div class="filters"><label>Status <select id="qaFlt"><option value="0">Menunggu QR</option><option value="1">QR siap</option><option value="2">Ditolak</option><option value="">Semua</option></select></label>
           <label>Cari <input id="qaQ" type="search" placeholder="Nama merchant, MID, cabang" value="${esc(QA.q)}"></label></div>
         <div id="qaList"></div></div>
@@ -1474,6 +1475,7 @@ async function renderQris(){
     </div>`;
   if (QR.frame) $("qaFrameImg").src = URL.createObjectURL(QR.frame);
   $("qaFlt").value = QA.flt;
+  $("qaBulkBtn").onclick = () => qaBulk();
   $("qaFlt").onchange = () => { QA.flt = $("qaFlt").value; qaList(); };
   $("qaQ").oninput = () => { QA.q = $("qaQ").value; qaList(); };
   $("qaFrameBtn").onclick = () => $("qaFrameFile").click();
@@ -1492,12 +1494,22 @@ function qaList(){
   const box = $("qaList"); if (!box) return;
   const q = QA.q.trim().toLowerCase();
   const L = (QR.rows || []).filter(r => (QA.flt === "" || r.status === +QA.flt)
-    && (!q || [r.nama_merchant, r.mid, r.kode_cabang, r.created_by_nama, T.drop.bn(r.kode_cabang || "")].some(v => String(v || "").toLowerCase().includes(q))));
-  box.innerHTML = !L.length ? `<p class="note">Tidak ada permintaan${QA.flt === "0" ? " yang menunggu QR" : ""}.</p>` : `<div class="tbl-wrap full"><table class="qa-tbl"><thead><tr><th>Diminta</th><th>Cabang</th><th>Pengaju</th><th>Cari</th><th>Merchant</th><th>Data</th><th>Status</th></tr></thead><tbody>
+    && (!q || [r.nama_merchant, r.mid, QR.nmid.get(r.id), r.kode_cabang, r.created_by_nama, T.drop.bn(r.kode_cabang || "")].some(v => String(v || "").toLowerCase().includes(q))));
+  box.innerHTML = !L.length ? `<p class="note">Tidak ada permintaan${QA.flt === "0" ? " yang menunggu QR" : ""}.</p>` : `<div class="tbl-wrap full"><table class="qa-tbl"><thead><tr><th>Diminta</th><th>Cabang</th><th>Pengaju</th><th>Cari</th><th>Merchant</th><th>Data</th><th>NMID</th><th>Status</th></tr></thead><tbody>
     ${L.map(r => `<tr class="clk" data-qa="${r.id}" tabindex="0"><td>${esc(fT(r.created_at))}</td><td>${esc(r.kode_cabang || "–")} ${esc(T.drop.title(T.drop.bn(r.kode_cabang || "")))}</td>
       <td>${esc(r.created_by_nama || "–")}</td><td>${r.jenis === "ktp" ? "KTP " + esc(r.nik) : "MID " + esc(r.mid)}</td>
       <td>${esc(r.nama_merchant)}${r.catatan ? `<br><small>${esc(r.catatan)}</small>` : ""}</td><td>${r.data_status === "baru" ? "Baru" : "Existing" + (r.produk ? ", " + esc(KEL[r.produk].l) : "")}</td>
+      <td class="qa-nm"><input data-nmid="${r.id}" value="${esc(QR.nmid.get(r.id) || "")}" placeholder="ID…" maxlength="30" aria-label="NMID ${esc(r.nama_merchant)}" autocomplete="off"></td>
       <td>${qrStat(r.status)}</td></tr>`).join("")}</tbody></table></div>`;
+  box.querySelectorAll("[data-nmid]").forEach(inp => {           // NMID diisi langsung di tabel, tersimpan saat pindah kolom / Enter
+    inp.onclick = e => e.stopPropagation();
+    inp.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") inp.blur(); };
+    inp.onchange = async () => {
+      inp.classList.remove("ok", "bad");
+      try { inp.value = await saveNmid(+inp.dataset.nmid, inp.value); inp.classList.add("ok"); }
+      catch(e){ inp.classList.add("bad"); inp.title = e.message; alert(e.message); }
+    };
+  });
   box.querySelectorAll("[data-qa]").forEach(t => { const go = () => qaOpen((QR.rows || []).find(r => r.id === +t.dataset.qa)); t.onclick = go; t.onkeydown = e => { if (e.key === "Enter") go(); }; });
 }
 function qaOpen(r){
@@ -1518,6 +1530,8 @@ function qaOpen(r){
     <input type="file" id="qaFile" accept="image/png,image/jpeg" hidden>
     <label for="qaMid">MID merchant <small>${r.jenis === "ktp" ? "(isi agar QR muncul di detail merchant Kelolaan)" : ""}</small></label>
     <input id="qaMid" maxlength="30" autocomplete="off" value="${esc(r.mid || "")}">
+    <label for="qaNmid">NMID <small>(khusus Admin Raja, mis. ID1026614412652)</small></label>
+    <input id="qaNmid" maxlength="30" autocomplete="off" placeholder="ID…" value="${esc(QR.nmid.get(r.id) || "")}">
     <label for="qaAlasan">Alasan bila ditolak <small>(opsional)</small></label><textarea id="qaAlasan" rows="2" maxlength="500">${esc(r.alasan || "")}</textarea>
     <p class="ob-err" id="qaErr" role="alert"></p>
     <div class="ov-acts"><button class="ob-btn pri" type="submit">${r.status === 1 ? "Simpan perubahan" : "Simpan QR"}</button>
@@ -1546,6 +1560,11 @@ function qaOpen(r){
     const mid = qrKey($("qaMid").value), alasan = $("qaAlasan").value.trim().slice(0, 500) || null;
     err.className = "ob-err"; err.textContent = "";
     if (mid && !/^[0-9A-Z]{5,30}$/.test(mid)) { err.textContent = "MID hanya huruf dan angka, 5 sampai 30 karakter."; return; }
+    const nm = nmKey($("qaNmid").value);
+    if (nm && !NMID_RE.test(nm)) { err.textContent = "NMID hanya huruf dan angka, 8 sampai 30 karakter."; return; }
+    if (status === 1 && !file && !r.qr_path && nm !== (QR.nmid.get(r.id) || "")) {    // hanya simpan NMID, QR menyusul lewat upload bulk
+      try { await saveNmid(r.id, nm); T.dlgClose(); QR.paste = null; qaList(); } catch(e){ err.textContent = "Gagal menyimpan NMID: " + e.message; }
+      return; }
     if (status === 1 && !file && !r.qr_path) { err.textContent = "Pilih, seret, atau tempel gambar QR dulu."; return; }
     if (status === 2 && !confirm("Tolak permintaan QR ini?")) return;
     const bs = [...$("qaF").querySelectorAll("button")]; bs.forEach(b => b.disabled = true);
@@ -1558,12 +1577,92 @@ function qaOpen(r){
       const up = await sb(`/rest/v1/qris_req?id=eq.${r.id}`, {method:"PATCH", headers:{Prefer:"return=representation"}, body});
       if ((path || status === 2) && old && old !== path) qrDel(old);
       Object.assign(r, up[0]);
+      if (nm !== (QR.nmid.get(r.id) || "")) await saveNmid(r.id, nm).catch(() => {});
       T.logAct("aktivitas outbranch", `${status === 1 ? "upload QR" : "tolak QR"}: ${r.nama_merchant}`.slice(0, 300));
       T.dlgClose(); QR.paste = null; renderQris();
     } catch(e){ if (path) qrDel(path); bs.forEach(b => b.disabled = false); err.textContent = "Gagal menyimpan: " + e.message; }
   };
   $("qaF").onsubmit = e => { e.preventDefault(); save(1); };
   if ($("qaTolak")) $("qaTolak").onclick = () => save(2);
+}
+/* ---- NMID (khusus Admin Raja, tabel qris_nmid) + upload bulk QR dengan nama file = NMID */
+const NMID_RE = /^[A-Z0-9]{8,30}$/;
+const nmKey = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const nmFromFile = n => { const b = String(n || "").replace(/\.[^.]+$/, "").toUpperCase(); const m = b.match(/ID\d{8,20}/); return m ? m[0] : nmKey(b.split(/[_ (-]/)[0]); };
+QR.nmid = new Map();
+async function loadNmid(){
+  try { const L = await sb("/rest/v1/qris_nmid?select=req_id,nmid&limit=50000") || []; QR.nmid = new Map(L.map(x => [x.req_id, x.nmid])); }
+  catch(e){ QR.nmid = new Map(); }
+}
+async function saveNmid(id, v){
+  const nm = nmKey(v);
+  if (nm && !NMID_RE.test(nm)) throw new Error("NMID hanya huruf dan angka, 8 sampai 30 karakter.");
+  if (!nm) { await sb(`/rest/v1/qris_nmid?req_id=eq.${id}`, {method:"DELETE"}); QR.nmid.delete(id); return ""; }
+  await sb("/rest/v1/qris_nmid?on_conflict=req_id", {method:"POST", headers:{Prefer:"resolution=merge-duplicates,return=minimal"}, body:{req_id:id, nmid:nm}});
+  QR.nmid.set(id, nm); return nm;
+}
+function qaBulk(){
+  const wait = () => (QR.rows || []).filter(r => r.status === 0);
+  let items = [];                                   // {f, nm, id, st, msg}
+  const pick = nm => { const L = wait().filter(r => QR.nmid.get(r.id) === nm); return L.length === 1 ? L[0].id : L.length ? L[0].id : ""; };
+  const opts = sel => `<option value="">Pilih permintaan…</option>` + wait().map(r => `<option value="${r.id}"${r.id === +sel ? " selected" : ""}>${esc(r.nama_merchant)} · ${r.jenis === "ktp" ? "KTP" : "MID " + esc(r.mid)} · ${esc(r.kode_cabang || "–")}</option>`).join("");
+  T.dlgOpen("Upload bulk QR", "Nama file berawalan NMID, mis. ID1026614412652_A01.png. QR dicocokkan ke permintaan Menunggu QR yang NMID-nya sama.", `<div class="qa-bulk">
+    <div class="qa-drop" id="qbDrop" tabindex="0" role="button" aria-label="Pilih atau seret banyak gambar QR"><span>Klik untuk memilih banyak gambar QR sekaligus, atau seret semuanya ke sini</span></div>
+    <input type="file" id="qbFile" accept="image/png,image/jpeg" multiple hidden>
+    <div id="qbList"></div><p class="ob-err" id="qbErr" role="alert"></p>
+    <div class="ov-acts"><button class="ob-btn pri" type="button" id="qbSave" disabled>Simpan QR</button><button class="ob-btn" type="button" id="qbClose">Tutup</button></div></div>`);
+  const draw = () => {
+    const ok = items.filter(x => x.id && x.st !== "done" && !x.bad).length, done = items.filter(x => x.st === "done").length;
+    $("qbList").innerHTML = !items.length ? "" : `<div class="tbl-wrap full"><table class="qa-tbl qb-tbl"><thead><tr><th>File</th><th>NMID</th><th>Permintaan QR</th><th>Hasil</th></tr></thead><tbody>
+      ${items.map((x, i) => `<tr><td>${esc(x.f.name)}<br><small>${fKB(x.f.size)}</small></td><td>${esc(x.nm || "–")}</td>
+        <td>${x.st === "done" ? esc(x.nama || "") : `<select data-qb="${i}"${x.bad ? " disabled" : ""}>${opts(x.id)}</select>`}</td>
+        <td>${x.st === "done" ? `<span class="qb-ok">Tersimpan</span>` : x.bad ? `<span class="qb-bad">${esc(x.bad)}</span>` : x.st === "err" ? `<span class="qb-bad">${esc(x.msg)}</span>` : x.st === "run" ? "Mengupload…" : x.id ? (x.auto ? "Cocok NMID" : "Dipilih manual") : `<span class="qb-bad">NMID belum cocok, pilih permintaan</span>`}</td></tr>`).join("")}</tbody></table></div>
+      <p class="note">${fNum(items.length)} file, ${fNum(ok)} siap disimpan${done ? `, ${fNum(done)} tersimpan` : ""}.</p>`;
+    $("qbSave").disabled = !ok; $("qbSave").textContent = ok ? `Simpan ${fNum(ok)} QR` : "Simpan QR";
+    $("qbList").querySelectorAll("[data-qb]").forEach(s => s.onchange = () => { const x = items[+s.dataset.qb]; x.id = +s.value || ""; x.auto = false; x.st = ""; draw(); });
+  };
+  const add = files => {
+    for (const f of files) {
+      const nm = nmFromFile(f.name);
+      const bad = !/^image\/(png|jpeg)$/.test(f.type) ? "Bukan JPG/PNG" : f.size > QR_MAX ? "Lebih dari 5 MB" : "";
+      const id = bad ? "" : pick(nm);
+      items.push({f, nm, id, auto:!!id, bad, st:""});
+    }
+    draw();
+  };
+  const drop = $("qbDrop");
+  drop.onclick = () => $("qbFile").click();
+  drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("qbFile").click(); } };
+  $("qbFile").onchange = () => { add([...$("qbFile").files]); $("qbFile").value = ""; };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("on"); };
+  drop.ondragleave = () => drop.classList.remove("on");
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove("on"); add([...e.dataTransfer.files]); };
+  $("qbClose").onclick = () => { T.dlgClose(); renderQris(); };
+  $("qbSave").onclick = async () => {
+    const err = $("qbErr"); err.textContent = "";
+    const todo = items.filter(x => x.id && x.st !== "done" && !x.bad);
+    const ids = todo.map(x => x.id);
+    if (new Set(ids).size !== ids.length) { err.textContent = "Ada dua file untuk permintaan yang sama. Ubah salah satunya dulu."; return; }
+    $("qbSave").disabled = true; $("qbClose").disabled = true;
+    let n = 0;
+    for (const x of todo) {
+      const r = (QR.rows || []).find(q => q.id === x.id); if (!r) { x.st = "err"; x.msg = "Permintaan tidak ditemukan"; continue; }
+      x.st = "run"; draw();
+      let path = null;
+      try {
+        path = `${r.id}/${Date.now()}.${x.f.type === "image/png" ? "png" : "jpg"}`;
+        await qrPut(path, x.f, false);
+        const up = await sb(`/rest/v1/qris_req?id=eq.${r.id}`, {method:"PATCH", headers:{Prefer:"return=representation"}, body:{status:1, qr_path:path, alasan:null}});
+        Object.assign(r, up[0]);
+        if (x.nm && NMID_RE.test(x.nm) && QR.nmid.get(r.id) !== x.nm) await saveNmid(r.id, x.nm).catch(() => {});
+        x.st = "done"; x.nama = r.nama_merchant; n++;
+      } catch(e){ if (path) qrDel(path); x.st = "err"; x.msg = e.message; }
+      draw();
+    }
+    if (n) T.logAct("aktivitas outbranch", `upload bulk QR: ${n} permintaan`);
+    $("qbClose").disabled = false; draw();
+  };
+  draw();
 }
 document.addEventListener("paste", e => {        // tempel gambar QR dari clipboard ke dialog Upload QR
   if (!QR.paste || !$("qaDrop")) return;

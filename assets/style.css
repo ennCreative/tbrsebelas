@@ -1645,3 +1645,12 @@ table thead tr:first-child th:last-child{border-top-right-radius:8px;border-righ
   .sc-go .sc-spot{animation:scFade 2.5s ease-out 1s both}
 }
 @media (prefers-reduced-motion:reduce){.sc-rays{animation:none}.sc-cf{display:none}}
+
+/* ---- Permintaan QR: NMID + upload bulk */
+.qa-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px}
+.qa-head > div{flex:1 1 320px}
+.qa-nm input{width:150px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:13px;background:var(--paper);color:var(--text)}
+.qa-nm input.ok{border-color:var(--good)}.qa-nm input.bad{border-color:var(--bad)}
+.qa-bulk{display:grid;gap:12px}
+.qb-tbl select{max-width:320px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:13px;background:var(--paper);color:var(--text)}
+.qb-ok{color:var(--good);font-weight:700}.qb-bad{color:var(--bad);font-weight:600}

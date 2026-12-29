@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>(function(){try{var m=localStorage.getItem("tbr-tema");if(m==="white"||m==="dark")document.documentElement.dataset.theme=m}catch(e){}})()</script>
-<link rel="stylesheet" href="assets/style.css?v=20261229d">
-<link rel="stylesheet" href="assets/tema.css?v=20261229d">
+<link rel="stylesheet" href="assets/style.css?v=20261229e">
+<link rel="stylesheet" href="assets/tema.css?v=20261229e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 </head>
@@ -26,6 +26,11 @@
     <p class="xmas-greet" id="xmasGreet" hidden><svg class="xm-tree" viewBox="0 0 40 48" width="34" height="41" aria-hidden="true"><path d="M20 2.5l1.6 3.4 3.7.4-2.8 2.5.8 3.6L20 10.6l-3.3 1.8.8-3.6-2.8-2.5 3.7-.4z" fill="#F5B800"/><path d="M20 11 9 25h6L6 37h28l-9-12h6z" fill="#2E8B57"/><path d="M20 11 9 25h6L6 37h14z" fill="#24744A"/><rect x="17" y="37" width="6" height="7" rx="1" fill="#8A5A36"/><circle cx="16" cy="22" r="1.9" fill="#E63946"/><circle cx="24.5" cy="28" r="1.9" fill="#F5B800"/><circle cx="13" cy="33" r="1.9" fill="#F5B800"/><circle cx="27.5" cy="33.5" r="1.9" fill="#E63946"/><circle cx="21" cy="17.5" r="1.6" fill="#7FD3F7"/><circle cx="19" cy="30" r="1.6" fill="#7FD3F7"/></svg><span>Selamat Hari Natal 2026 dan Tahun Baru 2027</span></p>
   </div>
   <div class="login-form">
+    <div class="pwa-hint" id="pwaHint" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10 18h4"/></svg>
+      <div><b>Pasang TBR di layar utama</b><span id="pwaHintT">Buka TBR langsung dari ikon di HP, lebih cepat tanpa membuka browser.</span></div>
+      <button type="button" class="pwa-go" id="pwaHintGo">Pasang</button><button type="button" class="pwa-x" id="pwaHintX" aria-label="Tutup saran">✕</button>
+    </div>
     <div class="tema tema-login" role="group" aria-label="Pilih tampilan"><button type="button" data-tema="normal" title="Tampilan normal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg><span>Normal</span></button><button type="button" data-tema="white" title="Tampilan putih"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg><span>White</span></button><button type="button" data-tema="dark" title="Tampilan gelap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg><span>Dark</span></button></div>
     <form id="loginForm" autocomplete="on">
       <h2>Masuk ke dashboard</h2>
@@ -571,12 +576,11 @@
 <div id="pjNotif" class="pj-notif" role="status" hidden></div>
 <nav id="obNav" class="ob-nav" aria-label="Menu Outbranch" hidden>
   <button data-ob="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Beranda</span></button>
-  <button data-ob="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Ajukan</span></button>
   <button data-ob="kelola"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.67 2.67 0 0 0 5.33 0 2.67 2.67 0 0 0 5.34 0A2.67 2.67 0 0 0 20 9"/><path d="M5 11.5V20h14v-8.5"/><path d="M10 20v-5h4v5"/></svg><span>Kelolaan</span></button>
-  <button data-ob="drop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6 6 4-4 8 8"/><path d="M21 11v5h-5"/></svg><span>SV Drop</span></button>
-  <button data-ob="cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Cari Merchant</span></button>
-  <button data-ob="qris"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM14 20h2M20 14v1.5"/></svg><span>Add QRIS</span></button>
-  <button data-ob="mapp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span>Merchant Application</span></button>
+  <button data-ob="pj" data-for="ob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></svg><span>Pengajuan</span></button>
+  <button data-ob="qris" data-for="ob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM14 20h2M20 14v1.5"/></svg><span>QRIS</span></button>
+  <button data-ob="drop" data-for="bm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6 6 4-4 8 8"/><path d="M21 12v5h-5"/></svg><span>SV Drop</span></button>
+  <button data-ob="cari" data-for="bm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Cari</span></button>
   <button data-ob="akun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.4-6 8-6s6.8 2 8 6"/></svg><span>Akun</span></button>
 </nav>
 <button id="toTop" class="to-top" aria-label="Kembali ke atas" title="Kembali ke atas">↑</button>
@@ -587,8 +591,8 @@
 </dialog>
 <script src="assets/config.js"></script>
 <script src="assets/charts.js"></script>
-<script src="assets/app.js?v=20261229d"></script>
-<script src="assets/pengajuan.js?v=20261229d"></script>
-<script src="assets/pwa.js"></script>
+<script src="assets/app.js?v=20261229e"></script>
+<script src="assets/pengajuan.js?v=20261229e"></script>
+<script src="assets/pwa.js?v=20261229e"></script>
 </body>
 </html>

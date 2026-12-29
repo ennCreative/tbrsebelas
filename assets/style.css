@@ -1654,3 +1654,5 @@ table thead tr:first-child th:last-child{border-top-right-radius:8px;border-righ
 .qa-bulk{display:grid;gap:12px}
 .qb-tbl select{max-width:320px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:13px;background:var(--paper);color:var(--text)}
 .qb-ok{color:var(--good);font-weight:700}.qb-bad{color:var(--bad);font-weight:600}
+/* ---- Semua header tabel rata tengah */
+table thead th,table thead th.num,table thead th.fz{text-align:center!important;vertical-align:middle!important}

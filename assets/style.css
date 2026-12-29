@@ -1849,3 +1849,34 @@ table.wc-t{width:100%}
 table.wc-t tr.wc-last td{background:#f3f7fd;font-weight:700}
 .wc-h{margin:18px 0 0;font-size:13.5px;color:var(--ink)}
 @media (max-width:640px){.wc-flt label{flex:1 1 100%;min-width:0}}
+/* ---- Tampilan ringkas & fleksibel (dashboard admin): ukuran mengikuti lebar layar, kartu KPI lebih padat */
+body:not(.ob-mode) .main{padding:clamp(14px,1.5vw,24px) clamp(14px,1.8vw,28px) 32px}
+body:not(.ob-mode) .head{margin-bottom:14px;gap:12px}
+body:not(.ob-mode) .head h1{font-size:clamp(20px,1.55vw,24px)}
+body:not(.ob-mode) .head p{font-size:12.5px;margin-top:2px}
+body:not(.ob-mode) .head-btn{padding:7px 12px;font-size:12.5px}
+body:not(.ob-mode) .area-pills button{padding:5px 11px;font-size:12.5px}
+body:not(.ob-mode) .asof{padding:7px 14px;margin-bottom:12px;font-size:12.5px;gap:6px 16px}
+body:not(.ob-mode) .asof .asof-btn{padding:4px 10px;font-size:11.5px}
+body:not(.ob-mode) .panel{padding:clamp(12px,1vw,16px) clamp(14px,1.2vw,18px);margin-bottom:12px;border-radius:12px}
+body:not(.ob-mode) .kpis{margin-bottom:12px}
+body:not(.ob-mode) .kpi{padding:11px 14px}
+body:not(.ob-mode) .kpi .val{font-size:clamp(17px,1.3vw,20px)}
+.kc-head{margin-bottom:12px}
+.kc-head h3{font-size:15.5px}
+.kc-head p{font-size:12px;margin-top:2px}
+.kc-dl{padding:6px 12px;font-size:12px}
+.kc-grid{gap:12px}
+.kc{padding:13px 15px 13px 17px;min-height:0;border-radius:11px}
+.kc-l{font-size:10.5px;letter-spacing:.05em}
+.kc-v{font-size:clamp(19px,1.45vw,23px);margin:5px 0 3px;line-height:1.15}
+.kc-s{font-size:11.5px;line-height:1.4}
+.kc-b{margin-top:6px;padding:2px 8px;font-size:11.5px}
+.kc-list{margin-top:10px;padding-top:8px;gap:3px;font-size:12px}
+.kc-list > div:not(.kc-lt):not(.kc-note){grid-template-columns:minmax(0,1fr) auto minmax(58px,auto);gap:8px}
+.kc-list i{font-size:11px}
+.kc-lt{font-size:10px;margin-bottom:1px}
+.kc-tbl{font-size:11.5px}
+.kc-tbl td{padding:4px 0}
+.kc-note{font-size:11px}
+@media (min-width:1700px){.kc-grid{gap:14px}.kc{padding:15px 18px 15px 20px}}

@@ -987,6 +987,7 @@ async function drawUreg(el){
   const asof = data.asof, L = data.list.filter(x => sameMonth(x.reg, asof));
   const qmap = qrReady(() => { if (OB.view === "ureg") drawUreg(el); });
   const hasQr = x => !!qmap && (qmap.has(qrKey(x.mid)) || (x.mid2 && qmap.has(qrKey(x.mid2))));
+  const pend = new Set((QR.rows || []).filter(r => r.status === 0 && r.mid).map(r => qrKey(r.mid)));
   const st = x => ({usak:x.fqm >= 20, sv:x.svm >= 100000, qr:hasQr(x), visit:!!lastVisit("lvm", x)});
   const f = UREG_F[OB.uf] ? OB.uf : "semua";
   const cnt = k => k === "semua" ? L.length : L.filter(x => !st(x)[k]).length;
@@ -997,16 +998,30 @@ async function drawUreg(el){
       <div class="obx-k ${L.length - usakN ? "warn" : ""}"><span class="obx-kl">${ic("check")}Sudah 20 trx</span><b>${fNum(usakN)}</b><small>${fNum(L.length - usakN)} belum</small></div>
       <div class="obx-k"><span class="obx-kl">${ic("coin")}SV MTD</span><b>${fRp(L.reduce((s, x) => s + x.svm, 0))}</b><small>${fNum(L.reduce((s, x) => s + x.fqm, 0))} transaksi</small></div></div>
     <div class="ob-chips" role="tablist" aria-label="Saring UREG">${Object.entries(UREG_F).map(([k, l]) => `<button role="tab" aria-selected="${f === k}" class="${f === k ? "on" : ""}" data-uf="${k}">${esc(l)}<span>${fNum(cnt(k))}</span></button>`).join("")}</div>
-    ${rows.length ? `<div class="ob-list">${rows.slice(0, OB.un || 40).map(x => uregCard(x, st(x), !!qmap)).join("")}</div>${rows.length > (OB.un || 40) ? `<button class="ob-btn obx-moreb" id="uMore">Tampilkan lebih banyak (${fNum(rows.length - (OB.un || 40))} lagi)</button>` : ""}`
+    ${rows.length ? `<div class="ob-list">${rows.slice(0, OB.un || 40).map(x => uregCard(x, st(x), !!qmap, pend.has(qrKey(x.mid || x.mid2)))).join("")}</div>${rows.length > (OB.un || 40) ? `<button class="ob-btn obx-moreb" id="uMore">Tampilkan lebih banyak (${fNum(rows.length - (OB.un || 40))} lagi)</button>` : ""}`
       : `<div class="ob-empty"><p>${L.length ? "Tidak ada merchant di kelompok ini." : `Belum ada UREG Livin' Merchant bulan ini untuk cabang ${esc(kc)}.`}</p></div>`}
     <p class="ob-ver">Sumber: data Livin' Merchant posisi ${esc(tglLvm(asof))}. USAK = minimal 20 transaksi dalam bulan registrasi.</p>`;
   wireBack(el);
   el.querySelectorAll("[data-uf]").forEach(b => b.onclick = () => { OB.uf = b.dataset.uf; OB.un = 40; drawUreg(el); });
   if ($("uMore")) $("uMore").onclick = () => { OB.un = (OB.un || 40) + 40; drawUreg(el); };
-  el.querySelectorAll("[data-qmid]").forEach(b => b.onclick = () => { OB.qPre = {jenis:"mid", nilai:b.dataset.qmid}; obGo("qris"); });
+  el.querySelectorAll("[data-qmid]").forEach(b => b.onclick = () => qrQuick(L.find(x => x.i === +b.dataset.qi), b, kc));
   el.querySelectorAll("[data-kv]").forEach(b => b.onclick = () => { const [k, m] = b.dataset.kv.split("|"); OB.kk = k; OB.kOpen = m; OB.kq = ""; OB.kf = ""; OB.kv = ""; obGo("kelola"); });
 }
-function uregCard(x, s, qrKnown){
+async function qrQuick(x, b, kc){               // Minta QR langsung dari daftar, tanpa membuka halaman QRIS
+  if (!x || b.disabled) return;
+  const mid = qrKey(x.mid || x.mid2);
+  b.disabled = true; const old = b.innerHTML; b.textContent = "Mengirim…";
+  try {
+    const body = {jenis:"mid", nik:null, mid, data_status:"existing", produk:"lvm", nama_merchant:String(x.nm).slice(0, 200), catatan:null,
+      info:{cabang:kc, mid:x.mid || null, mid2:x.mid2 || null, seg:x.seg || null, lob:x.lob || null, on:x.on || null, al:(x.al || "").slice(0, 300) || null}};
+    const r = await sb("/rest/v1/qris_req", {method:"POST", headers:{Prefer:"return=representation"}, body});
+    QR.rows = [r[0]].concat(QR.rows || []);
+    T.logAct("aktivitas outbranch", `minta QR: ${x.nm}`.slice(0, 300));
+    b.outerHTML = `<span class="obx-qrwait" role="status">${ic("clock")}QR diminta</span>`;
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+  } catch(e){ b.disabled = false; b.innerHTML = old; alert("Gagal meminta QR: " + e.message); }
+}
+function uregCard(x, s, qrKnown, qrPend){
   const v = lastVisit("lvm", x), mid = x.mid || x.mid2 || "";
   const w = [];
   if (!s.usak) w.push(`<p class="obx-w warn">${ic("alert")}<span><b>Belum USAK:</b> baru ${fNum(x.fqm)} transaksi bulan ini, kurang ${fNum(20 - x.fqm)} lagi untuk USAK (minimal 20 transaksi).</span></p>`);
@@ -1022,7 +1037,7 @@ function uregCard(x, s, qrKnown){
       <div><span>SV YTD</span><b>${fRp(x.sv)}</b></div></div>
     ${w.join("")}
     <div class="obx-foot"><span class="obx-vis">${ic("pin")}${v ? `Terakhir dikunjungi ${esc(tglAkt(v.tgl))}` : "Belum pernah dikunjungi"}</span>
-      <span class="obx-acts">${s.qr ? `<span class="obx-qrok">${ic("check")}QR ada</span>` : qrKnown && mid ? `<button class="ob-sm obx-qrb" data-qmid="${esc(mid)}">${ic("qr")}Minta QR</button>` : ""}
+      <span class="obx-acts">${s.qr ? `<span class="obx-qrok">${ic("check")}QR ada</span>` : qrPend ? `<span class="obx-qrwait">${ic("clock")}QR diminta</span>` : qrKnown && mid ? `<button class="ob-sm obx-qrb" data-qmid="${esc(mid)}" data-qi="${x.i}" title="Kirim permintaan QR ke Admin">${ic("qr")}Minta QR</button>` : ""}
         <button class="ob-sm" data-kv="lvm|${esc(mkeyOf(x))}">${ic("pin")}Kunjungan</button></span></div>
   </article>`;
 }

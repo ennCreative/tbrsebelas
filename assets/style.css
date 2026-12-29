@@ -1880,3 +1880,4 @@ body:not(.ob-mode) .kpi .val{font-size:clamp(17px,1.3vw,20px)}
 .kc-tbl td{padding:4px 0}
 .kc-note{font-size:11px}
 @media (min-width:1700px){.kc-grid{gap:14px}.kc{padding:15px 18px 15px 20px}}
+.obx-qrwait{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#7a5800;background:#fff4cc;border-radius:8px;padding:6px 10px}.obx-qrwait .ic{width:15px;height:15px}

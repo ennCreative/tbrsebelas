@@ -1475,7 +1475,7 @@ async function renderQris(){
     </div>`;
   if (QR.frame) $("qaFrameImg").src = URL.createObjectURL(QR.frame);
   $("qaFlt").value = QA.flt;
-  $("qaBulkBtn").onclick = () => qaBulk();
+  $("qaBulkBtn").onclick = async () => { const b = $("qaBulkBtn"); b.disabled = true; await loadNmid(); b.disabled = false; qaBulk(); };   // NMID terbaru dari server
   $("qaFlt").onchange = () => { QA.flt = $("qaFlt").value; qaList(); };
   $("qaQ").oninput = () => { QA.q = $("qaQ").value; qaList(); };
   $("qaFrameBtn").onclick = () => $("qaFrameFile").click();

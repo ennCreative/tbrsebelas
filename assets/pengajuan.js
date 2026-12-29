@@ -1587,11 +1587,12 @@ function qaOpen(r){
 }
 /* ---- NMID (khusus Admin Raja, tabel qris_nmid) + upload bulk QR dengan nama file = NMID */
 const NMID_RE = /^[A-Z0-9]{8,30}$/;
-const nmKey = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-const nmFromFile = n => { const b = String(n || "").replace(/\.[^.]+$/, "").toUpperCase(); const m = b.match(/ID\d{8,20}/); return m ? m[0] : nmKey(b.split(/[_ (-]/)[0]); };
+// NMID inti = "ID" + angka. Akhiran nama file (_A01, A01, .png, (1)) dibuang, jadi NMID boleh ditempel dari nama file.
+const nmKey = v => { const k = String(v || "").toUpperCase().replace(/\.(PNG|JPE?G)$/, "").replace(/[^A-Z0-9]/g, ""); const m = k.match(/^ID\d{8,20}/); return m ? m[0] : k; };
+const nmFromFile = n => { const b = String(n || "").toUpperCase(); const m = b.match(/ID\d{8,20}/); return m ? m[0] : nmKey(b.replace(/\.[^.]+$/, "").split(/[_ (-]/)[0]); };
 QR.nmid = new Map();
 async function loadNmid(){
-  try { const L = await sb("/rest/v1/qris_nmid?select=req_id,nmid&limit=50000") || []; QR.nmid = new Map(L.map(x => [x.req_id, x.nmid])); }
+  try { const L = await sb("/rest/v1/qris_nmid?select=req_id,nmid&limit=50000") || []; QR.nmid = new Map(L.map(x => [x.req_id, nmKey(x.nmid)])); }
   catch(e){ QR.nmid = new Map(); }
 }
 async function saveNmid(id, v){
@@ -1604,7 +1605,7 @@ async function saveNmid(id, v){
 function qaBulk(){
   const wait = () => (QR.rows || []).filter(r => r.status === 0);
   let items = [];                                   // {f, nm, id, st, msg}
-  const pick = nm => { const L = wait().filter(r => QR.nmid.get(r.id) === nm); return L.length === 1 ? L[0].id : L.length ? L[0].id : ""; };
+  const pick = nm => { const L = wait().filter(r => nmKey(QR.nmid.get(r.id)) === nm); return L.length === 1 ? L[0].id : L.length ? L[0].id : ""; };
   const opts = sel => `<option value="">Pilih permintaan…</option>` + wait().map(r => `<option value="${r.id}"${r.id === +sel ? " selected" : ""}>${esc(r.nama_merchant)} · ${r.jenis === "ktp" ? "KTP" : "MID " + esc(r.mid)} · ${esc(r.kode_cabang || "–")}</option>`).join("");
   T.dlgOpen("Upload bulk QR", "Nama file berawalan NMID, mis. ID1026614412652_A01.png. QR dicocokkan ke permintaan Menunggu QR yang NMID-nya sama.", `<div class="qa-bulk">
     <div class="qa-drop" id="qbDrop" tabindex="0" role="button" aria-label="Pilih atau seret banyak gambar QR"><span>Klik untuk memilih banyak gambar QR sekaligus, atau seret semuanya ke sini</span></div>

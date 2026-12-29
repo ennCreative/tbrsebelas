@@ -1816,3 +1816,36 @@ table.mv-t tr.clk{cursor:pointer}table.mv-t tr.clk:hover td{background:#f3f6fa}
 @media (max-width:640px){.mv-seg > thead > tr > th:nth-child(2),.mv-seg > thead > tr > th:nth-child(3),.mv-seg > thead > tr > th:nth-child(4),.mv-seg .mv-row > td:nth-child(4),.mv-seg .mv-row > td:nth-child(2),.mv-seg .mv-row > td:nth-child(3),table.mv-t th:nth-child(3),table.mv-t td:nth-child(3),table.mv-t th:nth-child(1),table.mv-t td:nth-child(1){display:none}.mv-seg > * > tr > th,.mv-seg > * > tr > td{padding-left:8px;padding-right:8px}table.mv-t td,table.mv-t th{padding-left:6px!important;padding-right:6px!important}}
 .mv-seg td.txt,table.mv-t td.txt{white-space:normal}
 @media (max-width:640px){.mv-btn{min-width:0;padding:4px 7px;gap:4px;font-size:12px}.mv-seg td.mv-c{padding-left:4px!important;padding-right:4px!important}}
+/* ---- WPR: performance per minggu (filter area, cabang, nama merchant) + grafik garis halus */
+.wc-flt{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin:12px 0 14px}
+.wc-flt label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--text-2);min-width:180px}
+.wc-flt label.wc-q{flex:1;min-width:220px}
+.wc-flt select,.wc-flt input{font:inherit;font-size:13.5px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:#fafbfc;color:var(--text);min-height:40px}
+.wc-flt input:focus,.wc-flt select:focus{outline:2px solid #9ec5f4;outline-offset:1px;background:#fff}
+.wc-sum{margin:0 0 12px;font-size:13.5px;color:var(--text-2)}
+.wc-sum b{color:var(--text)}
+.wc-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:960px){.wc-grid{grid-template-columns:1fr}}
+.wc-chart{border:1px solid var(--line);border-radius:10px;padding:12px 14px 6px;background:var(--paper,#fff)}
+.wc-cap{font-size:12px;font-weight:700;color:var(--text-2);margin-bottom:6px}
+.wc-svg{position:relative;height:230px}
+.wc-svg svg{position:absolute;inset:0;width:100%;height:calc(100% - 0px);overflow:visible}
+.wc-g1{stop-color:#2a78d6;stop-opacity:.22}.wc-g2{stop-color:#2a78d6;stop-opacity:0}
+.wc-gl{stroke:#eceff3;stroke-width:1;vector-effect:non-scaling-stroke}
+.wc-ln{fill:none;stroke:#2a78d6;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.wc-pt{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;border:2px solid #2a78d6;pointer-events:none;transition:transform .15s}
+.wc-pt.on,.wc-pt.hv{background:#2a78d6;box-shadow:0 0 0 3px #fff}
+.wc-pt.hv{transform:scale(1.25)}
+.wc-xl{position:absolute;bottom:2px;transform:translateX(-50%);font-size:11px;color:var(--muted);pointer-events:none}
+.wc-xl.on{color:var(--text);font-weight:700}
+.wc-vl{position:absolute;transform:translate(-100%,-150%);font-size:12px;font-weight:700;color:#184f95;white-space:nowrap;pointer-events:none}
+.wc-hit{position:absolute;top:0;bottom:0;border:0;background:transparent;padding:0;cursor:crosshair}
+.wc-hit:focus-visible{outline:2px solid #9ec5f4}
+.wc-tip{position:absolute;z-index:3;transform:translate(12px,-50%);background:#0e2a47;color:#fff;border-radius:9px;padding:8px 11px;font-size:12px;display:grid;gap:2px;white-space:nowrap;pointer-events:none;box-shadow:0 8px 20px rgba(14,42,71,.25)}
+.wc-tip.lft{transform:translate(calc(-100% - 12px),-50%)}
+.wc-tip b{color:#fff}.wc-tip span{color:#d6e2ee}
+.wc-tip .up,.wc-tip .down,.wc-tip [class*=gr]{filter:brightness(1.6)}
+table.wc-t{width:100%}
+table.wc-t tr.wc-last td{background:#f3f7fd;font-weight:700}
+.wc-h{margin:18px 0 0;font-size:13.5px;color:var(--ink)}
+@media (max-width:640px){.wc-flt label{flex:1 1 100%;min-width:0}}

@@ -1488,15 +1488,8 @@ async function renderWPR(){
   };
   drawMv();
 
-  // per cabang
-  const byC = {};
-  for (const i of idx){ const g = byC[W.c[i]] || (byC[W.c[i]] = {c:W.c[i], a:W.a[i], n:0, w:W.weeks.map(()=>0), y:0, fb:0, fq:0});
-    g.n++; W.weeks.forEach((_,j) => g.w[j] += W.sv[j][i]); g.y += W.svy[i]; g.fb += W.fby[i]; g.fq += W.fqy[i]; }
-  $("tWCab")._st = null;
-  table($("tWCab"), {rows:Object.values(byC), sort:"y", full:true, page:25, csv:"wpr_cabang", cols:[
-    {k:"cb",l:"Cabang",v:x=>x.c+" - "+bn(x.c)}, {k:"a",l:"Area",f:title}, {k:"n",l:"Merchant",num:1,f:fN}, ...wkCols,
-    {k:"g",l:`${LW} vs ${PW}`,num:1,v:x=>gr(x.w[last],x.w[prev]),h:(x,v)=>growthTag(v)},
-    {k:"y",l:"SV YTD",num:1,f:fC}, {k:"fb",l:"FBI YTD",num:1,f:fC}, {k:"fq",l:"Frek YTD",num:1,f:fN}]});
+  // per cabang & merchant: filter area, cabang, cari nama merchant -> performance per minggu + grafik garis
+  WPR.base = idx; wprCab();
 
   // daftar merchant (pivot per nama)
   table($("tWMer"), {rows:idx.map(i => ({i, nm:W.nm[i], nmid:W.nmid[i], cb:W.c[i]+" - "+bn(W.c[i]), s:W.s[i], e:W.e[i], l:W.l[i],
@@ -1508,6 +1501,80 @@ async function renderWPR(){
     {k:"y",l:"SV YTD",num:1,f:fC}, {k:"fb",l:"FBI YTD",num:1,f:fC}, {k:"fq",l:"Frek YTD",num:1,f:fN},
     {k:"s",l:"Segmen"}, {k:"e",l:"Business env"}, {k:"l",l:"LOB"}, {k:"mids",l:"Daftar MID",h:(x,v)=>`<span class="mids">${esc(v)}</span>`}]});
   if (WPR.sel >= 0 && idx.includes(WPR.sel)) wprDetail(WPR.sel, true); else { WPR.sel = -1; $("wDetail").innerHTML = ""; }
+}
+function wprCab(){
+  const W = BOX.wpr, base = WPR.base || [], el = $("tWCab"); if (!el) return;
+  const K = W.weeks.length, labs = W.weeks.map(wl);
+  if (!el.querySelector("#wcA")){
+    el.innerHTML = `<div class="wc-flt"><label>Area<select id="wcA"></select></label><label>Cabang<select id="wcC"></select></label>
+      <label class="wc-q">Nama merchant<input id="wcQ" type="search" placeholder="Ketik nama merchant…" autocomplete="off"></label></div>
+      <div id="wcOut"></div>`;
+    $("wcA").onchange = () => { WPR.ca = $("wcA").value; WPR.cc = ""; wprCab(); };
+    $("wcC").onchange = () => { WPR.cc = $("wcC").value; wprCab(); };
+    $("wcQ").oninput = () => { clearTimeout(WPR.cqT); WPR.cqT = setTimeout(() => { WPR.cq = $("wcQ").value.trim(); wprCab(); }, 220); };
+  }
+  const areas = [...new Set(base.map(i => W.a[i]).filter(Boolean))].sort();
+  if (WPR.ca && !areas.includes(WPR.ca)) WPR.ca = "";
+  $("wcA").innerHTML = `<option value="">Semua area</option>` + areas.map(a => `<option value="${esc(a)}">${esc(title(a))}</option>`).join(""); $("wcA").value = WPR.ca || "";
+  const inA = WPR.ca ? base.filter(i => W.a[i] === WPR.ca) : base;
+  const cabs = [...new Set(inA.map(i => W.c[i]))].filter(Boolean).sort((x,y) => bn(x).localeCompare(bn(y)));
+  if (WPR.cc && !cabs.includes(WPR.cc)) WPR.cc = "";
+  $("wcC").innerHTML = `<option value="">Semua cabang</option>` + cabs.map(c => `<option value="${c}">${esc(c+" - "+bn(c))}</option>`).join(""); $("wcC").value = WPR.cc || "";
+  if ($("wcQ").value.trim() !== (WPR.cq || "") && document.activeElement !== $("wcQ")) $("wcQ").value = WPR.cq || "";
+  const q = (WPR.cq || "").toLowerCase();
+  const ix = inA.filter(i => (!WPR.cc || W.c[i] === WPR.cc) && (!q || String(W.nm[i]).toLowerCase().includes(q)));
+  const wk = labs.map((l, j) => ({l, sv:sum(ix, i => W.sv[j][i]), fq:sum(ix, i => W.fq[j][i]), fb:sum(ix, i => W.fb[j][i]), act:ix.filter(i => W.sv[j][i] > 0).length}));
+  const scope = [q ? `"${esc(WPR.cq)}"` : "", WPR.cc ? esc(WPR.cc+" - "+bn(WPR.cc)) : WPR.ca ? esc(title(WPR.ca)) : "Semua cabang"].filter(Boolean).join(" di ");
+  const last = wk[K-1], prev = wk[K-2] || {sv:0};
+  $("wcOut").innerHTML = !ix.length ? `<div class="empty-q">Tidak ada merchant yang cocok dengan filter ini.</div>` : `
+    <p class="wc-sum"><b>${scope}</b>: ${fN(ix.length)} merchant. SV ${last.l} <b>${fC(last.sv)}</b> ${growthTag(gr(last.sv, prev.sv))} vs ${prev.l || ""}</p>
+    <div class="wc-grid">
+      <div class="wc-chart" id="wcChart"></div>
+      <div class="tbl-wrap"><table class="wc-t"><thead><tr><th>Minggu</th><th class="num">Sales volume</th><th class="num">vs minggu lalu</th><th class="num">Frekuensi</th><th class="num">FBI</th><th class="num">Merchant aktif</th></tr></thead><tbody>
+        ${wk.map((w, j) => `<tr class="${j === K-1 ? "wc-last" : ""}"><td class="txt"><b>${w.l}</b></td><td class="num">${fC(w.sv)}</td><td class="num">${j ? growthTag(gr(w.sv, wk[j-1].sv)) : "–"}</td><td class="num">${fN(w.fq)}</td><td class="num">${fC(w.fb)}</td><td class="num">${fN(w.act)}</td></tr>`).join("")}
+      </tbody><tfoot><tr><td>Rata-rata</td><td class="num">${fC(sum(wk, w => w.sv) / K)}</td><td></td><td class="num">${fN(Math.round(sum(wk, w => w.fq) / K))}</td><td class="num">${fC(sum(wk, w => w.fb) / K)}</td><td></td></tr></tfoot></table></div>
+    </div>
+    ${q || WPR.cc ? `<h4 class="wc-h">Merchant${q ? " yang cocok" : " di cabang ini"}</h4><div id="wcMer"></div>` : ""}`;
+  if (!ix.length) return;
+  wcLine($("wcChart"), wk);
+  if ($("wcMer")){
+    $("wcMer")._st = null;
+    table($("wcMer"), {rows:ix.map(i => ({i, nm:W.nm[i], cb:W.c[i]+" - "+bn(W.c[i]), w:W.weeks.map((_,j) => W.sv[j][i]), wl:W.sv[K-1][i], d:gr(W.sv[K-1][i], W.sv[K-2][i])})),
+      sort:"wl", page:10, search:false, full:true, rowKey:x => x.i, onRow:k => wprDetail(+k), cols:[
+      {k:"nm",l:"Merchant"}, {k:"cb",l:"Cabang"}, ...W.weeks.map((w,j) => ({k:"w"+j, l:`SV ${wl(w)}`, num:1, v:x => x.w[j], f:fC})),
+      {k:"d",l:`${labs[K-1]} vs ${labs[K-2]}`,num:1,h:(x,v) => growthTag(v)}]});
+  }
+}
+function wcLine(el, wk){                        // grafik garis halus (kurva) sales volume per minggu, dengan tooltip saat disentuh
+  const W = 640, H = 230, L = 8, R = 8, T = 26, B = 28, n = wk.length;
+  const vals = wk.map(w => w.sv), mx = Math.max(...vals), mn = Math.min(...vals), pad = (mx - mn) * 0.35 || mx * 0.1 || 1;
+  const lo = Math.max(0, mn - pad), hi = mx + pad * 0.6;
+  const x = j => L + (n === 1 ? (W - L - R) / 2 : j * (W - L - R) / (n - 1)), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const P = vals.map((v, j) => [x(j), y(v)]);
+  let d = `M${P[0][0]},${P[0][1]}`;
+  for (let j = 1; j < n; j++){ const [x0,y0] = P[j-1], [x1,y1] = P[j], [xa,ya] = P[j-2] || P[j-1], [xb,yb] = P[j+1] || P[j];
+    const c1x = x0 + (x1 - xa) / 6, c1y = y0 + (y1 - ya) / 6, c2x = x1 - (xb - x0) / 6, c2y = y1 - (yb - y0) / 6;
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`; }
+  const area = `${d} L${P[n-1][0]},${H-B} L${P[0][0]},${H-B} Z`;
+  const grid = [0, .5, 1].map(t => H - B - t * (H - T - B));
+  el.innerHTML = `<div class="wc-cap">Sales volume per minggu</div><div class="wc-svg"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Sales volume per minggu: ${wk.map(w => `${w.l} ${fC(w.sv)}`).join(", ")}">
+    <defs><linearGradient id="wcGr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="wc-g1"/><stop offset="1" class="wc-g2"/></linearGradient></defs>
+    ${grid.map(g => `<line x1="${L}" x2="${W-R}" y1="${g}" y2="${g}" class="wc-gl"/>`).join("")}
+    <path d="${area}" fill="url(#wcGr)"/><path d="${d}" class="wc-ln" vector-effect="non-scaling-stroke"/></svg>
+    ${P.map(([px,py], j) => `<span class="wc-pt${j === n-1 ? " on" : ""}" style="left:${(px / W * 100).toFixed(2)}%;top:${(py / H * 100).toFixed(2)}%"></span>`).join("")}
+    ${P.map(([px], j) => `<span class="wc-xl${j === n-1 ? " on" : ""}" style="left:${(px / W * 100).toFixed(2)}%${j === 0 && n > 1 ? ";transform:none" : j === n-1 && n > 1 ? ";transform:translateX(-100%)" : ""}">${wk[j].l}</span>`).join("")}
+    <span class="wc-vl" style="left:${(P[n-1][0] / W * 100).toFixed(2)}%;top:${(P[n-1][1] / H * 100).toFixed(2)}%">${fC(vals[n-1])}</span>
+    <div class="wc-tip" hidden></div>
+    ${P.map(([px], j) => `<button class="wc-hit" data-j="${j}" style="left:${((j ? (px + P[j-1][0]) / 2 : 0) / W * 100).toFixed(2)}%;width:${(((j < n-1 ? (px + P[j+1][0]) / 2 : W) - (j ? (px + P[j-1][0]) / 2 : 0)) / W * 100).toFixed(2)}%" aria-label="${wk[j].l}: ${fC(vals[j])}"></button>`).join("")}</div>`;
+  const tip = el.querySelector(".wc-tip");
+  el.querySelectorAll(".wc-hit").forEach(b => {
+    const show = () => { const j = +b.dataset.j, w = wk[j];
+      tip.innerHTML = `<b>${w.l}</b><span>SV <b>${fC(w.sv)}</b></span><span>Frek ${fN(w.fq)}</span><span>FBI ${fC(w.fb)}</span>${j ? `<span>${growthTag(gr(w.sv, wk[j-1].sv))} vs ${wk[j-1].l}</span>` : ""}`;
+      tip.style.left = (P[j][0] / W * 100) + "%"; tip.style.top = (P[j][1] / H * 100) + "%"; tip.classList.toggle("lft", j > n / 2); tip.hidden = false;
+      el.querySelectorAll(".wc-pt").forEach((p, k) => p.classList.toggle("hv", k === j)); };
+    b.onmouseenter = show; b.onfocus = show; b.onclick = show;
+    b.onmouseleave = () => { tip.hidden = true; el.querySelectorAll(".wc-pt").forEach(p => p.classList.remove("hv")); };
+  });
 }
 function wprDetail(i, quiet){
   const W = BOX.wpr, K = W.weeks.length, last = K-1, prev = K-2, LW = wl(W.weeks[last]), PW = wl(W.weeks[prev]);

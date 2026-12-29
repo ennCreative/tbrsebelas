@@ -450,3 +450,12 @@ html[data-theme=dark] .mv-box.mv-dn .mv-cap{color:#fe816a}
 html[data-theme=dark] table.mv-t{background:#162433}
 html[data-theme=dark] table.mv-t thead th{background:#1a2a3a!important;color:#a4b2c3!important}
 html[data-theme=dark] table.mv-t tr.clk:hover td{background:#192838}
+html[data-theme=dark] .wc-flt select,html[data-theme=dark] .wc-flt input{background:#162433;color:var(--text)}
+html[data-theme=dark] .wc-chart{background:#162433}
+html[data-theme=dark] .wc-gl{stroke:#26384b}
+html[data-theme=dark] .wc-ln{stroke:#7aaeec}
+html[data-theme=dark] .wc-g1{stop-color:#7aaeec}
+html[data-theme=dark] .wc-pt{background:#162433;border-color:#7aaeec}
+html[data-theme=dark] .wc-pt.on,html[data-theme=dark] .wc-pt.hv{background:#7aaeec;box-shadow:0 0 0 3px #162433}
+html[data-theme=dark] .wc-vl{color:#8eaed2}
+html[data-theme=dark] table.wc-t tr.wc-last td{background:#1a2c3e}

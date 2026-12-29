@@ -1462,12 +1462,31 @@ async function renderWPR(){
   const mvRow = i => ({i, nm:W.nm[i], cb:W.c[i]+" - "+bn(W.c[i]), s:W.s[i], nmid:W.nmid[i], p:W.sv[prev][i], c:W.sv[last][i], d:W.sv[last][i]-W.sv[prev][i]});
   const moved = idx.map(mvRow);
   $("wMoveT").textContent = `Naik & turun terbesar ${LW} vs ${PW}`;
-  const mvCols = [{k:"rk",l:"#",num:1}, {k:"nm",l:"Merchant"}, {k:"cb",l:"Cabang"}, {k:"s",l:"Segmen"},
-    {k:"p",l:`SV ${PW}`,num:1,f:fC}, {k:"c",l:`SV ${LW}`,num:1,f:fC}, {k:"d",l:"Selisih",num:1,h:(x,v)=>`<span class="${v>=0?"up":"down"}">${v>=0?"+":""}${fC(v)}</span>`}];
-  const mkMv = (el, rows) => { el._st = null; table(el, {rows:rows.map((x,n)=>({...x, rk:n+1})), cols:mvCols, page:10, search:false, full:true,
-    rowKey:x=>x.i, onRow:k => wprDetail(+k)}); };
-  mkMv($("tWUp"), moved.filter(x=>x.d>0).sort((a,b)=>b.d-a.d).slice(0,10));
-  mkMv($("tWDown"), moved.filter(x=>x.d<0).sort((a,b)=>a.d-b.d).slice(0,10));
+  // per segmen: tiap segmen punya tombol ▲ naik dan ▼ turun yang membuka sub-daftar 10 merchant
+  const segMv = {};
+  for (const x of moved){ const k = x.s || "Lainnya"; (segMv[k] || (segMv[k] = {s:k, rows:[], p:0, c:0})).rows.push(x); }
+  const segL = Object.values(segMv).map(g => { g.p = sum(g.rows, x=>x.p); g.c = sum(g.rows, x=>x.c);
+    g.up = g.rows.filter(x=>x.d>0).sort((a,b)=>b.d-a.d).slice(0,10); g.dn = g.rows.filter(x=>x.d<0).sort((a,b)=>a.d-b.d).slice(0,10); return g; })
+    .sort((a,b)=>b.c-a.c);
+  WPR.mv = WPR.mv || new Set();
+  const sel = v => `<span class="${v>=0?"up":"down"}">${v>=0?"+":""}${fC(v)}</span>`;
+  const sub = (g, dir) => { const L = dir === "up" ? g.up : g.dn;
+    return `<tr class="mv-sub"><td colspan="7"><div class="mv-box mv-${dir}"><p class="mv-cap">${dir==="up"?"▲ Naik terbesar":"▼ Turun terbesar"}, segmen ${esc(g.s)}</p>
+      ${L.length ? `<table class="mv-t"><thead><tr><th class="num">#</th><th>Merchant</th><th class="num">SV ${PW}</th><th class="num">SV ${LW}</th><th class="num">Selisih</th></tr></thead><tbody>
+      ${L.map((x,n)=>`<tr class="clk" data-wi="${x.i}" title="Klik untuk melihat performance lengkap"><td class="num">${n+1}</td><td class="txt"><b>${esc(x.nm)}</b><small>${esc(x.cb)}</small></td><td class="num">${fC(x.p)}</td><td class="num">${fC(x.c)}</td><td class="num">${sel(x.d)}</td></tr>`).join("")}</tbody></table>`
+      : `<p class="note">Tidak ada merchant yang ${dir==="up"?"naik":"turun"}.</p>`}</div></td></tr>`; };
+  const drawMv = () => {
+    const el = $("tWMove");
+    el.innerHTML = `<div class="tbl-wrap full"><table class="mv-seg"><thead><tr><th>Segmen</th><th class="num">Merchant</th><th class="num">SV ${PW}</th><th class="num">SV ${LW}</th><th class="num">Selisih</th><th>Naik</th><th>Turun</th></tr></thead><tbody>
+      ${segL.map(g => { const ku = g.s+"|up", kd = g.s+"|dn", ou = WPR.mv.has(ku), od = WPR.mv.has(kd);
+        return `<tr class="mv-row${ou||od?" open":""}"><td class="txt"><b>${esc(g.s)}</b></td><td class="num">${fN(g.rows.length)}</td><td class="num">${fC(g.p)}</td><td class="num">${fC(g.c)}</td><td class="num">${sel(g.c-g.p)}</td>
+          <td class="mv-c"><button class="mv-btn up${ou?" on":""}" data-mv="${esc(ku)}" aria-expanded="${ou}" ${g.up.length?"":"disabled"}><span class="mv-ar">▲</span>${g.up.length}<span class="mv-ch">▾</span></button></td>
+          <td class="mv-c"><button class="mv-btn dn${od?" on":""}" data-mv="${esc(kd)}" aria-expanded="${od}" ${g.dn.length?"":"disabled"}><span class="mv-ar">▼</span>${g.dn.length}<span class="mv-ch">▾</span></button></td></tr>
+          ${ou ? sub(g,"up") : ""}${od ? sub(g,"dn") : ""}`; }).join("") || `<tr><td colspan="7" class="note">Tidak ada data</td></tr>`}</tbody></table></div>`;
+    el.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => { const k = b.dataset.mv; WPR.mv.has(k) ? WPR.mv.delete(k) : WPR.mv.add(k); drawMv(); });
+    el.querySelectorAll("[data-wi]").forEach(tr => tr.onclick = () => wprDetail(+tr.dataset.wi));
+  };
+  drawMv();
 
   // per cabang
   const byC = {};

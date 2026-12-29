@@ -1785,3 +1785,34 @@ button.obx-t:hover{border-color:#b9c7d6}button.obx-t:active{transform:scale(.99)
 .pwa-hint div{flex:1;min-width:0;display:grid;gap:2px}.pwa-hint b{font-size:13.5px;color:#4a3700}.pwa-hint span{font-size:12px;line-height:1.4}
 .pwa-go{font:inherit;font-weight:700;font-size:13px;border:0;border-radius:10px;background:#0e2a47;color:#fff;padding:9px 14px;min-height:40px;cursor:pointer}
 .pwa-x{border:0;background:none;color:#7a5800;font-size:15px;width:34px;height:34px;border-radius:9px;cursor:pointer}
+/* ---- Naik & turun per segmen (WPR): baris segmen + sub-daftar yang bisa dibuka */
+.mv-wrap{margin-top:12px}
+.mv-seg .mv-row > td{padding-top:10px;padding-bottom:10px}
+.mv-seg .mv-row.open > td{background:#f6f8fb}
+.mv-seg td.mv-c{text-align:center;width:96px}
+.mv-btn{display:inline-flex;align-items:center;gap:6px;min-width:72px;justify-content:center;font:inherit;font-size:13px;font-weight:700;border-radius:8px;padding:5px 10px;cursor:pointer;border:1px solid;transition:background-color .15s,transform .15s}
+.mv-btn.up{color:#0c6a37;background:#eaf6ee;border-color:#bfe3cb}
+.mv-btn.dn{color:#a8321f;background:#fdf0ed;border-color:#f2c6bd}
+.mv-btn:hover{transform:translateY(-1px)}
+.mv-btn.up.on{background:#0c6a37;color:#fff;border-color:#0c6a37}
+.mv-btn.dn.on{background:#a8321f;color:#fff;border-color:#a8321f}
+.mv-btn:disabled{opacity:.4;cursor:default;transform:none}
+.mv-ar{font-size:10px}
+.mv-ch{font-size:11px;opacity:.8;transition:transform .2s}
+.mv-btn.on .mv-ch{transform:rotate(180deg)}
+.mv-sub > td{padding:0!important;background:#fafbfc}
+.mv-box{padding:10px 14px 14px 28px;border-left:4px solid;animation:tabIn .22s cubic-bezier(.2,.8,.2,1) both}
+.mv-box.mv-up{border-color:#1f9d57}.mv-box.mv-dn{border-color:#c2412b}
+.mv-cap{margin:0 0 8px;font-size:12.5px;font-weight:700;color:var(--text-2)}
+.mv-box.mv-up .mv-cap{color:#0c6a37}.mv-box.mv-dn .mv-cap{color:#a8321f}
+table.mv-t{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--paper,#fff);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+table.mv-t thead th{background:#eef1f5!important;color:var(--text-2)!important;font-size:11.5px;font-weight:700;padding:6px 10px;border:0!important}
+table.mv-t td{padding:6px 10px;border-top:1px solid var(--grid,#eef1f5)}
+table.mv-t td.num:first-child{width:32px;color:var(--muted)}
+table.mv-t td.txt b{display:block;font-weight:600}
+table.mv-t td.txt small{display:block;font-size:11px;color:var(--muted)}
+table.mv-t tr.clk{cursor:pointer}table.mv-t tr.clk:hover td{background:#f3f6fa}
+@media (max-width:640px){.mv-box{padding-left:12px}.mv-seg td.mv-c{width:auto}.mv-btn{min-width:56px;padding:5px 8px}}
+@media (max-width:640px){.mv-seg > thead > tr > th:nth-child(2),.mv-seg > thead > tr > th:nth-child(3),.mv-seg > thead > tr > th:nth-child(4),.mv-seg .mv-row > td:nth-child(4),.mv-seg .mv-row > td:nth-child(2),.mv-seg .mv-row > td:nth-child(3),table.mv-t th:nth-child(3),table.mv-t td:nth-child(3),table.mv-t th:nth-child(1),table.mv-t td:nth-child(1){display:none}.mv-seg > * > tr > th,.mv-seg > * > tr > td{padding-left:8px;padding-right:8px}table.mv-t td,table.mv-t th{padding-left:6px!important;padding-right:6px!important}}
+.mv-seg td.txt,table.mv-t td.txt{white-space:normal}
+@media (max-width:640px){.mv-btn{min-width:0;padding:4px 7px;gap:4px;font-size:12px}.mv-seg td.mv-c{padding-left:4px!important;padding-right:4px!important}}

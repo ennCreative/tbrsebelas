@@ -439,3 +439,14 @@ html[data-theme=dark] .pwa-hint{background:#2a2618;color:#c1a86e}
 html[data-theme=dark] .pwa-hint b{color:#bea877}
 html[data-theme=dark] .pwa-x{color:#caa55e}
 
+html[data-theme=dark] .mv-seg .mv-row.open > td{background:#182736}
+html[data-theme=dark] .mv-btn.up{color:#6ec087;background:#182c38;border-color:#2c5a44}
+html[data-theme=dark] .mv-btn.dn{color:#fe816a;background:#2a2022;border-color:#5a3029}
+html[data-theme=dark] .mv-btn.up.on{background:#1f9d57;color:#fff}
+html[data-theme=dark] .mv-btn.dn.on{background:#c2412b;color:#fff}
+html[data-theme=dark] .mv-sub > td{background:#132030}
+html[data-theme=dark] .mv-box.mv-up .mv-cap{color:#6ec087}
+html[data-theme=dark] .mv-box.mv-dn .mv-cap{color:#fe816a}
+html[data-theme=dark] table.mv-t{background:#162433}
+html[data-theme=dark] table.mv-t thead th{background:#1a2a3a!important;color:#a4b2c3!important}
+html[data-theme=dark] table.mv-t tr.clk:hover td{background:#192838}

@@ -855,7 +855,41 @@ def build_akuisisi_edc(path):
     # tahun dari tanggal posisi
     yr = int(posisi[:4]) if re.match(r"\d{4}", posisi) else None
     log(f"  {len(cab)} cabang, MTD {sum(c[8] for c in cab)}, nett YTD {sum(c[11] for c in cab)}, posisi {posisi}")
-    return dict(posisi=posisi, year=yr, months=mon_hdr, cab=cab, file=os.path.basename(path))
+    return dict(posisi=posisi, year=yr, months=mon_hdr, cab=cab, det=_akq_detail(path), file=os.path.basename(path))
+
+
+def _akq_detail(path):
+    """Sheet Detail: satu baris per MID yang terbit (akuisisi EDC) untuk menu Outbranch.
+    det: [kode cabang, MID, nama merchant, tgl terbit yyyymmdd, SV 30 hari, frek 30 hari, SV YTD, frek YTD, closed (1/0), channel]"""
+    try:
+        rows = _rows(path, "Detail")
+    except Exception as e:
+        log(f"  sheet Detail tidak terbaca ({e}); daftar MID terbit dilewati")
+        return []
+    if not rows:
+        return []
+    h = [str(v).strip() if v is not None else "" for v in rows[0]]
+    ix = {k: h.index(k) for k in ("cabang_final", "mid", "mer_nm", "time_pr_ymd", "sv_30days", "freq_30days", "sv_ytd", "freq_ytd",
+                                  "flag_merchant_closed", "Channel_akuisisi", "region_final") if k in h}
+    if "mid" not in ix or "cabang_final" not in ix or "time_pr_ymd" not in ix:
+        log("  sheet Detail tanpa kolom mid/cabang_final/time_pr_ymd; daftar MID terbit dilewati")
+        return []
+    g = lambda r, k: r[ix[k]] if k in ix and ix[k] < len(r) else None
+    out = []
+    for r in rows[1:]:
+        mid = code(g(r, "mid"))
+        kc = code(g(r, "cabang_final"))
+        if not mid or not kc or "XI" not in str(g(r, "region_final") or "XI"):
+            continue
+        try:
+            d = int(float(g(r, "time_pr_ymd")))
+        except (TypeError, ValueError):
+            continue
+        out.append([kc, mid, str(g(r, "mer_nm") or "").strip()[:60], d, r_(_n(g(r, "sv_30days"))), int(_n(g(r, "freq_30days"))),
+                    r_(_n(g(r, "sv_ytd"))), int(_n(g(r, "freq_ytd"))), 1 if "CLOSE" in str(g(r, "flag_merchant_closed") or "").upper() else 0,
+                    str(g(r, "Channel_akuisisi") or "").strip()[:20]])
+    log(f"  {len(out)} MID terbit (sheet Detail)")
+    return out
 
 
 def build_klik(path):
@@ -1084,7 +1118,9 @@ def main():
     # data ringkas untuk peran khusus Pencarian (tanpa angka dashboard lain)
     cari = dict(title=payload["title"], generated=payload["generated"], areas=payload["areas"],
                 branches=payload["branches"], sources=dict(edc=payload["sources"]["edc"], lvm=payload["sources"]["lvm"]),
-                edc=dict(week=payload["edc"]["week"], year=payload["edc"]["year"]), lvm=dict(asof=payload["lvm"]["asof"]))
+                edc=dict(week=payload["edc"]["week"], year=payload["edc"]["year"]), lvm=dict(asof=payload["lvm"]["asof"], acq=payload["lvm"]["acq"]),
+                # beranda Outbranch & Branch Manager: akuisisi EDC per cabang + daftar MID terbit
+                akuisisi=payload.get("akuisisi"))
     cenc, ch = seal(dk2, cari)
     wh = ""
     if wpr:

@@ -5,6 +5,29 @@
   if ("serviceWorker" in navigator) {
     addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
   }
+  // Saran "pasang di layar utama": tombol Pasang (Android/Chrome) atau petunjuk singkat (iPhone/iPad dan browser lain)
+  let bip = null;
+  const standalone = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch(e){ return false; } };
+  const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const tutup = () => { try { return !!localStorage.getItem("tbr-pwa-x"); } catch(e){ return false; } };
+  const PETUNJUK = iOS ? "Di Safari, ketuk tombol Bagikan (kotak dengan panah ke atas), lalu pilih Tambah ke Layar Utama."
+    : "Buka menu browser (titik tiga), lalu pilih Tambahkan ke layar utama atau Instal aplikasi.";
+  function hint(){
+    const h = document.getElementById("pwaHint"); if (!h) return;
+    h.hidden = standalone() || tutup();
+    const go = document.getElementById("pwaHintGo"), x = document.getElementById("pwaHintX");
+    if (go && !go._w) { go._w = 1; go.onclick = () => ajak(document.getElementById("pwaHintT")); }
+    if (x && !x._w) { x._w = 1; x.onclick = () => { try { localStorage.setItem("tbr-pwa-x", "1"); } catch(e){} h.hidden = true; }; }
+  }
+  function ajak(txt){
+    if (bip) { const e = bip; bip = null; e.prompt(); (e.userChoice || Promise.resolve()).then(c => { if (c && c.outcome === "accepted") { try { localStorage.setItem("tbr-pwa-x", "1"); } catch(_){} hint(); } }); return; }
+    const t = txt || document.querySelector("#obxPwa span");
+    if (t) t.textContent = PETUNJUK; else alert(PETUNJUK);
+  }
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); bip = e; hint(); });
+  addEventListener("appinstalled", () => { try { localStorage.setItem("tbr-pwa-x", "1"); } catch(e){} hint(); const c = document.getElementById("obxPwa"); if (c) c.remove(); });
+  if (document.readyState === "loading") addEventListener("DOMContentLoaded", hint); else hint();
+  window.TBR_PWA = {ajak, hint};
   let app = false;
   try {
     app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true

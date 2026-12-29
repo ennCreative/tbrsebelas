@@ -3928,6 +3928,14 @@ function kelFind(q){                       // Add QRIS: cari MID di semua cabang
   if (ml) for (let i = 0; i < ml.n; i++) if (key(ml.mid[i]) === k || key(ml.mid2[i]) === k) { const c = ml.c[i]; const x = (kelLvm(c) || {list:[]}).list.find(r => r.i === i); if (x) out.push(Object.assign({k:"lvm", kc:c}, x)); }
   return out;
 }
+let KEL_WK = null;                         // MID e-Channel -> indeks baris, untuk tren minggu ini vs minggu lalu
+function kelWk(mid){
+  const m = BOX.merchant; if (!m) return null;
+  if (!KEL_WK || KEL_WK.m !== m) { const ix = new Map(); for (let i = 0; i < m.n; i++) { const k = String(m.mid[i] || "").replace(/\D/g, ""); if (k && !ix.has(k)) ix.set(k, i); } KEL_WK = {m, ix}; }
+  const i = KEL_WK.ix.get(String(mid || "").replace(/\D/g, "")); if (i == null) return null;
+  const L = m.labels.length;
+  return {i, week:m.week, sv:mv(m,"sv",L-1,i) || 0, svPrev:mv(m,"sv",L-2,i) || 0, tx:mv(m,"tx",L-1,i) || 0, txPrev:mv(m,"tx",L-2,i) || 0};
+}
 function kelOpen(kind, i){                 // buka performance lengkap di Cari Merchant
   const m = BOX[MS_MODES[kind].box]; if (!m) return;
   MS.mode = kind; MS.page = 0; MS.sel = {kind, i}; msModes();
@@ -3944,5 +3952,6 @@ window.TBR = {$, esc, sb, avatarHtml, goTab, logAct, dlgOpen, dlgClose, AuthErr,
   drop:{load:force => Promise.all([loadBox("merchant"), loadReasons(force)]), targets:dropTargets, reasonsFor, rsDate, rsTime, RS_KAT,
     box:() => BOX.merchant, form:(info, edit) => openReasonForm(info, edit), hook:fn => { REASON_HOOK = fn; },
     fC, fP, fRp, fN, edcTag, bn:c => bn(c), cabang:() => suCabangList(), cabangOptions, title},
-  kelola:{load:k => loadBox(k === "lvm" ? "lvm" : "merchant"), edc:kelEdc, lvm:kelLvm, all:kelLvmAll, open:kelOpen, find:kelFind}, area:() => AREA};
+  kelola:{load:k => loadBox(k === "lvm" ? "lvm" : "merchant"), edc:kelEdc, lvm:kelLvm, all:kelLvmAll, open:kelOpen, find:kelFind, wk:kelWk}, area:() => AREA,
+  akq:() => D && D.akuisisi || null, lvmAcq:() => D && D.lvm && D.lvm.acq ? {asof:D.lvm.asof, acq:D.lvm.acq} : null};
 })();

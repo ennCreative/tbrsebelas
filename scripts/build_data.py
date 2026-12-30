@@ -239,8 +239,12 @@ def build_edc(path, branch_names):
     log(f"EDC: {os.path.basename(path)} | sheet MASTER")
     df = with_header(read_excel(path, "MASTER"), "norekening")
     df = df[df["area"].notna() & (df["area"].astype(str).str.strip() != "")].copy()
-    wk = sorted((int(m.group(2)), int(m.group(1))) for c in df.columns if (m := re.match(r"YTD SV W(\d+) (\d{4})$", c)) and m.group(1) != "52")
-    cy, w = wk[-1]
+    # minggu terakhir = kolom "YTD SV W<n> <tahun>" terbaru yang berisi data (W52 tahun lalu = histori setahun penuh;
+    # W52 tahun berjalan dipakai saat datanya sudah ada, misalnya file Merchant W52)
+    wk = sorted((int(m.group(2)), int(m.group(1)), c) for c in df.columns if (m := re.match(r"YTD SV W(\d+) (\d{4})$", c)))
+    cy = max(y for y, _, _ in wk)
+    isi = [(y, n) for y, n, c in wk if y == cy and num(df[c]).abs().sum() > 0]
+    cy, w = isi[-1] if isi else max((y, n) for y, n, _ in wk if y == cy)
     py = cy - 1
     log(f"EDC: {len(df)} rekening, data YTD W{w} {cy}")
 
@@ -284,6 +288,8 @@ def build_edc(path, branch_names):
     hist = {}
     for yc in sorted(c for c in df.columns if re.match(r"YTD SV W52 \d{4}$", c)):
         yr = yc[-4:]
+        if int(yr) >= cy:
+            continue
         hist[yr] = {a: r(v) for a, v in num(df[yc]).groupby(df["_a"]).sum().items()}
     hist[f"{cy} YTD"] = {a: r(v) for a, v in df["_sv"].groupby(df["_a"]).sum().items()}
     kq = "Kuadran\n(SV&Fund)"

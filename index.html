@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>(function(){try{var m=localStorage.getItem("tbr-tema");if(m==="white"||m==="dark")document.documentElement.dataset.theme=m}catch(e){}})()</script>
-<link rel="stylesheet" href="assets/style.css?v=20261230d">
-<link rel="stylesheet" href="assets/tema.css?v=20261230d">
+<link rel="stylesheet" href="assets/style.css?v=20261231a">
+<link rel="stylesheet" href="assets/tema.css?v=20261231a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 </head>
@@ -293,19 +293,29 @@
       <div class="filters">
         <label>Kelas cabang <select id="lvmKelas"></select></label>
       </div>
-      <div class="kpis" id="lvmKpis"></div>
+      <div class="lv-head"><div class="lv-hero" id="lvmHero"></div><div class="lv-kpis" id="lvmKpis"></div></div>
+      <div class="panel lv-tr">
+        <div class="lv-tr-h"><div><h3><svg viewBox="0 0 24 24" class="lv-hic" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Tren akuisisi</h3><p id="lvTrInfo"></p></div></div>
+        <div class="lv-ctl">
+          <div class="lv-grp"><span>Format</span><div class="seg lv-seg" id="lvFmt" role="tablist" aria-label="Format tren"><button role="tab" data-f="bln" class="on" aria-selected="true">Bulanan</button><button role="tab" data-f="hari" aria-selected="false">Harian</button></div></div>
+          <label class="lv-grp" id="lvBlnW" hidden><span>Bulan</span><select id="lvBln"></select></label>
+          <label class="lv-grp"><span>Cabang</span><select id="lvCab"></select></label>
+        </div>
+        <div class="lv-stats" id="lvStats"></div>
+        <div class="lv-scale"><button class="lv-pill" id="lvScale" type="button">Skala: Fokus</button><span id="lvScaleT"></span></div>
+        <div class="lv-chart" id="lvChart"></div>
+        <details class="lv-tbl" open><summary id="lvTblT">Tabel tren bulanan</summary><div id="lvTbl"></div></details>
+      </div>
       <div class="grid g21">
         <div class="panel"><div class="panel-head"><h3>Akuisisi merchant baru per bulan</h3><p>Berdasarkan tanggal registrasi; garis putus-putus = target bulanan</p></div><div class="chart"><div id="cLvmAcq" class="mc"></div></div></div>
         <div class="panel"><div class="panel-head"><h3>Grading transaksi merchant</h3></div><div class="chart"><div id="cLvmGrade" class="mc"></div></div></div>
       </div>
       <div class="panel"><div class="panel-head"><h3>Ranking pencapaian cabang</h3></div><div id="tLvmRank"></div></div>
-      <div class="panel rank-panel">
-        <div class="panel-head rank-head"><div><h3>Top merchant USAK per cabang</h3><p id="lvmUsakInfo"></p></div>
-          <div class="rank-ctl"><label>Cabang <select id="lvmUsakCab"></select></label></div></div>
-        <div class="grid g2 rank-grid">
-          <div><h4 class="rank-h">Top 20 USAK berdasarkan sales volume</h4><div id="tLvmUsakSv"></div></div>
-          <div><h4 class="rank-h">Top 20 USAK berdasarkan frekuensi</h4><div id="tLvmUsakFq"></div></div>
-        </div>
+      <div class="panel lv-usak">
+        <div class="lv-uh"><div><h3>Top merchant USAK</h3><p id="lvmUsakInfo"></p></div>
+          <div class="lv-ctl"><label class="lv-grp"><span>Area</span><select id="lvmUsakArea"></select></label><label class="lv-grp"><span>Cabang</span><select id="lvmUsakCab"></select></label></div></div>
+        <p class="lv-rule">USAK = dalam bulan berjalan (MTD) sales volume minimal Rp100.000 <b>dan</b> frekuensi minimal 20 transaksi.</p>
+        <div id="tLvmUsak"></div>
       </div>
       <div class="grid g2">
         <div class="panel"><div class="panel-head"><h3>Kategori usaha</h3></div><div id="tLvmLob"></div></div>
@@ -591,8 +601,8 @@
 </dialog>
 <script src="assets/config.js"></script>
 <script src="assets/charts.js"></script>
-<script src="assets/app.js?v=20261230d"></script>
-<script src="assets/pengajuan.js?v=20261230d"></script>
-<script src="assets/pwa.js?v=20261230d"></script>
+<script src="assets/app.js?v=20261231a"></script>
+<script src="assets/pengajuan.js?v=20261231a"></script>
+<script src="assets/pwa.js?v=20261231a"></script>
 </body>
 </html>

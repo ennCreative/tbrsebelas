@@ -2050,3 +2050,28 @@ body:not(.ob-mode) .main select{background-color:#fff;border-color:#c9dcf2;box-s
 #kcGrid > .kc:first-child .kc-tbl td b{color:#fff}
 #kcGrid > .kc:first-child .kc-note{color:#c6daf2}
 @media (prefers-reduced-motion:reduce){#kcGrid > .kc{transition:none}#kcGrid > .kc:hover{transform:none}}
+/* ==== Overview: kartu produk (ATM & CRM, e-Channel, Livin' Merchant) bergaya sama dengan kartu KPI timbul 3D ==== */
+.products{gap:14px}
+.products .prod{border:1px solid #dbe6f2;border-radius:16px;background:linear-gradient(180deg,#ffffff 0%,#f6f9fd 100%);padding:16px 18px 14px 22px;cursor:pointer;
+  box-shadow:0 1px 0 #fff inset,0 -3px 0 rgba(21,86,168,.06) inset,0 2px 3px rgba(14,42,71,.06),0 10px 22px -14px rgba(21,86,168,.45);
+  transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s,border-color .18s}
+.products .prod:hover{transform:translateY(-3px);border-color:#c6d8ee;box-shadow:0 1px 0 #fff inset,0 -3px 0 rgba(21,86,168,.06) inset,0 4px 6px rgba(14,42,71,.06),0 18px 30px -16px rgba(21,86,168,.55)}
+.products .prod:active{transform:translateY(0)}
+.products .prod::before{top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:var(--pc)}
+.products .prod .p-name{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#36506d}
+.products .prod .p-name::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--pc);box-shadow:0 0 0 3px color-mix(in srgb,var(--pc) 18%,transparent);flex:none}
+.products .prod .p-per{font-size:11px;font-weight:700;color:#5b7593;background:#eef4fb;border:1px solid #dbe6f2;border-radius:999px;padding:2px 8px}
+.products .prod .p-lbl{margin-top:10px;font-size:12px;color:var(--muted)}
+.products .prod .p-val{font-size:clamp(24px,2.1vw,30px);font-weight:800;color:var(--ink);margin:4px 0 6px}
+.products .prod .p-cmp{font-size:12.5px}
+.products .prod .spark-l{font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-top:10px}
+.products .prod .p-sub{border-top:1px dashed #d6e2ef;margin-top:10px;padding-top:10px}
+.products .prod .p-sub > div{background:#f3f7fc;border:1px solid #e1eaf5;border-radius:10px;padding:7px 10px}
+.products .prod .p-sub b{font-size:14.5px}
+.products .prod .p-sub span{font-size:11.5px}
+.products .prod .p-go{align-self:flex-start;margin-top:10px;font-size:12px;font-weight:700;color:#1556a8;border:1px solid #c9dcf2;border-radius:999px;padding:5px 12px;
+  background:linear-gradient(180deg,#ffffff,#eef5fd);box-shadow:0 1px 0 #fff inset,0 3px 0 -1px #c2d6ee,0 4px 8px -3px rgba(21,86,168,.3);transition:transform .14s,box-shadow .14s}
+.products .prod .p-go::after{content:" ›";font-weight:800}
+.products .prod:hover .p-go{transform:translateY(-1px);box-shadow:0 1px 0 #fff inset,0 4px 0 -1px #b7cdea,0 8px 14px -5px rgba(21,86,168,.4)}
+.products .prod:focus-visible{outline:3px solid #9ec5f4;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.products .prod,.products .prod .p-go{transition:none}.products .prod:hover{transform:none}}

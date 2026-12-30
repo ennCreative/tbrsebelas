@@ -1979,16 +1979,37 @@ td.lv-av b{color:var(--ink);font-size:13.5px}td.lv-av small{color:var(--muted)}
 .lv-nm{display:block;font-weight:600}.lv-nm.top{font-weight:800;color:var(--ink)}
 .lv-mid{display:block;font-size:11px;color:var(--muted)}
 #tLvmUsak tr:has(.lv-med) td{background:#fffbea}
-/* tombol timbul (3D) di dashboard Livin' Merchant */
-#tab-lvm .seg{background:#e9eef4;box-shadow:inset 0 1px 2px rgba(14,42,71,.12)}
-#tab-lvm .seg button{transition:transform .12s,box-shadow .12s,background-color .15s}
-#tab-lvm .seg button.on{background:linear-gradient(180deg,#2b5d93,#0e2a47);box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 -2px 0 rgba(0,0,0,.25) inset,0 3px 6px -1px rgba(14,42,71,.45)}
-#tab-lvm .seg button:not(.on):hover{background:#fff;box-shadow:0 1px 3px rgba(14,42,71,.15)}
-#tab-lvm .lv-pill,#tab-lvm .btn,#tab-lvm .btn-sm,#tab-lvm .pager button,#tab-lvm .tbl-tools button{border:1px solid #cfd9e5;background:linear-gradient(180deg,#ffffff,#eef2f7);border-radius:9px;padding:6px 12px;font:inherit;font-size:12px;font-weight:700;color:#1d3f66;cursor:pointer;
-  box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(14,42,71,.07) inset,0 2px 4px -1px rgba(14,42,71,.18);transition:transform .12s,box-shadow .12s}
-#tab-lvm .lv-pill:hover,#tab-lvm .btn:hover,#tab-lvm .btn-sm:hover,#tab-lvm .pager button:hover,#tab-lvm .tbl-tools button:hover{transform:translateY(-1px);box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(14,42,71,.07) inset,0 5px 9px -3px rgba(14,42,71,.28)}
-#tab-lvm .lv-pill:active,#tab-lvm .btn:active,#tab-lvm .btn-sm:active,#tab-lvm .pager button:active,#tab-lvm .tbl-tools button:active,#tab-lvm .seg button:active{transform:translateY(1px);box-shadow:0 1px 2px rgba(14,42,71,.2) inset}
-#tab-lvm .pager button:disabled{opacity:.45;transform:none}
-#tab-lvm select{background:linear-gradient(180deg,#ffffff,#f1f4f8);box-shadow:0 1px 0 #fff inset,0 2px 4px -1px rgba(14,42,71,.15);border-color:#cfd9e5}
-@media (prefers-reduced-motion:reduce){#tab-lvm button{transition:none}}
 @media (max-width:620px){#tab-lvm .lv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* ==== Skin tombol timbul 3D biru (dashboard admin) ==== */
+:root{--b3a:#3a8ef0;--b3b:#1556a8;--b3c:#0f3f80;--b3t:#1556a8;--b3l:#c9dcf2}
+body:not(.ob-mode) :is(.btn-sm,.head-btn,.kc-dl,.tbl-tools .btn,.pager button,.lv-pill,.seg-tabs button,.asof-btn){
+  position:relative;border:1px solid var(--b3l)!important;background:linear-gradient(180deg,#ffffff 0%,#eef5fd 100%)!important;color:var(--b3t)!important;font-weight:700;
+  box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(21,86,168,.10) inset,0 3px 0 -1px #c2d6ee,0 4px 8px -3px rgba(21,86,168,.35);
+  transition:transform .14s cubic-bezier(.2,.8,.2,1),box-shadow .14s,background .2s,filter .2s;cursor:pointer}
+body:not(.ob-mode) :is(.btn-sm,.head-btn,.kc-dl,.tbl-tools .btn,.pager button,.lv-pill,.seg-tabs button,.asof-btn):hover:not(:disabled){
+  transform:translateY(-1px);background:linear-gradient(180deg,#ffffff 0%,#e3eefc 100%)!important;
+  box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(21,86,168,.12) inset,0 4px 0 -1px #b7cdea,0 8px 14px -5px rgba(21,86,168,.45)}
+body:not(.ob-mode) :is(.btn-sm,.head-btn,.kc-dl,.tbl-tools .btn,.pager button,.lv-pill,.seg-tabs button,.asof-btn):active:not(:disabled){
+  transform:translateY(2px);box-shadow:0 2px 3px rgba(21,86,168,.25) inset,0 1px 0 #fff}
+/* tombol utama / aktif: biru gradien seperti kotak Akuisisi YTD */
+body:not(.ob-mode) :is(.btn-sm.pri,.head-btn:not(.back),.seg-tabs button.on){
+  border-color:var(--b3c)!important;background:linear-gradient(170deg,var(--b3a) 0%,var(--b3b) 70%,var(--b3c) 100%)!important;color:#fff!important;text-shadow:0 1px 0 rgba(0,0,0,.2);
+  box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 -2px 0 rgba(0,0,0,.18) inset,0 3px 0 -1px #0c3366,0 6px 12px -4px rgba(21,86,168,.6)}
+body:not(.ob-mode) :is(.btn-sm.pri,.head-btn:not(.back),.seg-tabs button.on):hover:not(:disabled){
+  filter:brightness(1.07);background:linear-gradient(170deg,var(--b3a) 0%,var(--b3b) 70%,var(--b3c) 100%)!important;
+  box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 -2px 0 rgba(0,0,0,.18) inset,0 4px 0 -1px #0c3366,0 10px 18px -6px rgba(21,86,168,.7)}
+body:not(.ob-mode) .asof .asof-btn.ok{background:linear-gradient(170deg,#36c47a,#14803f)!important;border-color:#0f6a33!important;color:#fff!important;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 3px 0 -1px #0b5a2b,0 6px 12px -4px rgba(20,128,63,.55)}
+body:not(.ob-mode) :is(.btn-sm.danger,.btn-sm.warn){color:var(--bad)!important}
+body:not(.ob-mode) :is(.btn-sm,.head-btn,.kc-dl,.tbl-tools .btn,.pager button,.lv-pill,.asof-btn):disabled{opacity:.5;transform:none;cursor:default}
+/* grup pilihan (Region/Area, Bulanan/Harian, e-Channel/ATM, dll.): lintasan cekung + tombol aktif timbul biru */
+body:not(.ob-mode) :is(.seg,.area-pills){background:linear-gradient(180deg,#e4ecf6,#eef3f9)!important;border:1px solid #d3e0ef!important;box-shadow:inset 0 2px 3px rgba(21,86,168,.14)}
+body:not(.ob-mode) :is(.seg,.area-pills) button{transition:transform .14s cubic-bezier(.2,.8,.2,1),box-shadow .14s,background .2s,color .2s;color:#3a5675}
+body:not(.ob-mode) :is(.seg,.area-pills) button:not(.on):hover:not(:disabled){background:rgba(255,255,255,.85);color:var(--b3b);box-shadow:0 2px 5px -1px rgba(21,86,168,.25);transform:translateY(-1px)}
+body:not(.ob-mode) :is(.seg,.area-pills) button.on{background:linear-gradient(170deg,var(--b3a) 0%,var(--b3b) 70%,var(--b3c) 100%)!important;color:#fff!important;text-shadow:0 1px 0 rgba(0,0,0,.2);
+  box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 -2px 0 rgba(0,0,0,.2) inset,0 3px 7px -2px rgba(21,86,168,.65)}
+body:not(.ob-mode) :is(.seg,.area-pills) button:active:not(:disabled){transform:translateY(1px)}
+body:not(.ob-mode) :is(.btn-sm,.head-btn,.kc-dl,.tbl-tools .btn,.pager button,.lv-pill,.seg button,.area-pills button,.seg-tabs button,.asof-btn):focus-visible{outline:3px solid #9ec5f4;outline-offset:2px}
+/* dropdown ikut bergaya timbul ringan */
+body:not(.ob-mode) .main select{background-color:#fff;border-color:#c9dcf2;box-shadow:0 1px 0 #fff inset,0 2px 4px -2px rgba(21,86,168,.3)}
+@media (prefers-reduced-motion:reduce){body:not(.ob-mode) button{transition:none!important}}
+.lv-pill{border-radius:9px;padding:6px 12px;font:inherit;font-size:12px}

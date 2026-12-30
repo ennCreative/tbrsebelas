@@ -483,6 +483,9 @@ html[data-theme=dark] .lv-dp{background:#1e2e3f}
 html[data-theme=dark] .lv-rule{background:#172636;border-color:#2a3d52;color:#a4b2c3}
 html[data-theme=dark] .lv-nm.top{color:#8eaed2}
 html[data-theme=dark] #tLvmUsak tr:has(.lv-med) td{background:#2a2618}
-html[data-theme=dark] #tab-lvm .seg{background:#1a2a3a}
-html[data-theme=dark] #tab-lvm .lv-pill,html[data-theme=dark] #tab-lvm .btn,html[data-theme=dark] #tab-lvm .btn-sm,html[data-theme=dark] #tab-lvm .pager button,html[data-theme=dark] #tab-lvm .tbl-tools button,html[data-theme=dark] #tab-lvm select{background:linear-gradient(180deg,#22364c,#18283a);border-color:#2f455d;color:#c9d6e4;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 2px 5px -1px rgba(0,0,0,.5)}
 html[data-theme=dark] #tab-lvm .lv-kpis .kpi{background:#162433}
+html[data-theme=dark] body:not(.ob-mode) :is(.btn-sm,.head-btn.back,.kc-dl,.tbl-tools .btn,.pager button,.lv-pill,.seg-tabs button,.asof-btn):not(.pri):not(.on):not(.ok){background:linear-gradient(180deg,#23394f,#182a3c)!important;border-color:#2f4a66!important;color:#cfe0f5!important;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 3px 0 -1px #0d1825,0 5px 10px -4px rgba(0,0,0,.6)}
+html[data-theme=dark] body:not(.ob-mode) :is(.seg,.area-pills){background:linear-gradient(180deg,#15222f,#1a2a3a)!important;border-color:#26384b!important;box-shadow:inset 0 2px 4px rgba(0,0,0,.4)}
+html[data-theme=dark] body:not(.ob-mode) :is(.seg,.area-pills) button{color:#a4b2c3}
+html[data-theme=dark] body:not(.ob-mode) :is(.seg,.area-pills) button:not(.on):hover:not(:disabled){background:rgba(255,255,255,.08);color:#cfe0f5}
+html[data-theme=dark] body:not(.ob-mode) .main select{background-color:#162433;border-color:#2f4a66}

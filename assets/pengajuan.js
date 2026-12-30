@@ -68,7 +68,7 @@ const AKSI_OB = {"staging mti":"Staging MTI", sqm:"Dicek SQM MTI", status:"Statu
 // daftar slot dokumen sesuai jenis pengajuan; urutan = urutan tampil
 function slots(p){
   const s = (k, o={}) => Object.assign({k, l:LBL[k]}, o);
-  if (p.produk === "plink") return [s("rekomendasi", {tpl:1, isi:1}), s("formulir", {tpl:1}), s("fds_pg", {tpl:1, pg:1}), s("overseas", {tpl:1, isi:1}), s("akta_pendirian"), s("sk_pendirian"), s("akta_perubahan"), s("sk_perubahan"),
+  if (p.produk === "plink") return [s("rekomendasi", {tpl:1, isi:1}), s("formulir", {tpl:1}), s("fds_pg", {tpl:1, pg:1}), s("overseas", {tpl:1, isi:1}), s("bds"), s("akta_pendirian"), s("sk_pendirian"), s("akta_perubahan"), s("sk_perubahan"),
     s("nib"), s("sertifikat", {opt:1, hint:"Jika ada"}), s("npwp"), s("ktp_direktur"), s("ktp_pengurus", {opt:1, multi:1, hint:"Jika ada. Tambahkan satu file untuk setiap pengurus."}),
     s("foto_lokasi", {tpl:1}), s("pricelist"), s("invoice")];
   if (p.jenis === "badan") return [s("formulir", {tpl:1}), s("npwp"), s("bds"), s("nib"), s("ktp_pemilik"), s("foto_lokasi", {tpl:1}), s("akta"), s("sk")];

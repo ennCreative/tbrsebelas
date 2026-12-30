@@ -1881,3 +1881,22 @@ body:not(.ob-mode) .kpi .val{font-size:clamp(17px,1.3vw,20px)}
 .kc-note{font-size:11px}
 @media (min-width:1700px){.kc-grid{gap:14px}.kc{padding:15px 18px 15px 20px}}
 .obx-qrwait{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#7a5800;background:#fff4cc;border-radius:8px;padding:6px 10px}.obx-qrwait .ic{width:15px;height:15px}
+/* ---- Menu cepat: ikon aplikasi timbul (gradien, sorotan, bayangan lembut, efek tekan) */
+.obx-tiles{gap:16px 6px}
+.obx-tiles button{font-size:11.5px;font-weight:600;gap:8px}
+.obx-tiles button span{position:relative;width:56px;height:56px;border-radius:18px;color:#fff!important;overflow:hidden;
+  box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 -3px 0 rgba(0,0,0,.14) inset,0 6px 14px -4px var(--tsh,rgba(14,42,71,.35)),0 2px 4px rgba(14,42,71,.12);
+  transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s}
+.obx-tiles button span::before{content:"";position:absolute;left:0;right:0;top:0;height:52%;border-radius:18px 18px 40% 40%/18px 18px 12px 12px;background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0));pointer-events:none}
+.obx-tiles button span .ic{position:relative;width:26px;height:26px;stroke-width:2;filter:drop-shadow(0 1px 1px rgba(0,0,0,.22))}
+.obx-tiles .t-blue{background:linear-gradient(155deg,#4d9bf0 0%,#1d63c4 100%);--tsh:rgba(29,99,196,.55)}
+.obx-tiles .t-gold{background:linear-gradient(155deg,#ffcf3f 0%,#e09a00 100%);--tsh:rgba(224,154,0,.55)}
+.obx-tiles .t-green{background:linear-gradient(155deg,#3ccf7e 0%,#11894a 100%);--tsh:rgba(17,137,74,.5)}
+.obx-tiles .t-red{background:linear-gradient(155deg,#ff7a63 0%,#d23a22 100%);--tsh:rgba(210,58,34,.5)}
+.obx-tiles .t-gray{background:linear-gradient(155deg,#7f93ab 0%,#44566d 100%);--tsh:rgba(68,86,109,.5)}
+.obx-tiles .t-navy{background:linear-gradient(155deg,#2f5f95 0%,#0e2a47 100%);--tsh:rgba(14,42,71,.55)}
+.obx-tiles .t-teal{background:linear-gradient(155deg,#33c6c0 0%,#0f8a86 100%);--tsh:rgba(15,138,134,.5)}
+.obx-tiles button:hover span{transform:translateY(-3px);box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 -3px 0 rgba(0,0,0,.14) inset,0 12px 20px -6px var(--tsh,rgba(14,42,71,.35)),0 3px 6px rgba(14,42,71,.14)}
+.obx-tiles button:active span{transform:translateY(1px) scale(.95);box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 -1px 0 rgba(0,0,0,.14) inset,0 2px 5px -2px var(--tsh,rgba(14,42,71,.35))}
+.obx-tiles button:focus-visible{outline:none}.obx-tiles button:focus-visible span{outline:3px solid #9ec5f4;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.obx-tiles button span{transition:none}}

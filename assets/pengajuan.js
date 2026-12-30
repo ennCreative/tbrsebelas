@@ -926,8 +926,8 @@ const TILES = () => [
   !isBm() && edcOn() ? {go:"new-edc", ic:"edc", l:"Ajukan EDC", c:"t-gold"} : null,
   {go:"qris", ic:"qr", l:isBm() ? "QRIS cabang" : "Minta QR", c:"t-gold"},
   {go:"ureg", ic:"ureg", l:"UREG MTD", c:"t-green"},
-  {go:"terbit", ic:"badge", l:"MID terbit", c:"t-blue"},
-  {go:"kelola", ic:"store", l:"Kelolaan", c:"t-green"},
+  {go:"terbit", ic:"badge", l:"MID terbit", c:"t-navy"},
+  {go:"kelola", ic:"store", l:"Kelolaan", c:"t-teal"},
   {go:"drop", ic:"drop", l:"SV Drop", c:"t-red"},
   {go:"cari", ic:"search", l:"Cari merchant", c:"t-gray"},
   {go:"mapp", ic:"file", l:"Merchant App", c:"t-gray"}].filter(Boolean);

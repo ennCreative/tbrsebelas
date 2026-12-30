@@ -498,3 +498,7 @@ html[data-theme=dark] .products .prod .p-per{background:#1a2c3e;border-color:#2a
 html[data-theme=dark] .products .prod .p-sub{border-top-color:#2a3d52}
 html[data-theme=dark] .products .prod .p-sub > div{background:#182736;border-color:#2a3d52}
 html[data-theme=dark] .products .prod .p-go{background:linear-gradient(180deg,#23394f,#182a3c);border-color:#2f4a66;color:#cfe0f5;box-shadow:0 3px 0 -1px #0d1825}
+html[data-theme=dark] body:not(.ob-mode) .main .panel,html[data-theme=dark] body:not(.ob-mode) .main .kpis .kpi:not(:first-child),html[data-theme=dark] body:not(.ob-mode) .main .filters:not(.in-panel),html[data-theme=dark] body:not(.ob-mode) .main .asof{background:linear-gradient(180deg,#1a2a3b,#152332);border-color:#2a3d52;box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 10px 22px -14px rgba(0,0,0,.8)}
+html[data-theme=dark] body:not(.ob-mode) .main .tbl-wrap{border-color:#2a3d52;box-shadow:0 8px 18px -14px rgba(0,0,0,.8)}
+html[data-theme=dark] body:not(.ob-mode) .main .empty-q{background:#172636;border-color:#2a3d52}
+html[data-theme=dark] #tab-lvm .lv-kpis .kpi{background:linear-gradient(180deg,#1a2a3b,#152332);border-color:#2a3d52}

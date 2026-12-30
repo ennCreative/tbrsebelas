@@ -2075,3 +2075,32 @@ body:not(.ob-mode) .main select{background-color:#fff;border-color:#c9dcf2;box-s
 .products .prod:hover .p-go{transform:translateY(-1px);box-shadow:0 1px 0 #fff inset,0 4px 0 -1px #b7cdea,0 8px 14px -5px rgba(21,86,168,.4)}
 .products .prod:focus-visible{outline:3px solid #9ec5f4;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.products .prod,.products .prod .p-go{transition:none}.products .prod:hover{transform:none}}
+/* ==== Semua menu: panel, KPI, filter & tabel bergaya timbul 3D (dashboard admin) ==== */
+body:not(.ob-mode) .main .panel{border:1px solid #dbe6f2;border-radius:16px;background:linear-gradient(180deg,#ffffff 0%,#f8fbfe 100%);
+  box-shadow:0 1px 0 #fff inset,0 -3px 0 rgba(21,86,168,.05) inset,0 2px 3px rgba(14,42,71,.05),0 12px 26px -18px rgba(21,86,168,.5)}
+body:not(.ob-mode) .main .panel-head h3{display:flex;align-items:center;gap:8px}
+body:not(.ob-mode) .main .panel-head h3::before{content:"";width:4px;height:16px;border-radius:3px;background:linear-gradient(#3a8ef0,#1556a8);flex:none;box-shadow:0 1px 3px rgba(21,86,168,.35)}
+/* baris KPI: tiap angka jadi kartu timbul sendiri */
+body:not(.ob-mode) .main .kpis{background:none;border:0;border-radius:0;overflow:visible;gap:12px}
+body:not(.ob-mode) .main .kpis .kpi{margin:0;border:1px solid #dbe6f2;border-radius:14px;background:linear-gradient(180deg,#ffffff 0%,#f6f9fd 100%);position:relative;overflow:hidden;
+  box-shadow:0 1px 0 #fff inset,0 -3px 0 rgba(21,86,168,.06) inset,0 2px 3px rgba(14,42,71,.05),0 10px 22px -14px rgba(21,86,168,.45);transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s}
+body:not(.ob-mode) .main .kpis .kpi::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(#3a8ef0,#1556a8)}
+body:not(.ob-mode) .main .kpis .kpi:hover{transform:translateY(-2px);box-shadow:0 1px 0 #fff inset,0 -3px 0 rgba(21,86,168,.06) inset,0 4px 6px rgba(14,42,71,.06),0 16px 28px -16px rgba(21,86,168,.55)}
+body:not(.ob-mode) .main .kpis .kpi:first-child{border-color:#0f3f80;background:linear-gradient(145deg,#2f86e8 0%,#1556a8 60%,#0e2f61 100%);
+  box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 -3px 0 rgba(0,0,0,.18) inset,0 12px 26px -14px rgba(21,86,168,.75)}
+body:not(.ob-mode) .main .kpis .kpi:first-child::before{background:#ffd34d}
+body:not(.ob-mode) .main .kpis .kpi:first-child :is(.lbl,.cmp,.cmp *){color:#d3e4f8!important}
+body:not(.ob-mode) .main .kpis .kpi:first-child .val{color:#fff}
+body:not(.ob-mode) .main .kpis .kpi:first-child .bar{background:rgba(255,255,255,.22)}
+body:not(.ob-mode) .main .kpis .kpi:first-child .bar i{background:#ffd34d}
+/* bilah filter & posisi data */
+body:not(.ob-mode) .main .filters:not(.in-panel){background:linear-gradient(180deg,#ffffff,#f6f9fd);border:1px solid #dbe6f2;border-radius:14px;padding:10px 14px;
+  box-shadow:0 1px 0 #fff inset,0 8px 18px -14px rgba(21,86,168,.45)}
+body:not(.ob-mode) .main .asof{border-color:#dbe6f2;border-radius:14px;background:linear-gradient(180deg,#ffffff,#f6f9fd);box-shadow:0 1px 0 #fff inset,0 8px 18px -14px rgba(21,86,168,.45)}
+/* tabel */
+body:not(.ob-mode) .main .tbl-wrap{border-color:#d6e2ef;border-radius:12px;box-shadow:0 1px 2px rgba(14,42,71,.05),0 8px 18px -14px rgba(21,86,168,.4)}
+body:not(.ob-mode) .main .empty-q{background:#f6f9fd;border-color:#cfdcec}
+@media (prefers-reduced-motion:reduce){body:not(.ob-mode) .main .kpis .kpi{transition:none}body:not(.ob-mode) .main .kpis .kpi:hover{transform:none}}
+#tab-lvm .lv-kpis .kpi{border-color:#dbe6f2;border-radius:14px;background:linear-gradient(180deg,#ffffff 0%,#f6f9fd 100%);
+  box-shadow:0 1px 0 #fff inset,0 -3px 0 rgba(21,86,168,.06) inset,0 2px 3px rgba(14,42,71,.05),0 10px 22px -14px rgba(21,86,168,.45);transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s}
+#tab-lvm .lv-kpis .kpi:hover{transform:translateY(-2px);box-shadow:0 1px 0 #fff inset,0 -3px 0 rgba(21,86,168,.06) inset,0 4px 6px rgba(14,42,71,.06),0 16px 28px -16px rgba(21,86,168,.55)}

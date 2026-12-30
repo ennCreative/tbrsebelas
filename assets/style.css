@@ -1900,3 +1900,95 @@ body:not(.ob-mode) .kpi .val{font-size:clamp(17px,1.3vw,20px)}
 .obx-tiles button:active span{transform:translateY(1px) scale(.95);box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 -1px 0 rgba(0,0,0,.14) inset,0 2px 5px -2px var(--tsh,rgba(14,42,71,.35))}
 .obx-tiles button:focus-visible{outline:none}.obx-tiles button:focus-visible span{outline:3px solid #9ec5f4;outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.obx-tiles button span{transition:none}}
+/* ---- Livin' Merchant: header dominan, tren akuisisi bulanan/harian, top USAK */
+.lv-head{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:12px;margin-bottom:12px;align-items:stretch}
+@media (max-width:900px){.lv-head{grid-template-columns:1fr}}
+.lv-hero{position:relative;overflow:hidden;border-radius:16px;padding:16px 18px;color:#fff;background:linear-gradient(140deg,#1b6fd0 0%,#124b97 55%,#0e2a47 100%);box-shadow:0 10px 24px -10px rgba(18,75,151,.6),0 1px 0 rgba(255,255,255,.25) inset;display:flex;flex-direction:column;gap:8px}
+.lv-hero::after{content:"";position:absolute;right:-60px;top:-60px;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.08)}
+.lv-hl{position:relative;font-size:11px;font-weight:800;letter-spacing:.04em;color:#cfe0f5}
+.lv-hv{position:relative;font-size:clamp(30px,2.6vw,40px);font-weight:800;line-height:1.05;letter-spacing:-.02em}
+.lv-hv span{font-size:.5em;font-weight:700;color:#bcd3ee}
+.lv-hc{position:relative;display:flex;flex-wrap:wrap;gap:6px}
+.lv-chip{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff}
+.lv-chip.c-ok{background:#1f9d57;color:#fff}.lv-chip.c-mid{background:#d99a00;color:#fff}.lv-chip.c-bad{background:#c2412b;color:#fff}
+.lv-hb{position:relative;height:7px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:auto}
+.lv-hb i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#ffd34d,#f5b800)}
+.lv-hf{position:relative;display:flex;justify-content:space-between;font-size:12px;color:#dbe7f5}.lv-hf b{color:#fff}
+#tab-lvm .lv-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-content:stretch}
+#tab-lvm .lv-kpis .kpi{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:0;padding:11px 13px;box-shadow:0 1px 2px rgba(14,42,71,.05)}
+#tab-lvm .lv-kpis .kpi .lbl{font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:none;display:flex;align-items:center;gap:6px}
+#tab-lvm .lv-kpis .kpi .lbl::before{content:"";width:7px;height:7px;border-radius:50%;background:#1d63c4;flex:none}
+#tab-lvm .lv-kpis .kpi:nth-child(2) .lbl::before{background:#7cb6ef}#tab-lvm .lv-kpis .kpi:nth-child(3) .lbl::before{background:#1f9d57}
+#tab-lvm .lv-kpis .kpi:nth-child(4) .lbl::before{background:#f08a24}#tab-lvm .lv-kpis .kpi:nth-child(5) .lbl::before{background:#f5b800}#tab-lvm .lv-kpis .kpi:nth-child(6) .lbl::before{background:#8a5cf6}
+#tab-lvm .lv-kpis .kpi .val{font-size:clamp(17px,1.3vw,20px)}
+#tab-lvm .lv-kpis .kpi .cmp{font-size:11.5px}
+.lv-tr{padding-top:14px}
+.lv-tr-h h3,.lv-uh h3{display:flex;align-items:center;gap:8px;margin:0;font-size:15.5px;color:var(--ink)}
+.lv-hic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lv-tr-h p,.lv-uh p{margin:4px 0 0;font-size:12px;color:var(--text-2);line-height:1.5}
+.lv-tag{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#e3eefb;color:#1d4f86;margin-right:4px}
+.lv-ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;margin:12px 0}
+.lv-grp{display:grid;gap:4px}
+.lv-grp > span{font-size:10.5px;font-weight:800;letter-spacing:.05em;color:var(--muted);text-transform:uppercase}
+.lv-grp select{font:inherit;font-size:13px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--paper);color:var(--text);min-height:36px;min-width:170px}
+.lv-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}
+@media (max-width:760px){.lv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lv-st{border:1px solid #d9e6f4;background:#f6faff;border-radius:11px;padding:9px 12px;display:grid;gap:1px}
+.lv-st span{font-size:10.5px;font-weight:800;letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+.lv-st b{font-size:19px;font-weight:800;color:var(--ink)}
+.lv-st small{font-size:12px;font-weight:700;color:var(--text-2)}
+.lv-st em{font-style:normal;font-size:12px;font-weight:700}
+.lv-st em.up{color:var(--good)}.lv-st em.down{color:var(--bad)}
+.lv-scale{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:11.5px;color:var(--text-2);margin:4px 0 4px}
+.lv-d{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:0}.lv-d.hi{background:#1f9d57}.lv-d.lo{background:#d23a22}
+.lv-chart svg{width:100%;height:auto;display:block;overflow:visible}
+.lv-gl{stroke:#e8edf3;stroke-dasharray:3 4}
+.lv-yt,.lv-xt{font-size:10.5px;fill:#7a8899;font-family:inherit}.lv-xt.on{fill:var(--ink);font-weight:700}
+.lv-g1{stop-color:#1d4f86;stop-opacity:.13}.lv-g2{stop-color:#1d4f86;stop-opacity:0}
+.lv-ln{fill:none;stroke:#123f73;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.lv-pt circle{fill:#123f73;stroke:#fff;stroke-width:1.5}
+.lv-pt rect{fill:#123f73}.lv-pt text{fill:#fff;font-size:10px;font-weight:700;font-family:inherit}
+.lv-pt.hi circle,.lv-pt.hi rect{fill:#1f9d57}.lv-pt.lo circle,.lv-pt.lo rect{fill:#d23a22}
+.lv-tbl{margin-top:10px}
+.lv-tbl summary{cursor:pointer;font-size:12.5px;font-weight:800;color:var(--ink);padding:6px 0;list-style:none;display:flex;align-items:center;gap:6px}
+.lv-tbl summary::-webkit-details-marker{display:none}
+.lv-tbl summary::before{content:"▸";transition:transform .2s}.lv-tbl[open] summary::before{transform:rotate(90deg)}
+table.lv-t{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;border:1px solid #d9e6f4;border-radius:10px;overflow:hidden}
+table.lv-t thead th{background:#e6eef8!important;color:#1d3f66!important;font-size:11px;font-weight:800;letter-spacing:.03em;padding:8px 12px;border:0!important;text-transform:uppercase}
+table.lv-t td{padding:7px 12px;border-top:1px solid #edf1f6;vertical-align:middle}
+table.lv-t tr.lv-now td{background:#fff8e6}
+table.lv-t tr.lv-now td:first-child{box-shadow:inset 4px 0 0 #f5b800}
+.lv-new{font-size:10px;font-weight:800;background:#f5b800;color:#3a2a00;border-radius:999px;padding:1px 7px;margin-left:4px}
+.lv-s{color:var(--muted);font-size:11px}
+td.lv-av{background:linear-gradient(90deg,rgba(31,157,87,.16) var(--w),transparent var(--w))}
+td.lv-av b{color:var(--ink);font-size:13.5px}td.lv-av small{color:var(--muted)}
+.lv-bar{position:relative;display:block;height:18px;border-radius:5px;background:#eef1f5;overflow:hidden;min-width:140px}
+.lv-bar i{display:block;height:100%;border-radius:5px}
+.lv-bar.b-ok i{background:linear-gradient(90deg,#9fe0b8,#1f9d57)}.lv-bar.b-mid i{background:linear-gradient(90deg,#ffe78a,#e0a800)}.lv-bar.b-bad i{background:linear-gradient(90deg,#f7b4a8,#d23a22)}
+.lv-bar em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:800;color:#1d2a38}
+.lv-dp{display:inline-block;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#eef1f5;color:var(--text-2)}
+.lv-dp.up{background:#e2f5e9;color:#0c7a3e}.lv-dp.down{background:#fde9e6;color:#b42a2a}
+.lv-trk{position:relative;display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,#f7c0b6,#ffe6a0,#bfe8cc);min-width:120px}
+.lv-trk i{position:absolute;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#123f73;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.lv-uh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 20px;align-items:flex-end}
+.lv-uh .lv-ctl{margin:0}
+.lv-rule{margin:10px 0 8px;font-size:12px;color:#1d3f66;background:#eef5fd;border:1px solid #d9e6f4;border-radius:9px;padding:7px 11px}
+.lv-med{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;font-size:12.5px;font-weight:800;box-shadow:0 2px 0 rgba(0,0,0,.12),0 1px 0 rgba(255,255,255,.6) inset}
+.lv-m1{background:linear-gradient(160deg,#ffe27a,#f0b400);color:#4a3600}.lv-m2{background:linear-gradient(160deg,#eef2f6,#b8c3cf);color:#2b3846}.lv-m3{background:linear-gradient(160deg,#f3c39a,#c97a3e);color:#3b1f08}
+.lv-rk{display:inline-block;min-width:26px;text-align:center;color:var(--muted);font-weight:700}
+.lv-nm{display:block;font-weight:600}.lv-nm.top{font-weight:800;color:var(--ink)}
+.lv-mid{display:block;font-size:11px;color:var(--muted)}
+#tLvmUsak tr:has(.lv-med) td{background:#fffbea}
+/* tombol timbul (3D) di dashboard Livin' Merchant */
+#tab-lvm .seg{background:#e9eef4;box-shadow:inset 0 1px 2px rgba(14,42,71,.12)}
+#tab-lvm .seg button{transition:transform .12s,box-shadow .12s,background-color .15s}
+#tab-lvm .seg button.on{background:linear-gradient(180deg,#2b5d93,#0e2a47);box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 -2px 0 rgba(0,0,0,.25) inset,0 3px 6px -1px rgba(14,42,71,.45)}
+#tab-lvm .seg button:not(.on):hover{background:#fff;box-shadow:0 1px 3px rgba(14,42,71,.15)}
+#tab-lvm .lv-pill,#tab-lvm .btn,#tab-lvm .btn-sm,#tab-lvm .pager button,#tab-lvm .tbl-tools button{border:1px solid #cfd9e5;background:linear-gradient(180deg,#ffffff,#eef2f7);border-radius:9px;padding:6px 12px;font:inherit;font-size:12px;font-weight:700;color:#1d3f66;cursor:pointer;
+  box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(14,42,71,.07) inset,0 2px 4px -1px rgba(14,42,71,.18);transition:transform .12s,box-shadow .12s}
+#tab-lvm .lv-pill:hover,#tab-lvm .btn:hover,#tab-lvm .btn-sm:hover,#tab-lvm .pager button:hover,#tab-lvm .tbl-tools button:hover{transform:translateY(-1px);box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(14,42,71,.07) inset,0 5px 9px -3px rgba(14,42,71,.28)}
+#tab-lvm .lv-pill:active,#tab-lvm .btn:active,#tab-lvm .btn-sm:active,#tab-lvm .pager button:active,#tab-lvm .tbl-tools button:active,#tab-lvm .seg button:active{transform:translateY(1px);box-shadow:0 1px 2px rgba(14,42,71,.2) inset}
+#tab-lvm .pager button:disabled{opacity:.45;transform:none}
+#tab-lvm select{background:linear-gradient(180deg,#ffffff,#f1f4f8);box-shadow:0 1px 0 #fff inset,0 2px 4px -1px rgba(14,42,71,.15);border-color:#cfd9e5}
+@media (prefers-reduced-motion:reduce){#tab-lvm button{transition:none}}
+@media (max-width:620px){#tab-lvm .lv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -466,3 +466,23 @@ html[data-theme=dark] .obx-tiles .t-green{background:linear-gradient(155deg,#3cc
 html[data-theme=dark] .obx-tiles .t-red{background:linear-gradient(155deg,#ff7a63 0%,#d23a22 100%);color:#fff}
 html[data-theme=dark] .obx-tiles .t-gray{background:linear-gradient(155deg,#7f93ab 0%,#44566d 100%);color:#fff}
 html[data-theme=dark] .obx-tiles button span{box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 -3px 0 rgba(0,0,0,.25) inset,0 6px 14px -4px rgba(0,0,0,.6)}
+html[data-theme=dark] .lv-st{background:#172636;border-color:#2a3d52}
+html[data-theme=dark] .lv-st b{color:#8eaed2}
+html[data-theme=dark] .lv-tag{background:#1a2c3e;color:#7aaeec}
+html[data-theme=dark] .lv-gl{stroke:#26384b}
+html[data-theme=dark] .lv-ln{stroke:#7aaeec}
+html[data-theme=dark] .lv-pt circle{fill:#7aaeec;stroke:#162433}html[data-theme=dark] .lv-pt rect{fill:#2b5d93}
+html[data-theme=dark] .lv-g1{stop-color:#7aaeec}
+html[data-theme=dark] table.lv-t{border-color:#2a3d52}
+html[data-theme=dark] table.lv-t thead th{background:#1a2a3a!important;color:#a4b2c3!important}
+html[data-theme=dark] table.lv-t td{border-top-color:#22334a}
+html[data-theme=dark] table.lv-t tr.lv-now td{background:#2a2618}
+html[data-theme=dark] td.lv-av b{color:#8eaed2}
+html[data-theme=dark] .lv-bar{background:#1e2e3f}html[data-theme=dark] .lv-bar em{color:#fff}
+html[data-theme=dark] .lv-dp{background:#1e2e3f}
+html[data-theme=dark] .lv-rule{background:#172636;border-color:#2a3d52;color:#a4b2c3}
+html[data-theme=dark] .lv-nm.top{color:#8eaed2}
+html[data-theme=dark] #tLvmUsak tr:has(.lv-med) td{background:#2a2618}
+html[data-theme=dark] #tab-lvm .seg{background:#1a2a3a}
+html[data-theme=dark] #tab-lvm .lv-pill,html[data-theme=dark] #tab-lvm .btn,html[data-theme=dark] #tab-lvm .btn-sm,html[data-theme=dark] #tab-lvm .pager button,html[data-theme=dark] #tab-lvm .tbl-tools button,html[data-theme=dark] #tab-lvm select{background:linear-gradient(180deg,#22364c,#18283a);border-color:#2f455d;color:#c9d6e4;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 2px 5px -1px rgba(0,0,0,.5)}
+html[data-theme=dark] #tab-lvm .lv-kpis .kpi{background:#162433}

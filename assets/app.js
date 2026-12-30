@@ -658,18 +658,25 @@ async function renderLvmUsak(){
     if (TAB !== "lvm") return;
   }
   const m = BOX.lvm, kelas = $("lvmKelas").value;
-  const idxArea = []; for (let i=0;i<m.n;i++) if (m.u[i] && inArea(cv(m.a,i)) && (!kelas || (KELAS[m.c[i]]||"Lainnya")===kelas)) idxArea.push(i);
-  const cab = cabOptions($("lvmUsakCab"), idxArea.map(i => m.c[i]));
-  const idx = cab ? idxArea.filter(i => m.c[i] === cab) : idxArea;
-  const rowOf = i => ({i, nm:m.nm[i]||"–", mid:m.mid[i]||"", cb:m.c[i]+" - "+bn(m.c[i]), g:cv(m.g,i), sv:m.svy[i], fq:m.fqy[i], fb:m.fby[i]});
-  const cols = [{k:"rk",l:"#",num:1}, {k:"nm",l:"Merchant"}, {k:"mid",l:"MID"}].concat(cab ? [] : [{k:"cb",l:"Cabang"}]).concat([
-    {k:"g",l:"Grading"}, {k:"sv",l:"SV YTD",num:1,f:fC}, {k:"fq",l:"Frek YTD",num:1,f:fN}, {k:"fb",l:"FBI YTD",num:1,f:fC}]);
-  const mk = (el, key, csv) => { el._st = null;
-    const rows = [...idx].sort((a,b) => (key==="sv" ? m.svy[b]-m.svy[a] : m.fqy[b]-m.fqy[a])).slice(0,20).map((i,n) => ({...rowOf(i), rk:n+1}));
-    table(el, {rows, cols, page:20, search:false, full:true, csv, rowKey:x=>x.mid, onRow:mid => openInSearch("lvm","mid",mid)}); };
-  mk($("tLvmUsakSv"), "sv", `top_usak_sv_${cab||"semua"}`);
-  mk($("tLvmUsakFq"), "fq", `top_usak_frek_${cab||"semua"}`);
-  host.textContent = `${fN(idx.length)} merchant USAK${cab?` di ${bn(cab)}`:""}, posisi ${m.asof.split("-").reverse().join("-")}. Klik baris untuk melihat performance lengkap.`;
+  // USAK menurut syarat MTD: sales volume >= Rp100.000 dan frekuensi >= 20 transaksi
+  const base = []; for (let i=0;i<m.n;i++) if (m.svm[i] >= 100000 && m.fqm[i] >= 20 && inArea(cv(m.a,i)) && (!kelas || (KELAS[m.c[i]]||"Lainnya")===kelas)) base.push(i);
+  const aSel = $("lvmUsakArea"), aList = [...new Set(base.map(i => cv(m.a,i)))].filter(Boolean).sort(), aCur = aSel.value;
+  aSel.innerHTML = `<option value="">${AREA ? esc(title(AREA)) : "Semua area"}</option>` + (AREA ? "" : aList.map(a => `<option value="${esc(a)}">${esc(title(a))}</option>`).join(""));
+  aSel.value = aList.includes(aCur) && !AREA ? aCur : "";
+  const ar = aSel.value, inA = ar ? base.filter(i => cv(m.a,i) === ar) : base;
+  const cab = cabOptions($("lvmUsakCab"), inA.map(i => m.c[i]));
+  const idx = (cab ? inA.filter(i => m.c[i] === cab) : inA).sort((p,q) => m.svm[q]-m.svm[p] || m.fqm[q]-m.fqm[p]);
+  const MED = ["lv-m1","lv-m2","lv-m3"];
+  const rows = idx.map((i,n) => ({i, rk:n+1, nm:m.nm[i]||"–", mid:m.mid[i]||m.mid2[i]||"", cb:m.c[i]+" - "+bn(m.c[i]), ar:title(cv(m.a,i)), svm:m.svm[i], fqm:m.fqm[i], svy:m.svy[i]}));
+  const top = (x, h) => x.rk <= 3 ? `<b>${h}</b>` : h;
+  const el = $("tLvmUsak"); el._st = null;
+  table(el, {rows, page:20, search:true, full:true, sort:"svm", csv:`top_usak_mtd_${cab||ar||"semua"}`, rowKey:x=>x.mid, onRow:mid => mid && openInSearch("lvm","mid",mid), cols:[
+    {k:"rk",l:"#",num:1,h:(x,v) => x.rk <= 3 ? `<span class="lv-med ${MED[x.rk-1]}">${v}</span>` : `<span class="lv-rk">${v}</span>`},
+    {k:"nm",l:"Merchant",h:(x,v) => `<span class="lv-nm${x.rk<=3?" top":""}">${esc(v)}</span><small class="lv-mid">${esc(x.mid || "–")}</small>`},
+    ...(cab ? [] : [{k:"cb",l:"Cabang",h:(x,v) => top(x, esc(v))}]), ...(ar || cab || AREA ? [] : [{k:"ar",l:"Area"}]),
+    {k:"svm",l:"SV MTD",num:1,h:(x,v) => top(x, fC(v))}, {k:"fqm",l:"Frek MTD",num:1,h:(x,v) => top(x, fN(v))}, {k:"svy",l:"SV YTD",num:1,h:(x,v) => top(x, fC(v))}]});
+  const scope = cab ? bn(cab) : ar ? title(ar) : AREA ? title(AREA) : "Region XI";
+  host.textContent = `${fN(idx.length)} merchant USAK di ${scope}, posisi MTD ${m.asof.split("-").reverse().join("-")}. Diurutkan dari sales volume MTD. Klik baris untuk performance lengkap.`;
 }
 
 /* ================================================================== LVM */
@@ -694,9 +701,14 @@ function lvmSummary(area){
 function renderLVM(){
   const L = D.lvm, kelas = $("lvmKelas").value, f = lvmFilter(kelas), a = lvmAgg(f.rows), t = tgtFor(f.codes);
   const {y,m,d} = lvmDate(), asof = `${d} ${BLN[m-1]} ${y}`;
+  const pY = t.akYtd ? a.akY/t.akYtd : null, pFy = t.akFy ? a.akY/t.akFy : null, pM = t.akMtdP ? a.akM/t.akMtdP : null;
+  $("lvmHero").innerHTML = `<div class="lv-hl">Total ${AREA ? esc(title(AREA)) : "Region XI"}${kelas ? ` · ${esc(kelas)}` : ""} · Akuisisi YTD ${y}</div>
+    <div class="lv-hv">${fN(a.akY)}<span> / ${fN(Math.round(t.akYtd))}</span></div>
+    <div class="lv-hc"><span class="lv-chip ${pY>=1?"c-ok":pY>=.9?"c-mid":"c-bad"}">${pY==null?"–":fP(pY)} dari target s.d. ${asof}</span><span class="lv-chip">MTD ${BLN[m-1]} ${fN(a.akM)}</span></div>
+    <div class="lv-hb"><i style="width:${Math.min(100, (pFy||0)*100).toFixed(1)}%"></i></div>
+    <div class="lv-hf"><span>Target setahun ${fN(t.akFy)}</span><b>${pFy==null?"–":fP(pFy)}</b></div>`;
   $("lvmKpis").innerHTML =
     kpi("Merchant terdaftar", fN(a.n), `${fN(a.act)} aktif bertransaksi (${fP(a.n?a.act/a.n:0)})`) +
-    kpi("Akuisisi YTD", fN(a.akY), `${pctHtml(t.akYtd?a.akY/t.akYtd:null)} dari target s.d. ${asof} (${fN(t.akYtd)}) <br>Target setahun ${fN(t.akFy)}`, "", t.akFy?a.akY/t.akFy:null) +
     kpi(`Akuisisi MTD ${BLN[m-1]}`, fN(a.akM), `${pctHtml(t.akMtdP?a.akM/t.akMtdP:null)} dari target s.d. ${asof} (${fN(t.akMtdP)}) <br>Target sebulan ${fN(t.akMtd)}`, "", t.akMtd?a.akM/t.akMtd:null) +
     kpi("Merchant USAK", fN(a.usak), `${pctHtml(t.usak?a.usak/t.usak:null)} dari target ${fN(t.usak)}`, "", t.usak?a.usak/t.usak:null) +
     kpi(`Sales volume YTD`, fRp(a.svy), `MTD ${BLN[m-1]}: ${fRp(a.svm)}`) +
@@ -729,12 +741,92 @@ function renderLVM(){
 
   const lobs = {};
   for (const r of L.lob) if (inArea(r[0])) { const o = lobs[r[1]] || (lobs[r[1]] = {l:r[1], n:0, act:0, usak:0, sv:0}); o.n+=r[2]; o.act+=r[3]; o.usak+=r[4]; o.sv+=r[5]; }
+  lvTrend(f, kelas);
   renderLvmUsak();
   table($("tLvmLob"), {csv:"lob_lvm", sort:"sv", view:AREA?0:10, rows:Object.values(lobs), cols:[
     {k:"l",l:"Kategori"}, {k:"n",l:"Merchant",num:1,f:fN}, {k:"act",l:"Aktif",num:1,f:fN}, {k:"usak",l:"USAK",num:1,f:fN}, {k:"sv",l:"SV YTD",num:1,f:fC}]});
 
   table($("tLvmTop"), {csv:"top_merchant_lvm", sort:"sv", view:AREA?0:10, rows:L.top.filter(x=>inArea(x.a) && (!kelas || (KELAS[x.c]||"Lainnya")===kelas)), cols:[
     {k:"nm",l:"Merchant"}, {k:"cb",l:"Cabang",v:x=>bn(x.c)}, {k:"g",l:"Grading"}, {k:"sv",l:"SV YTD",num:1,f:fC}, {k:"fb",l:"FBI YTD",num:1,f:fC}]});
+}
+
+/* ---- Tren akuisisi Livin' Merchant: bulanan / harian, ringkasan, grafik garis, tabel tren */
+const LV = {f:"bln", bln:0, cab:"", scale:"fokus"};
+const lvRe = () => { const k = $("lvmKelas").value; lvTrend(lvmFilter(k), k); };
+function lvTrend(f, kelas){
+  const L = D.lvm, {y, m, d, dim} = lvmDate();
+  const acqCodes = L.acq.filter(r => f.ok(r[0]) || (!D.targets[r[0]] && inArea(BAREA[r[0]]) && !kelas)).map(r => r[0]);
+  const cab = LV.cab = cabOptions($("lvCab"), [...f.codes, ...acqCodes]);
+  const okC = c => cab ? c === cab : (f.ok(c) || (!D.targets[c] && inArea(BAREA[c]) && !kelas));
+  const t = tgtFor(cab ? [cab] : f.codes);
+  $("lvBlnW").hidden = LV.f !== "hari";
+  if (!LV.bln || LV.bln > m) LV.bln = m;
+  $("lvBln").innerHTML = Array.from({length:m}, (_, i) => `<option value="${i+1}">${BLN[i]} ${y}</option>`).reverse().join(""); $("lvBln").value = LV.bln;
+  const scope = cab ? `${cab} - ${bn(cab)}` : AREA ? title(AREA) : "Region XI";
+  let P;                                     // titik: {l, ls (label pendek), v, t (target)}
+  if (LV.f === "bln"){
+    const byM = (yy, mm) => sum(L.acq.filter(r => r[1] === yy && r[2] === mm && okC(r[0])), r => r[3]);
+    P = Array.from({length:m}, (_, i) => ({l:`${BLN[i]} ${y}`, ls:`${BLN[i]} ${y}`, v:byM(y, i+1), t:i+1 === m ? t.akMtdP : t.akMtd, part:i+1 === m}));
+    P.prev0 = byM(y-1, 12);
+    $("lvTrInfo").innerHTML = `<span class="lv-tag">${esc(scope)}</span> Bulanan: akuisisi merchant baru per bulan ${y} (tanggal registrasi). Bulan berjalan dihitung s.d. ${d} ${BLN[m-1]}.`;
+  } else {
+    const B = BOX.lvm;
+    if (!B){ $("lvStats").innerHTML = ""; $("lvChart").innerHTML = `<p class="note">Menyiapkan data harian (sekitar 12 MB)…</p>`; $("lvTbl").innerHTML = "";
+      loadBox("lvm").then(() => TAB === "lvm" && LV.f === "hari" && lvTrend(f, kelas)).catch(e => $("lvChart").innerHTML = `<p class="note bad">Gagal memuat data: ${esc(e.message)}</p>`); return; }
+    const mm = LV.bln, ym = `${y}-${String(mm).padStart(2, "0")}`, dm = new Date(y, mm, 0).getDate(), last = mm === m ? d : dm;
+    const cnt = new Array(dm + 1).fill(0);
+    for (let i = 0; i < B.n; i++){ const dt = B.d[i]; if (dt && dt.startsWith(ym) && okC(B.c[i])) cnt[+dt.slice(8, 10)]++; }
+    const tD = t.akMtd / dm;
+    P = Array.from({length:last}, (_, i) => ({l:`${i+1} ${BLN[mm-1]} ${y}`, ls:String(i+1), v:cnt[i+1], t:tD}));
+    P.prev0 = null;
+    $("lvTrInfo").innerHTML = `<span class="lv-tag">${esc(scope)}</span> Harian: akuisisi per tanggal registrasi di ${BLN[mm-1]} ${y}${mm === m ? `, s.d. ${d} ${BLN[m-1]}` : ""}. Target harian = target bulan ÷ ${dm} hari.`;
+  }
+  const unit = LV.f === "bln" ? "bln" : "hari", V = P.map(p => p.v), n = P.length;
+  const hi = V.indexOf(Math.max(...V)), lo = V.indexOf(Math.min(...V)), lastP = P[n-1], prevV = n > 1 ? P[n-2].v : P.prev0;
+  const dl = prevV == null ? null : lastP.v - prevV;
+  const dTxt = dl == null ? "" : `<em class="${dl >= 0 ? "up" : "down"}">${dl >= 0 ? "+" : ""}${fN(dl)} vs ${unit === "bln" ? "bln" : "hari"} lalu</em>`;
+  $("lvStats").innerHTML = `
+    <div class="lv-st"><span>Akuisisi ${esc(lastP.l)}</span><b>${fN(lastP.v)}</b>${dTxt}</div>
+    <div class="lv-st"><span>Tertinggi</span><b>${fN(V[hi])}</b><small>${esc(P[hi].l)}</small></div>
+    <div class="lv-st"><span>Terendah</span><b>${fN(V[lo])}</b><small>${esc(P[lo].l)}</small></div>
+    <div class="lv-st"><span>Total ${unit === "bln" ? `${n} bulan` : `${n} hari`}</span><b>${fN(sum(V, v => v))}</b><small>${esc(P[0].ls === P[0].l ? P[0].l : P[0].l)} – ${esc(lastP.l)}</small></div>`;
+  $("lvScale").textContent = `Skala: ${LV.scale === "fokus" ? "Fokus" : "Dari nol"}`;
+  $("lvScaleT").innerHTML = `${LV.scale === "fokus" ? "Fokus = sumbu mengikuti rentang data supaya naik-turun terlihat" : "Dari nol = sumbu dimulai dari 0"} · <i class="lv-d hi"></i> tertinggi · <i class="lv-d lo"></i> terendah`;
+  lvLine($("lvChart"), P, hi, lo);
+  $("lvTblT").textContent = `Tabel tren ${unit === "bln" ? "bulanan" : "harian"}`;
+  const mn = V[lo], mx = V[hi], rng = mx - mn || 1, vMax = mx || 1;
+  const ach = p => p.t ? p.v / p.t : null, achC = a => a == null ? "" : a >= 1 ? "ok" : a >= .9 ? "mid" : "bad";
+  $("lvTbl").innerHTML = `<div class="tbl-wrap"><table class="lv-t"><thead><tr><th>${unit === "bln" ? "Bulan" : "Tanggal"}</th><th class="num">Akuisisi</th><th>Achieve</th><th class="num">Δ ${unit === "bln" ? "MoM" : "DoD"}</th><th>Posisi dlm rentang</th></tr></thead><tbody>
+    ${P.map((p, i) => ({p, i})).reverse().map(({p, i}) => { const a = ach(p), dv = i ? p.v - P[i-1].v : P.prev0 == null ? null : p.v - P.prev0;
+      return `<tr class="${i === n-1 ? "lv-now" : ""}"><td class="txt"><b>${esc(p.l)}</b>${i === n-1 ? ` <span class="lv-new">Terbaru</span>` : ""}${p.part ? ` <small class="lv-s">s.d. ${d} ${BLN[m-1]}</small>` : ""}</td>
+        <td class="num lv-av" style="--w:${(p.v / vMax * 100).toFixed(1)}%"><b>${fN(p.v)}</b><small> / ${fN(Math.round(p.t))}</small></td>
+        <td class="lv-ach">${a == null ? "–" : `<span class="lv-bar b-${achC(a)}"><i style="width:${Math.min(100, a * 100).toFixed(1)}%"></i><em>${fP(a)}</em></span>`}</td>
+        <td class="num">${dv == null ? "–" : `<span class="lv-dp ${dv > 0 ? "up" : dv < 0 ? "down" : ""}">${dv > 0 ? "▲ +" : dv < 0 ? "▼ " : ""}${fN(dv)}</span>`}</td>
+        <td class="lv-rg"><span class="lv-trk"><i style="left:${((p.v - mn) / rng * 100).toFixed(1)}%"></i></span></td></tr>`; }).join("")}
+  </tbody></table></div>`;
+}
+function lvLine(el, P, hi, lo){                 // grafik garis: label nilai di tiap titik, tertinggi hijau, terendah merah
+  const W = 960, H = 260, L = 34, R = 18, T = 26, B = 30, n = P.length, V = P.map(p => p.v);
+  const mx = Math.max(...V, 1), mn = Math.min(...V);
+  let lo0 = 0, hi0 = mx;
+  if (LV.scale === "fokus"){ const pad = Math.max(1, (mx - mn) * .25); lo0 = Math.max(0, Math.floor(mn - pad)); hi0 = mx + pad; }
+  const nice = v => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, v)))); return Math.ceil(v / p * 2) / 2 * p; };
+  const step = nice((hi0 - lo0) / 4) || 1; lo0 = Math.floor(lo0 / step) * step; hi0 = Math.max(lo0 + step, Math.ceil(hi0 / step) * step);
+  const x = i => L + (n === 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1)), yv = v => T + (1 - (v - lo0) / (hi0 - lo0)) * (H - T - B);
+  const ticks = []; for (let v = lo0; v <= hi0 + 1e-9; v += step) ticks.push(v);
+  const pts = V.map((v, i) => [x(i), yv(v)]);
+  const path = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join("");
+  const every = n <= 14 ? 1 : n <= 20 ? 2 : 3, showV = i => n <= 16 || i === hi || i === lo || i === n - 1 || i % every === 0;
+  const xl = i => n <= 14 || i % (n > 24 ? 3 : 2) === 0 || i === n - 1;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tren akuisisi: ${P.map(p => `${p.l} ${p.v}`).join(", ")}">
+    <defs><linearGradient id="lvGr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="lv-g1"/><stop offset="1" class="lv-g2"/></linearGradient></defs>
+    ${ticks.map(v => `<line x1="${L}" x2="${W-R}" y1="${yv(v).toFixed(1)}" y2="${yv(v).toFixed(1)}" class="lv-gl"/><text x="${L-6}" y="${(yv(v)+3.5).toFixed(1)}" text-anchor="end" class="lv-yt">${fN(Math.round(v))}</text>`).join("")}
+    <path d="${path} L${pts[n-1][0].toFixed(1)},${H-B} L${pts[0][0].toFixed(1)},${H-B} Z" fill="url(#lvGr)"/>
+    <path d="${path}" class="lv-ln"/>
+    ${pts.map(([px, py], i) => `<g class="lv-pt${i === hi ? " hi" : i === lo ? " lo" : ""}"><title>${esc(P[i].l)}: ${fN(V[i])} merchant${P[i].t ? ` (target ${fN(Math.round(P[i].t))})` : ""}</title><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${i === hi || i === lo ? 4.5 : 3}"/>
+      ${showV(i) ? `<rect x="${(px - 15).toFixed(1)}" y="${(py - 21).toFixed(1)}" width="30" height="14" rx="3"/><text x="${px.toFixed(1)}" y="${(py - 11).toFixed(1)}" text-anchor="middle">${fN(V[i])}</text>` : ""}</g>`).join("")}
+    ${pts.map(([px], i) => xl(i) ? `<text x="${px.toFixed(1)}" y="${H - 9}" text-anchor="${n > 1 && i === 0 ? "start" : n > 1 && i === n-1 ? "end" : "middle"}" class="lv-xt${i === n-1 ? " on" : ""}">${esc(P[i].ls)}</text>` : "").join("")}
+  </svg>`;
 }
 
 /* ================================================================== SCORECARD */
@@ -3973,6 +4065,11 @@ if ($("navYokke")) $("navYokke").addEventListener("click", async () => {
 $("lobArea").addEventListener("change", () => { $("lobCab").value = ""; renderEdcLob(); });
 $("edcRankCab").addEventListener("change", renderEdcRank);
 $("lvmUsakCab").addEventListener("change", renderLvmUsak);
+$("lvmUsakArea").addEventListener("change", () => { $("lvmUsakCab").value = ""; renderLvmUsak(); });
+$("lvFmt").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { LV.f = b.dataset.f; $("lvFmt").querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); }); lvRe(); }));
+$("lvBln").addEventListener("change", e => { LV.bln = +e.target.value; lvRe(); });
+$("lvCab").addEventListener("change", lvRe);
+$("lvScale").addEventListener("click", () => { LV.scale = LV.scale === "fokus" ? "nol" : "fokus"; lvRe(); });
 ["dtStat","usCab","usPrio","aqKelas"].forEach(id => $(id).addEventListener("change", renderTab));
 ["snCab","snStat"].forEach(id => $(id).addEventListener("change", renderSenatorUni));
 $("ovEdcSeg").addEventListener("change", renderOvDrops);

@@ -489,3 +489,6 @@ html[data-theme=dark] body:not(.ob-mode) :is(.seg,.area-pills){background:linear
 html[data-theme=dark] body:not(.ob-mode) :is(.seg,.area-pills) button{color:#a4b2c3}
 html[data-theme=dark] body:not(.ob-mode) :is(.seg,.area-pills) button:not(.on):hover:not(:disabled){background:rgba(255,255,255,.08);color:#cfe0f5}
 html[data-theme=dark] body:not(.ob-mode) .main select{background-color:#162433;border-color:#2f4a66}
+html[data-theme=dark] #kcGrid > .kc:not(:first-child){background:linear-gradient(180deg,#1a2a3b,#152332);border-color:#2a3d52;box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 10px 22px -14px rgba(0,0,0,.8)}
+html[data-theme=dark] #kcGrid > .kc:not(:first-child) .kc-l{color:#a4b2c3}
+html[data-theme=dark] #kcGrid > .kc .kc-list{border-top-color:#2a3d52}

@@ -2184,3 +2184,39 @@ html[data-theme=dark] body:not(.ob-mode) .main select{box-shadow:0 2px 0 -1px #0
 .fp-pick{cursor:pointer}
 #meFoto[role=button],.ob-me .avatar[role=button]{cursor:pointer;transition:transform .15s,box-shadow .15s}
 #meFoto[role=button]:hover,.ob-me .avatar[role=button]:hover{transform:scale(1.06);box-shadow:0 0 0 3px rgba(58,142,240,.35)}
+
+/* ==== Menu samping: dropdown per kelompok + latar biru korporat (v20261231l) ==== */
+.side-nav .nav-group .nav-sub{display:flex;max-height:0;opacity:0;overflow:hidden;visibility:hidden;transform:translateY(-6px);
+  transition:max-height .62s cubic-bezier(.45,.05,.25,1),opacity .5s ease,transform .62s cubic-bezier(.45,.05,.25,1),visibility 0s linear .62s}
+.side-nav .nav-group.open .nav-sub{opacity:1;visibility:visible;transform:none;transition:max-height .62s cubic-bezier(.45,.05,.25,1),opacity .55s ease .05s,transform .62s cubic-bezier(.45,.05,.25,1),visibility 0s}
+.chev{transition:transform .5s cubic-bezier(.45,.05,.25,1)}
+.nav-sec-grp{margin:2px 0 4px;padding-bottom:4px}
+.side-nav .nav-sec-grp .nav-sub{margin:0;padding:0;border:0;gap:1px}
+.side-nav .nav-sec-grp .nav-sub button{font-size:14px;font-weight:500;padding:9px 14px}
+.side-nav .nav-sec-grp .nav-sub button.active{font-weight:600}
+.side-nav .nav-sec-btn{font-size:11.5px!important;font-weight:700!important;letter-spacing:.03em;padding:9px 14px 7px!important;color:#a9c4ec}
+.side-nav .nav-sec-btn .chev{width:7px;height:7px}
+.side-nav .nav-sec-btn:hover{background:transparent;color:#fff}
+.side-nav .nav-group > .nav-grp-btn{transition:background .2s,color .2s}
+@media (prefers-reduced-motion:reduce){.side-nav .nav-group .nav-sub{transition:none;transform:none}}
+@media (max-width:900px){
+  .side-nav .nav-group .nav-sub{max-height:none!important;opacity:1!important;visibility:visible!important;transform:none!important}
+  .side-nav .nav-sec-btn{display:none!important}
+  .nav-sec-grp{flex-direction:row;margin:0;padding:0 6px 0 0}
+  .side-nav .nav-sec-grp .nav-sub{flex-direction:row}
+  .side-nav .nav-sec-grp .nav-sub button{font-size:13px;padding:8px 10px;white-space:nowrap}
+}
+/* latar biru korporat (tema Normal), mengikuti kartu Akuisisi YTD */
+html:not([data-theme]) .side{background:radial-gradient(circle at 118% -4%,rgba(255,255,255,.13) 0 150px,transparent 151px),radial-gradient(circle at -30% 108%,rgba(255,255,255,.07) 0 190px,transparent 191px),linear-gradient(165deg,#2369d2 0%,#1653b0 38%,#0f3f8a 72%,#0b2f69 100%)}
+html:not([data-theme]) .side-nav button{color:#dbe7f8}
+html:not([data-theme]) .side-nav button:hover{background:rgba(255,255,255,.1);color:#fff}
+html:not([data-theme]) .side-nav button.active{background:rgba(255,255,255,.17);color:#fff;box-shadow:inset 3px 0 0 #f5b800,0 6px 14px -8px rgba(5,20,50,.6)}
+html:not([data-theme]) .side-nav .nav-sec-btn{color:#b3cbee}
+html:not([data-theme]) .side-nav .nav-sec-btn:hover{background:transparent;color:#fff}
+html:not([data-theme]) .nav-sec{color:#b3cbee}
+html:not([data-theme]) .nav-group{border-bottom-color:rgba(255,255,255,.12)}
+html:not([data-theme]) .nav-sub{border-left-color:rgba(255,255,255,.2)}
+html:not([data-theme]) .side-foot{border-top-color:rgba(255,255,255,.16);color:#c3d6f1}
+html:not([data-theme]) .side-foot .role,html:not([data-theme]) .side-foot .dev-link,html:not([data-theme]) .side-brand span,html:not([data-theme]) .xmas-toggle{color:#c3d6f1}
+html:not([data-theme]) .side-foot .me .avatar{background-color:rgba(255,255,255,.18)}
+@media (max-width:900px){html:not([data-theme]) .side-nav button.active{box-shadow:inset 0 -3px 0 #f5b800}}

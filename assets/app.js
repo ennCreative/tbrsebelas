@@ -3797,7 +3797,7 @@ function goTab(t){
   $("areaPills").hidden = t === "upload" || t === "users" || t === "log" || t === "meja" || t === "pengajuan" || t === "pjob" || t === "qris" || ATF_TABS.includes(t);
   const navT = document.querySelector(`#tabs button[data-tab="${t}"]`) ? t : (PARENT[t] || t);
   document.querySelectorAll("#tabs button[data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab===navT));
-  if (["duta","usak","senator","akuisisi","klik"].includes(t)) setWeekly(true);
+  { const ab = document.querySelector("#tabs button.active"), g = ab && ab.closest(".nav-group"); if (g && !g.classList.contains("open")) navGroup(g, true); }
   document.querySelectorAll(".tab").forEach(s => s.hidden = s.id !== "tab-"+t);
   window.scrollTo(0,0); renderTab();
   if (!PV.busy) logAct("buka halaman");
@@ -4118,11 +4118,28 @@ function start(){
   $("login").hidden = true; $("app").hidden = false;
   goTab(TAB);
 }
-function setWeekly(open){
-  $("navWeekly").classList.toggle("open", open);
-  $("navWeeklyBtn").setAttribute("aria-expanded", open ? "true" : "false");
+/* ---- menu samping: kelompok dropdown (Kerja admin, Data produk, Akuisisi & dana, Weekly Report) dengan animasi buka-tutup pelan */
+const NAV_KEY = "tbr-nav-open";
+const navSaved = () => { try { return JSON.parse(localStorage.getItem(NAV_KEY) || "{}") || {}; } catch(e){ return {}; } };
+function navGroup(g, open, anim = true){
+  if (!g) return;
+  const sub = g.querySelector(".nav-sub"), btn = g.querySelector(".nav-grp-btn");
+  if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+  if (anim && g.classList.contains("open") === open) return;
+  clearTimeout(sub._t);
+  if (!anim || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)){ g.classList.toggle("open", open); sub.style.maxHeight = open ? "none" : ""; return; }
+  if (open){ g.classList.add("open"); sub.style.maxHeight = "0px"; void sub.offsetHeight; sub.style.maxHeight = sub.scrollHeight + "px"; sub._t = setTimeout(() => { if (g.classList.contains("open")) sub.style.maxHeight = "none"; }, 720); }
+  else { sub.style.maxHeight = sub.scrollHeight + "px"; void sub.offsetHeight; g.classList.remove("open"); sub.style.maxHeight = "0px"; }
 }
-$("navWeeklyBtn").addEventListener("click", () => setWeekly(!$("navWeekly").classList.contains("open")));
+function setWeekly(open){ navGroup($("navWeekly"), open); }
+document.querySelectorAll("#tabs .nav-group").forEach(g => {
+  const saved = navSaved()[g.id];
+  navGroup(g, saved === undefined ? g.id !== "navWeekly" && g.id !== "grpDana" : !!saved, false);
+  g.querySelector(".nav-grp-btn").addEventListener("click", () => {
+    const open = !g.classList.contains("open"); navGroup(g, open);
+    const m = navSaved(); m[g.id] = open; try { localStorage.setItem(NAV_KEY, JSON.stringify(m)); } catch(e){}
+  });
+});
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) goTab(b.dataset.tab); });
 function navSec(){                     // judul kelompok menu tampil hanya bila ada menu terlihat di bawahnya
   let sec = null, any = false;
@@ -4132,6 +4149,10 @@ function navSec(){                     // judul kelompok menu tampil hanya bila 
     else if (!el.hidden) any = true;
   }
   flush();
+  for (const g of $("tabs").querySelectorAll(".nav-sec-grp")){   // kelompok dropdown disembunyikan bila semua menunya tersembunyi
+    const h = ![...g.querySelectorAll(".nav-sub > button")].some(b => !b.hidden);
+    if (g.hidden !== h) g.hidden = h;
+  }
 }
 new MutationObserver(ms => { if (ms.some(m => !m.target.classList.contains("nav-sec"))) navSec(); }).observe($("tabs"), {subtree:true, attributes:true, attributeFilter:["hidden"]});
 navSec();

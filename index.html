@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>(function(){try{var m=localStorage.getItem("tbr-tema");if(m==="white"||m==="dark")document.documentElement.dataset.theme=m}catch(e){}})()</script>
-<link rel="stylesheet" href="assets/style.css?v=20261231j">
-<link rel="stylesheet" href="assets/tema.css?v=20261231j">
+<link rel="stylesheet" href="assets/style.css?v=20261231k">
+<link rel="stylesheet" href="assets/tema.css?v=20261231k">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 </head>
@@ -142,6 +142,7 @@
       <button data-tab="meja" id="navMeja" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-meja"/></svg><span class="nl">Meja Kerja</span></button>
       <button data-tab="pengajuan" id="navPj" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-pj"/></svg><span class="nl">Pengajuan</span> <b class="badge" id="pjBadge" hidden></b></button>
       <button data-tab="aktob" id="navAktOb" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-aktob"/></svg><span class="nl">Aktivitas Outbranch</span></button>
+      <button data-tab="proyusak" id="navProyUsak" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-usak"/></svg><span class="nl">Proyeksi USAK</span></button>
       <button data-tab="qrisadd" id="navQrisAdd" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-qris"/></svg><span class="nl">Add QRIS</span></button>
       <p class="nav-sec">Data produk</p>
       <button data-tab="ringkasan" class="active"><svg class="ni" aria-hidden="true"><use href="#ni-overview"/></svg><span class="nl">Overview</span></button>
@@ -177,7 +178,7 @@
       <div class="upd" id="footLine"></div>
       <a class="dev-link" href="https://wa.me/6281339800335?text=Halo%2C%20saya%20butuh%20bantuan%20terkait%20Dashboard%20TBR%20Region%20XI" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="#25d366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Z"/><path fill="#fff" d="M9.1 7.3c-.2-.5-.4-.5-.6-.5h-.5c-.2 0-.5.1-.7.3-.3.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.8 2.2.9 2.6.7 3.1.7.5 0 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.2-.2-.5-.3l-1.7-.8c-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1-.3-.1-1.1-.4-2-1.3-.8-.7-1.3-1.5-1.4-1.8-.2-.3 0-.4.1-.5l.4-.4.2-.4v-.4l-.9-2.1Z"/></svg>Hubungi Developer: 081339800335</a>
       <div class="tema" role="group" aria-label="Pilih tampilan"><button type="button" data-tema="normal" title="Tampilan normal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg><span>Normal</span></button><button type="button" data-tema="white" title="Tampilan putih"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg><span>White</span></button><button type="button" data-tema="dark" title="Tampilan gelap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg><span>Dark</span></button></div>
-      <div class="foot-btns"><button class="out" id="pwBtn">Ubah password</button><button class="out" id="logoutBtn">Keluar</button></div>
+      <div class="foot-btns"><button class="out" id="fotoBtn">Foto profil</button><button class="out" id="pwBtn">Ubah password</button><button class="out" id="logoutBtn">Keluar</button></div>
       <button type="button" class="xmas-toggle" id="xmasBtn" hidden>Matikan tema Natal</button>
     </div>
   </aside>
@@ -344,6 +345,12 @@
     </section>
 
     <!-- ADD QRIS (Admin Raja): upload QR langsung per Livin' Merchant -->
+    <section class="tab" id="tab-proyusak" hidden>
+      <div class="asof" id="puAsof"></div>
+      <div class="kpis" id="puKpi"></div>
+      <div class="panel"><div class="panel-head"><h3>Proyeksi USAK per cabang</h3><p>Proyeksi USAK = sudah USAK + merchant yang transaksi MTD ditambah transaksi diusahakan Outbranch mencapai 20.</p></div><div id="puCab"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Input Outbranch</h3><p>Transaksi yang sudah diusahakan per merchant belum USAK, terbaru di atas.</p></div><div id="puDet"></div></div>
+    </section>
     <section class="tab" id="tab-qrisadd" hidden>
       <div id="qmAdm"><p class="note">Memuat daftar merchant…</p></div>
     </section>
@@ -597,10 +604,10 @@
   <div id="mDlgBody"></div>
 </dialog>
 <script src="assets/config.js"></script>
-<script src="assets/charts.js?v=20261231j"></script>
-<script src="assets/app.js?v=20261231j"></script>
-<script src="assets/motion.js?v=20261231j"></script>
-<script src="assets/pengajuan.js?v=20261231j"></script>
-<script src="assets/pwa.js?v=20261231j"></script>
+<script src="assets/charts.js?v=20261231k"></script>
+<script src="assets/app.js?v=20261231k"></script>
+<script src="assets/motion.js?v=20261231k"></script>
+<script src="assets/pengajuan.js?v=20261231k"></script>
+<script src="assets/pwa.js?v=20261231k"></script>
 </body>
 </html>

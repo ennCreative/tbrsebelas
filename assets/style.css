@@ -2285,3 +2285,21 @@ html[data-theme=dark] .ovm-k b,html[data-theme=dark] .ovm-dh h4,html[data-theme=
 .ovm-clb img{display:block}
 .ovm-clb b{font-size:11px;line-height:1;color:#0e2a47;font-variant-numeric:tabular-nums}
 .ovm-cl:hover .ovm-clb{transform:scale(1.08)}
+
+/* ==== Peta Overview: peta penuh, titik tepat di lat/long dengan logo Mandiri kecil (v20261231q) ==== */
+.ovm-wrap{grid-template-columns:1fr!important;gap:14px}
+.ovm-map{height:560px!important;min-height:0!important}
+.ovm-detail{min-height:0!important;display:grid!important;grid-template-columns:minmax(260px,1fr) minmax(0,1.4fr);grid-template-areas:"h c" "k c" "o c" "p c";align-content:start;column-gap:22px;row-gap:10px}
+.ovm-detail[hidden]{display:none!important}
+.ovm-detail > .ovm-dh{grid-area:h}.ovm-detail > .ovm-k{grid-area:k}.ovm-detail > .ovm-open{grid-area:o}.ovm-detail > .ovm-pinf{grid-area:p}
+.ovm-detail > .ovm-ct{display:none}.ovm-detail > .ovm-chart{grid-area:c;height:250px}
+.ovm-detail > .note{grid-column:1 / -1}
+.leaflet-marker-icon.ovm-mk{background:none;border:0}
+.ovm-pt{position:relative;display:flex;flex-direction:column;align-items:center;transform-origin:50% calc(100% - 4px);transition:transform .18s cubic-bezier(.3,1.4,.5,1)}
+.ovm-tag{display:block;background:#fff;border-radius:4px;padding:2px 3px 1px;box-shadow:0 1px 3px rgba(11,47,105,.4);line-height:0}
+.ovm-tag img{display:block;max-width:none}
+.ovm-stem{display:block;width:1.5px;height:5px;background:#0e3f8a}
+.ovm-dot{display:block;width:8px;height:8px;border-radius:50%;background:#1556a8;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(11,47,105,.45);margin-top:-1px;box-sizing:border-box}
+.ovm-pt:hover{transform:scale(1.15)}
+.ovm-pt.on{transform:scale(1.35)}.ovm-pt.on .ovm-tag{box-shadow:0 0 0 1.5px #1556a8,0 2px 5px rgba(11,47,105,.45)}.ovm-pt.on .ovm-dot{background:#f5b800;border-color:#fff}
+@media (max-width:900px){.ovm-map{height:420px!important}.ovm-detail{grid-template-columns:1fr;grid-template-areas:"h" "k" "c" "o" "p"}}

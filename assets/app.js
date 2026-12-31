@@ -1401,12 +1401,12 @@ function ovmPins(){                               // pin terbaru per merchant, m
   for (const r of OVM.rows || []){ if (seen.has(r.mkey)) continue; seen.add(r.mkey); if (inArea(BAREA[r.kode_cabang] || "")) out.push(r); }
   return out;
 }
-function ovmSize(){ const z = OVM.map ? OVM.map.getZoom() : 10; return z >= 15 ? "l" : z >= 12 ? "m" : "s"; }   // ukuran logo ikut zoom
-function ovmIcon(on, sz = ovmSize()){
+function ovmSize(){ const z = OVM.map ? OVM.map.getZoom() : 10; return z >= 16 ? "l" : z >= 13 ? "m" : "s"; }   // ukuran logo ikut zoom
+function ovmIcon(on, sz = ovmSize()){                // titik tepat di koordinat + label logo Mandiri kecil di atasnya
   const k = (on ? "on" : "off") + sz; if (OVM.icon[k]) return OVM.icon[k];
-  const w = {s:24, m:32, l:40}[sz], cw = w + 10, h = Math.round(w * .3) + 8 + 8;
-  return OVM.icon[k] = window.L.divIcon({className:"ovm-mk", iconSize:[cw, h], iconAnchor:[cw / 2, h], tooltipAnchor:[0, -h],
-    html:`<div class="ovm-pin ovm-${sz}${on ? " on" : ""}"><span class="ovm-card"><img src="assets/mandiri-logo.png" alt="" width="${w}" height="${Math.round(w * .3)}"></span><i class="ovm-tip"></i></div>`});
+  const w = {s:18, m:24, l:30}[sz], ih = Math.round(w * .3), cw = w + 8, h = ih + 4 + 5 + 9;
+  return OVM.icon[k] = window.L.divIcon({className:"ovm-mk", iconSize:[cw, h], iconAnchor:[cw / 2, h - 4], tooltipAnchor:[0, -(h - 4)],
+    html:`<div class="ovm-pt${on ? " on" : ""}"><span class="ovm-tag"><img src="assets/mandiri-logo.png" alt="" style="width:${w}px;height:${ih}px"></span><i class="ovm-stem"></i><i class="ovm-dot"></i></div>`});
 }
 function loadCluster(){                           // pengelompokan penanda supaya logo tidak saling tumpuk
   if (window.L && window.L.markerClusterGroup) return Promise.resolve(true);
@@ -1426,7 +1426,6 @@ async function renderOvMap(){
   note.textContent = pins.length ? `${fN(pins.length)} merchant Bank Mandiri dipin Outbranch${AREA ? ", " + title(AREA) : ""}. Klik logo Mandiri di peta untuk melihat performance.`
     : `Belum ada pin point Outbranch${AREA ? " di " + title(AREA) : ""}. Outbranch membuat pin lokasi dari kartu merchant di menu Kelolaan.`;
   let L; try { L = await loadLeaflet(); } catch(e){ box.innerHTML = `<div class="map-fail">Peta tidak bisa ditampilkan: ${esc(e.message)}.</div>`; return; }
-  await loadCluster();
   if (!OVM.map){
     box.innerHTML = "";
     OVM.map = L.map(box, {zoomControl:true, scrollWheelZoom:false}).setView([-8.6, 117.5], 7);
@@ -1437,26 +1436,23 @@ async function renderOvMap(){
   setTimeout(() => OVM.map.invalidateSize(), 0);
   ovmMarkers(pins, true);
   const sel = pins.find(r => r.mkey === OVM.sel);
-  if (sel) ovmDetail(sel); else { OVM.sel = null; $("ovMapDetail").innerHTML = `<div class="ovm-empty"><img src="assets/mandiri-logo.png" alt="" width="92" height="27"><p>${pins.length ? "Pilih logo Mandiri di peta untuk melihat rincian performance merchant." : "Belum ada merchant yang dipin."}</p></div>`; }
+  if (sel){ $("ovMapDetail").hidden = false; ovmDetail(sel); } else { OVM.sel = null; $("ovMapDetail").hidden = true; $("ovMapDetail").innerHTML = ""; }
 }
 function ovmMarkers(pins, fit){
   const L = window.L; if (!L || !OVM.map) return;
   if (OVM.layer) OVM.layer.remove();
-  OVM.layer = L.markerClusterGroup ? L.markerClusterGroup({maxClusterRadius:46, showCoverageOnHover:false, spiderfyOnMaxZoom:true, zoomToBoundsOnClick:true, spiderfyDistanceMultiplier:1.6,
-    iconCreateFunction:cl => { const n = cl.getChildCount(), d = n < 10 ? 38 : n < 100 ? 44 : 50;
-      return L.divIcon({className:"ovm-cl", iconSize:[d, d], html:`<div class="ovm-clb"><img src="assets/mandiri-logo.png" alt="" width="${d - 16}" height="${Math.round((d - 16) * .3)}"><b>${n}</b></div>`}); }})
-    : L.featureGroup();
+  OVM.layer = L.featureGroup();                   // semua titik tampil satu per satu sesuai lat/long
   OVM.mks = []; OVM.sz = ovmSize();
   for (const r of pins){
     const on = OVM.sel === r.mkey;
     const mk = L.marker([+r.lat, +r.lng], {icon:ovmIcon(on), zIndexOffset:on ? 1000 : 0, riseOnHover:true, title:r.nama_merchant || r.mid || "Merchant", alt:"Merchant Bank Mandiri"});
     mk.bindTooltip(`<b>${esc(r.nama_merchant || "–")}</b><br>${esc(bn(r.kode_cabang))}`, {direction:"top"});
     OVM.mks.push([mk, r]);
-    mk.on("click", () => { const prev = OVM.mks.find(([, x]) => x.mkey === OVM.sel); OVM.sel = r.mkey; if (prev) prev[0].setIcon(ovmIcon(false)); mk.setIcon(ovmIcon(true)); mk.setZIndexOffset(1000); ovmDetail(r); if (innerWidth < 900) $("ovMapDetail").scrollIntoView({behavior:"smooth", block:"start"}); });
+    mk.on("click", () => { const prev = OVM.mks.find(([, x]) => x.mkey === OVM.sel); OVM.sel = r.mkey; if (prev) prev[0].setIcon(ovmIcon(false)); mk.setIcon(ovmIcon(true)); mk.setZIndexOffset(1000); ovmDetail(r); $("ovMapDetail").hidden = false; $("ovMapDetail").scrollIntoView({behavior:"smooth", block:"nearest"}); });
     OVM.layer.addLayer(mk);
   }
   OVM.layer.addTo(OVM.map);
-  if (fit && OVM.layer.getLayers().length) OVM.map.fitBounds(OVM.layer.getBounds(), {padding:[40, 40], maxZoom:15});
+  if (fit && OVM.layer.getLayers().length) OVM.map.fitBounds(OVM.layer.getBounds(), {padding:[50, 50], maxZoom:16});
 }
 async function ovmDetail(r){
   const el = $("ovMapDetail");

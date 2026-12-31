@@ -305,7 +305,10 @@ def build_edc(path, branch_names):
     lobc = next((c for c in df.columns if nk(c) in ("lobmcc", "mcclob")), None) or next((c for c in df.columns if nk(c) == "lob3"), "LOB")
     log(f"EDC: Kinerja per LOB memakai kolom {lobc}")
     df["_lobx"] = df[lobc] if lobc in df else ""
-    df["_lobd"] = df["_lobx"].fillna("LAINNYA").astype(str).str.strip().replace({"0": "LAINNYA", "": "LAINNYA"})
+    # panel Kinerja per LOB dikelompokkan menurut "LOB (5 FOCUS URBAN LIFESTYLE)"; bila kolom itu tidak ada, pakai LOB MCC
+    lobg = lobf if lobf in df else lobc
+    df["_lobd"] = (df["_l"] if lobf in df else df["_lobx"].fillna("LAINNYA").astype(str).str.strip()).replace({"0": "Lainnya", "": "Lainnya", "LAINNYA": "Lainnya"})
+    log(f"EDC: panel Kinerja per LOB memakai kolom {lobg}")
     for (a, c, l), g in df.groupby(["_a", "_c", "_lobd"]):
         lob.append([a, c, l[:60], r(g["_merch"].sum()), r(g["_sv"].sum()), r(g["_svp"].sum()), r(g["_md"].sum())])
     top = df.nlargest(200, "_sv")
@@ -326,7 +329,7 @@ def build_edc(path, branch_names):
     em = ["_sv", "_svp", "_tx", "_txp", "_md", "_mdp", "_fd", "_fdp", "_merch", "_edc", "_cff", "_cfp", "_one"]
     ecube = [[a, sg, j] + [r(v) for v in g[em].sum().tolist()] for (a, sg, j), g in df.groupby(["_a", "_s", "_jr"])]
     return dict(year=cy, week=w, cols=["a", "c", "s", "l", "tp"] + [m[1:] for m in meas],
-                cube=cube, fundj=fundj, nrows=nrows, ecube=ecube, ecols=[c[1:] for c in em], hist=hist, kuad=kuad, lob=lob, lobsrc=lobc, top=tops), build_merchants(df, cy, w)
+                cube=cube, fundj=fundj, nrows=nrows, ecube=ecube, ecols=[c[1:] for c in em], hist=hist, kuad=kuad, lob=lob, lobsrc=lobc, lobg=lobg, top=tops), build_merchants(df, cy, w)
 
 
 def build_merchants(df, cy, w):

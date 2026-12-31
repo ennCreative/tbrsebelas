@@ -1436,8 +1436,13 @@ async function renderOvMap(){
   setTimeout(() => OVM.map.invalidateSize(), 0);
   ovmMarkers(pins, true);
   const sel = pins.find(r => r.mkey === OVM.sel);
-  $("ovMapDetail").hidden = false;
-  if (sel) ovmDetail(sel); else { OVM.sel = null; $("ovMapDetail").innerHTML = `<div class="ovm-empty"><img src="assets/mandiri-logo.png" alt="" style="width:84px;height:25px"><p>${pins.length ? "Klik titik logo Mandiri di peta untuk melihat rincian performance merchant di sini." : "Belum ada merchant yang dipin."}</p></div>`; }
+  if (!BOX.merchant) loadBox("merchant").catch(() => {});      // dimuat lebih dulu supaya rincian langsung tampil saat titik diklik
+  $("ovMapDetail").onclick = e => { if (e.target.closest(".ovm-x")) ovmClose(); };
+  if (sel){ $("ovMapDetail").hidden = false; ovmDetail(sel); } else { OVM.sel = null; $("ovMapDetail").hidden = true; }
+}
+function ovmClose(){
+  const cur = (OVM.mks || []).find(([, x]) => x.mkey === OVM.sel); if (cur){ cur[0].setIcon(ovmIcon(false)); cur[0].setZIndexOffset(0); }
+  OVM.sel = null; $("ovMapDetail").hidden = true; $("ovMapDetail").innerHTML = "";
 }
 function ovmMarkers(pins, fit){
   const L = window.L; if (!L || !OVM.map) return;
@@ -1449,7 +1454,7 @@ function ovmMarkers(pins, fit){
     const mk = L.marker([+r.lat, +r.lng], {icon:ovmIcon(on), zIndexOffset:on ? 1000 : 0, riseOnHover:true, title:r.nama_merchant || r.mid || "Merchant", alt:"Merchant Bank Mandiri"});
     mk.bindTooltip(`<b>${esc(r.nama_merchant || "–")}</b><br>${esc(bn(r.kode_cabang))}`, {direction:"top"});
     OVM.mks.push([mk, r]);
-    mk.on("click", () => { const prev = OVM.mks.find(([, x]) => x.mkey === OVM.sel); OVM.sel = r.mkey; if (prev) prev[0].setIcon(ovmIcon(false)); mk.setIcon(ovmIcon(true)); mk.setZIndexOffset(1000); ovmDetail(r); $("ovMapDetail").hidden = false; $("ovMapDetail").scrollIntoView({behavior:"smooth", block:"nearest"}); });
+    mk.on("click", () => { const prev = OVM.mks.find(([, x]) => x.mkey === OVM.sel); OVM.sel = r.mkey; if (prev) prev[0].setIcon(ovmIcon(false)); mk.setIcon(ovmIcon(true)); mk.setZIndexOffset(1000); $("ovMapDetail").hidden = false; ovmDetail(r); if (innerWidth < 900) $("ovMapDetail").scrollIntoView({behavior:"smooth", block:"nearest"}); });
     OVM.layer.addLayer(mk);
   }
   OVM.layer.addTo(OVM.map);
@@ -1457,7 +1462,7 @@ function ovmMarkers(pins, fit){
 }
 async function ovmDetail(r){
   const el = $("ovMapDetail");
-  const head = (nm, sub) => `<div class="ovm-dh"><img src="assets/mandiri-logo.png" alt="Bank Mandiri" width="60" height="18"><div><h4>${esc(nm)}</h4><p>${sub}</p></div></div>`;
+  const head = (nm, sub) => `<div class="ovm-dh"><img src="assets/mandiri-logo.png" alt="Bank Mandiri" width="60" height="18"><div><h4>${esc(nm)}</h4><p>${sub}</p></div><button type="button" class="ovm-x" aria-label="Tutup rincian">×</button></div>`;
   const pinInfo = `<p class="ovm-pinf">Dipin ${esc(r.created_by_nama || "Outbranch")}, ${new Date(r.created_at).toLocaleDateString("id-ID", {day:"numeric", month:"short", year:"numeric"})}${r.akurasi ? `, akurasi ±${fN(r.akurasi)} m` : ""}. <a href="https://www.google.com/maps/search/?api=1&query=${+r.lat},${+r.lng}" target="_blank" rel="noopener">Buka di Google Maps</a></p>`;
   const sub = `${r.mid ? "MID " + esc(r.mid) + " · " : ""}${esc(bn(r.kode_cabang))}`;
   if (r.jenis === "lvm"){
@@ -1470,7 +1475,7 @@ async function ovmDetail(r){
       <div><span>Transaksi YTD</span><b>${fN(m.fqy[i] || 0)}</b></div><div><span>Transaksi MTD</span><b>${fN(m.fqm[i] || 0)}</b></div></div>`) + pinInfo;
     return;
   }
-  if (!BOX.merchant){ el.innerHTML = head(r.nama_merchant || "–", sub) + `<p class="note">Memuat data e-Channel…</p>`; try { await loadBox("merchant"); } catch(e){ el.innerHTML = head(r.nama_merchant || "–", sub) + `<p class="note">Gagal memuat data: ${esc(e.message)}</p>`; return; } }
+  if (!BOX.merchant){ el.innerHTML = head(r.nama_merchant || "–", sub) + `<p class="note">Memuat data performance merchant…</p>` + pinInfo; try { await loadBox("merchant"); } catch(e){ el.innerHTML = head(r.nama_merchant || "–", sub) + `<p class="note">Gagal memuat data: ${esc(e.message)}</p>`; return; } }
   if (OVM.sel !== r.mkey) return;
   const m = BOX.merchant, w = kelWk(r.mid), i = w ? w.i : null;
   if (i == null){ el.innerHTML = head(r.nama_merchant || "–", sub) + `<p class="note">MID ini tidak ditemukan di data e-Channel minggu ${m.week} ${m.year}.</p>` + pinInfo; return; }

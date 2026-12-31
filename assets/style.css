@@ -2312,3 +2312,18 @@ html[data-theme=dark] .ovm-k b,html[data-theme=dark] .ovm-dh h4,html[data-theme=
 .ovm-pt.on{transform:scale(1.2)}
 .ovm-detail > .ovm-empty{grid-column:1 / -1;padding:18px 0;flex-direction:row;gap:16px}
 @media (max-width:900px){.ovm-detail > .ovm-empty{flex-direction:column}}
+
+/* ==== Peta Overview: rincian merchant muncul langsung di atas peta (v20261231s) ==== */
+.ovm-wrap{position:relative}
+.ovm-detail{position:absolute!important;top:12px;right:12px;width:min(400px,46%);max-height:calc(100% - 24px);overflow:auto;z-index:600;
+  display:flex!important;flex-direction:column;gap:10px;padding:14px 16px!important;background:rgba(255,255,255,.97)!important;
+  box-shadow:0 18px 40px -16px rgba(11,47,105,.55),0 0 0 1px #dbe5f1!important;animation:ovmIn .32s cubic-bezier(.2,.9,.3,1)}
+.ovm-detail[hidden]{display:none!important}
+.ovm-detail > .ovm-ct{display:block}.ovm-detail > .ovm-chart{height:190px}
+.ovm-dh{position:relative;padding-right:30px}
+.ovm-x{position:absolute;top:-4px;right:-6px;width:30px;height:30px;border:0;border-radius:50%;background:#eef3fa;color:#0e2a47;font-size:20px;line-height:1;cursor:pointer;box-shadow:0 2px 5px -2px rgba(11,47,105,.4)}
+.ovm-x:hover{background:#dfe9f7}
+@keyframes ovmIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ovm-detail{animation:none}}
+@media (max-width:900px){.ovm-detail{position:static!important;width:auto;max-height:none}}
+html[data-theme=dark] .ovm-detail{background:rgba(19,33,49,.97)!important}

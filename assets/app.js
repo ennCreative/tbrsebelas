@@ -1440,8 +1440,13 @@ async function renderOvMap(){
   $("ovMapDetail").onclick = e => { if (e.target.closest(".ovm-x")) ovmClose(); };
   if (sel){ $("ovMapDetail").hidden = false; ovmDetail(sel); } else { OVM.sel = null; $("ovMapDetail").hidden = true; }
 }
+function ovmMark(mkey, on){                      // tandai titik terpilih tanpa mengganti elemen ikon
+  const it = (OVM.mks || []).find(([, x]) => x.mkey === mkey); if (!it) return;
+  const el = it[0].getElement(), pt = el && el.querySelector(".ovm-pt"); if (pt) pt.classList.toggle("on", on);
+  if (!on) it[0].setZIndexOffset(0);
+}
 function ovmClose(){
-  const cur = (OVM.mks || []).find(([, x]) => x.mkey === OVM.sel); if (cur){ cur[0].setIcon(ovmIcon(false)); cur[0].setZIndexOffset(0); }
+  ovmMark(OVM.sel, false);
   OVM.sel = null; $("ovMapDetail").hidden = true; $("ovMapDetail").innerHTML = "";
 }
 function ovmMarkers(pins, fit){
@@ -1452,9 +1457,14 @@ function ovmMarkers(pins, fit){
   for (const r of pins){
     const on = OVM.sel === r.mkey;
     const mk = L.marker([+r.lat, +r.lng], {icon:ovmIcon(on), zIndexOffset:on ? 1000 : 0, riseOnHover:true, title:r.nama_merchant || r.mid || "Merchant", alt:"Merchant Bank Mandiri"});
-    mk.bindTooltip(`<b>${esc(r.nama_merchant || "–")}</b><br>${esc(bn(r.kode_cabang))}`, {direction:"top"});
     OVM.mks.push([mk, r]);
-    mk.on("click", () => { const prev = OVM.mks.find(([, x]) => x.mkey === OVM.sel); OVM.sel = r.mkey; if (prev) prev[0].setIcon(ovmIcon(false)); mk.setIcon(ovmIcon(true)); mk.setZIndexOffset(1000); $("ovMapDetail").hidden = false; ovmDetail(r); if (innerWidth < 900) $("ovMapDetail").scrollIntoView({behavior:"smooth", block:"nearest"}); });
+    const open = () => {                           // satu klik/sentuh langsung membuka performance
+      if (OVM.sel === r.mkey && !$("ovMapDetail").hidden) return;
+      ovmMark(OVM.sel, false); OVM.sel = r.mkey; ovmMark(r.mkey, true); mk.setZIndexOffset(1000);
+      $("ovMapDetail").hidden = false; ovmDetail(r);
+      if (innerWidth < 900) $("ovMapDetail").scrollIntoView({behavior:"smooth", block:"nearest"});
+    };
+    mk.on("click", open); mk.on("mousedown touchstart", open);
     OVM.layer.addLayer(mk);
   }
   OVM.layer.addTo(OVM.map);

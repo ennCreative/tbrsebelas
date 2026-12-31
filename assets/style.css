@@ -2271,3 +2271,17 @@ html:not([data-theme]) .obx-hero::after{border-color:rgba(255,255,255,.1)}
 html[data-theme=dark] .ovm-detail{background:linear-gradient(180deg,#18283a,#132131);box-shadow:0 0 0 1px #24384f}
 html[data-theme=dark] .ovm-k > div{background:#1b2d41;box-shadow:0 0 0 1px #24384f}
 html[data-theme=dark] .ovm-k b,html[data-theme=dark] .ovm-dh h4,html[data-theme=dark] .ovm-ct{color:#e6eef8}
+
+/* ==== Peta Overview: logo lebih kecil, ikut zoom, dan dikelompokkan bila berdekatan (v20261231p) ==== */
+.ovm-card{padding:3px 5px 2px;border-radius:7px;border-width:1.5px}
+.ovm-s .ovm-card img{width:24px}.ovm-m .ovm-card img{width:32px}.ovm-l .ovm-card img{width:40px}.ovm-clb img{width:60%;height:auto}
+.ovm-tip{border-left-width:5px;border-right-width:5px;border-top-width:7px;margin-top:-1px}
+.ovm-s .ovm-card{padding:2px 4px 1px;border-radius:5px}.ovm-s .ovm-tip{border-left-width:4px;border-right-width:4px;border-top-width:6px}
+.ovm-l .ovm-card{padding:4px 6px 3px;border-radius:8px}
+.ovm-pin{filter:drop-shadow(0 2px 3px rgba(11,47,105,.35))}
+.ovm-pin.on{transform:scale(1.25)}
+.leaflet-marker-icon.ovm-cl{background:none;border:0}
+.ovm-clb{width:100%;height:100%;box-sizing:border-box;border-radius:50%;background:#fff;border:2.5px solid #1556a8;box-shadow:0 0 0 4px rgba(21,86,168,.18),0 4px 10px rgba(11,47,105,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:transform .2s}
+.ovm-clb img{display:block}
+.ovm-clb b{font-size:11px;line-height:1;color:#0e2a47;font-variant-numeric:tabular-nums}
+.ovm-cl:hover .ovm-clb{transform:scale(1.08)}

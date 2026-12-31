@@ -57,7 +57,7 @@ function render(el){
   const tickW = Math.max(...ticks.map(t => String(fmt(t)).length)) * 6.6 + 10;
   const SHOWV = cfg.values !== false && !stacked;                     // angka di atas setiap batang
   const dense = !horizontal && bars.length > 1 && ((W - tickW) / n) * 0.72 / bars.length < 22;
-  const m = SP ? {l:0, r:0, t:cfg.values?16:2, b:cfg.cats?17:1} : horizontal ? {l:Math.min(170, maxLab*6.6+12), r:SHOWV?62:16, t:6, b:24} : {l:tickW, r:10, t:SHOWV?(dense?36:22):8, b: maxLab*6.6 > (W-tickW)/n ? 44 : 24};
+  const m = SP ? {l:0, r:0, t:cfg.values?16:2, b:cfg.cats?17:1} : horizontal ? {l:Math.min(170, maxLab*6.6+12), r:SHOWV?62:16, t:6, b:24} : {l:tickW, r:cfg.endLabels ? 60 : 10, t:SHOWV?(dense?36:22):8, b: maxLab*6.6 > (W-tickW)/n ? 44 : 24};
   const vfmt = typeof cfg.values === "function" ? cfg.values : cshort;
   const pw = W - m.l - m.r, ph = h - m.t - m.b;
   if (pw <= 10 || ph <= 10) return;
@@ -129,7 +129,16 @@ function render(el){
     const pts = s.data.map((v,i) => v==null ? null : [m.l + band*i + band/2, m.t + ph - vs(+v)]).filter(Boolean);
     if (pts.length === 1) pts.unshift([m.l, pts[0][1]]), pts.push([m.l+pw, pts[1][1]]);
     if (s.flat && pts.length) { pts[0][0] = m.l; pts[pts.length-1][0] = m.l + pw; }
-    g.appendChild(mk("polyline",{points:pts.map(p=>p.join(",")).join(" "), fill:"none", stroke:s.color, "stroke-width":2, "stroke-dasharray":s.dash?"5 4":"", "stroke-linejoin":"round", class:s.dash ? "mc-fade" : "mc-line", pathLength:s.dash ? null : 1}));
+    g.appendChild(mk("polyline",{points:pts.map(p=>p.join(",")).join(" "), fill:"none", stroke:s.color, "stroke-width":s.dots ? 2.5 : 2, "stroke-dasharray":s.dash?"5 4":"", "stroke-linejoin":"round", "stroke-linecap":"round", class:s.dash ? "mc-fade" : "mc-line", pathLength:s.dash ? null : 1}));
+    if (s.dots) pts.forEach(([px, py], j) => g.appendChild(mk("circle",{cx:px, cy:py, r:4, fill:s.color, stroke:"#fff", "stroke-width":2, class:"mc-dot", style:`animation-delay:${Math.round(250 + j * 1300 / Math.max(1, pts.length - 1))}ms`})));
+  }
+  if (cfg.endLabels && !horizontal){              // nilai titik terakhir tiap garis, di kanan, tidak saling tumpuk
+    const ends = lines.map(s => { let j = s.data.length - 1; while (j >= 0 && s.data[j] == null) j--; return j < 0 ? null : {s, v:+s.data[j], x:m.l + band*j + band/2, y:m.t + ph - vs(+s.data[j])}; }).filter(Boolean).sort((a,b) => a.y - b.y);
+    for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k-1].y < 14) ends[k].y = ends[k-1].y + 14;
+    for (const e of ends){
+      const t = mk("text",{x:e.x + 9, y:e.y + 4, "text-anchor":"start", class:"mc-sv mc-end", fill:e.s.color}); t.textContent = vfmt(e.v);
+      t.style.animationDelay = "1500ms"; g.appendChild(t);
+    }
   }
   // hover layer
   const hl = mk("rect",{fill:"rgba(11,42,85,.05)", visibility:"hidden"}); g.insertBefore(hl, g.firstChild);

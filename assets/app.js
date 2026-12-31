@@ -548,10 +548,10 @@ function renderEDC(){
 
   const ar = areas();
   const byA = (a,k) => sum(x.rows.filter(r=>r[0]===a), r=>r[I[k]]);
-  chart("cEdcArea", {labels:ar.map(title), fmt:fC, series:[S_(`YTD ${W} ${E.year-1}`, ar.map(a=>byA(a,"svp")), C.prev), S_(`YTD ${W} ${E.year}`, ar.map(a=>byA(a,"sv")), C.s1)]});
-
-  const yrs = Object.keys(E.hist);
-  chart("cEdcHist", {labels:yrs, fmt:fC, series:[S_("Sales Volume", yrs.map(y => sum(ar, a => E.hist[y][a]||0)), yrs.map(y=>y.includes("YTD")?C.s1:"#86b6ef"))]});
+  // tren sales volume per tahun: satu garis per area (warna tetap per area, tidak ikut urutan filter)
+  const yrs = Object.keys(E.hist), AC = [C.s1, C.s2, C.s3, C.s4];
+  chart("cEdcTrend", {labels:yrs, fmt:fC, endLabels:true, legend:true,
+    series: ar.map((a, i) => S_(title(a), yrs.map(y => E.hist[y][a] || 0), AREA_COLOR[a] || AC[i % 4], {type:"line", dots:true}))});
 
   const segs = [...new Set(x.rows.map(r=>r[2]))].map(s => ({s, sv:sum(x.rows.filter(r=>r[2]===s),r=>r[I.sv]), svp:sum(x.rows.filter(r=>r[2]===s),r=>r[I.svp])})).sort((a,b)=>b.sv-a.sv);
   chart("cEdcSeg", {labels:segs.map(s=>s.s), fmt:fC, horizontal:true, series:[S_(String(E.year-1), segs.map(s=>s.svp), C.prev), S_(String(E.year), segs.map(s=>s.sv), C.s1)]});

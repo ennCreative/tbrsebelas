@@ -823,9 +823,9 @@ function lvLine(el, P, hi, lo){                 // grafik garis: label nilai di 
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tren akuisisi: ${P.map(p => `${p.l} ${p.v}`).join(", ")}">
     <defs><linearGradient id="lvGr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="lv-g1"/><stop offset="1" class="lv-g2"/></linearGradient></defs>
     ${ticks.map(v => `<line x1="${L}" x2="${W-R}" y1="${yv(v).toFixed(1)}" y2="${yv(v).toFixed(1)}" class="lv-gl"/><text x="${L-6}" y="${(yv(v)+3.5).toFixed(1)}" text-anchor="end" class="lv-yt">${fN(Math.round(v))}</text>`).join("")}
-    <path d="${path} L${pts[n-1][0].toFixed(1)},${H-B} L${pts[0][0].toFixed(1)},${H-B} Z" fill="url(#lvGr)"/>
-    <path d="${path}" class="lv-ln"/>
-    ${pts.map(([px, py], i) => `<g class="lv-pt${i === hi ? " hi" : i === lo ? " lo" : ""}"><title>${esc(P[i].l)}: ${fN(V[i])} merchant${P[i].t ? ` (target ${fN(Math.round(P[i].t))})` : ""}</title><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${i === hi || i === lo ? 4.5 : 3}"/>
+    <path d="${path} L${pts[n-1][0].toFixed(1)},${H-B} L${pts[0][0].toFixed(1)},${H-B} Z" fill="url(#lvGr)" class="lv-area"/>
+    <path d="${path}" class="lv-ln" pathLength="1"/>
+    ${pts.map(([px, py], i) => `<g class="lv-pt${i === hi ? " hi" : i === lo ? " lo" : ""}" style="animation-delay:${Math.round(300 + i * 1100 / Math.max(1, n - 1))}ms"><title>${esc(P[i].l)}: ${fN(V[i])} merchant${P[i].t ? ` (target ${fN(Math.round(P[i].t))})` : ""}</title><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${i === hi || i === lo ? 4.5 : 3}"/>
       ${showV(i) ? `<rect x="${(px - 15).toFixed(1)}" y="${(py - 21).toFixed(1)}" width="30" height="14" rx="3"/><text x="${px.toFixed(1)}" y="${(py - 11).toFixed(1)}" text-anchor="middle">${fN(V[i])}</text>` : ""}</g>`).join("")}
     ${pts.map(([px], i) => xl(i) ? `<text x="${px.toFixed(1)}" y="${H - 9}" text-anchor="${n > 1 && i === 0 ? "start" : n > 1 && i === n-1 ? "end" : "middle"}" class="lv-xt${i === n-1 ? " on" : ""}">${esc(P[i].ls)}</text>` : "").join("")}
   </svg>`;
@@ -1654,7 +1654,7 @@ function wcLine(el, wk){                        // grafik garis halus (kurva) sa
   el.innerHTML = `<div class="wc-cap">Sales volume per minggu</div><div class="wc-svg"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Sales volume per minggu: ${wk.map(w => `${w.l} ${fC(w.sv)}`).join(", ")}">
     <defs><linearGradient id="wcGr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="wc-g1"/><stop offset="1" class="wc-g2"/></linearGradient></defs>
     ${grid.map(g => `<line x1="${L}" x2="${W-R}" y1="${g}" y2="${g}" class="wc-gl"/>`).join("")}
-    <path d="${area}" fill="url(#wcGr)"/><path d="${d}" class="wc-ln" vector-effect="non-scaling-stroke"/></svg>
+    <path d="${area}" fill="url(#wcGr)" class="wc-area"/><path d="${d}" class="wc-ln" vector-effect="non-scaling-stroke"/></svg>
     ${P.map(([px,py], j) => `<span class="wc-pt${j === n-1 ? " on" : ""}" style="left:${(px / W * 100).toFixed(2)}%;top:${(py / H * 100).toFixed(2)}%"></span>`).join("")}
     ${P.map(([px], j) => `<span class="wc-xl${j === n-1 ? " on" : ""}" style="left:${(px / W * 100).toFixed(2)}%${j === 0 && n > 1 ? ";transform:none" : j === n-1 && n > 1 ? ";transform:translateX(-100%)" : ""}">${wk[j].l}</span>`).join("")}
     <span class="wc-vl" style="left:${(P[n-1][0] / W * 100).toFixed(2)}%;top:${(P[n-1][1] / H * 100).toFixed(2)}%">${fC(vals[n-1])}</span>

@@ -5,7 +5,8 @@
 "use strict";
 const NS = "http://www.w3.org/2000/svg";
 const GRID = "#ecebe7", AXIS = "#d9d8d3", INK2 = "#52514e", SURF = "#fcfcfb";
-const mk = (t, a={}) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+const calm = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+const mk = (t, a={}) => { const e = document.createElementNS(NS, t); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); return e; };
 function nice(max){
   if (!(max > 0)) return {step:1, top:1};
   const raw = max/5, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw/p;
@@ -43,6 +44,7 @@ function render(el){
   }
   const lgH = showLegend ? el.firstChild.offsetHeight + 6 : 0;
   const svg = mk("svg", {width:W, height:H-lgH, role:"img"}); el.appendChild(svg);
+  const ANIM = el._animCfg !== cfg && !calm(); el._animCfg = cfg; if (ANIM) svg.classList.add("mc-anim");
   const h = H - lgH, n = labels.length;
   const bars = series.filter(s => s.type !== "line"), lines = series.filter(s => s.type === "line");
   let max = 0;
@@ -95,14 +97,15 @@ function render(el){
         d = isTop ? roundBar(x, y, bw, len - (stacked && si>0 ? 0 : 0), 4, false) : `M${x},${base}V${y+2}H${x+bw}V${base}Z`;
       }
       if (stacked) acc += +v;
-      g.appendChild(mk("path",{d, fill:col}));
+      const dl = Math.round(i * Math.min(55, 700 / n) + (stacked ? si * 120 : si * 40));
+      g.appendChild(mk("path",{d, fill:col, class:"mc-bar" + (horizontal ? " h" : ""), style:`animation-delay:${dl}ms`}));
       if (SHOWV && (cfg.values || !SP)){            // nilai di atas batang (atau di ujung batang horizontal)
         const tv = horizontal
           ? mk("text",{x:m.l + vs(+v) + 4, y:c0 + off + bw/2 + 3.5, "text-anchor":"start", class:"mc-sv"})
           : bw < 22 && k > 1
             ? mk("text",{x:c0 + off + bw/2 + 3, y:m.t + ph - vs(+v) - 4, "text-anchor":"start", class:"mc-sv tight", transform:`rotate(-90 ${c0 + off + bw/2 + 3} ${m.t + ph - vs(+v) - 4})`})
             : mk("text",{x:c0 + off + bw/2, y:m.t + ph - vs(+v) - 4, "text-anchor":"middle", class:"mc-sv" + (bw < 16 ? " tight" : "")});
-        tv.textContent = vfmt(+v); g.appendChild(tv);
+        tv.textContent = vfmt(+v); tv.style.animationDelay = (Math.round(i * Math.min(55, 700 / n)) + 650) + "ms"; g.appendChild(tv);
       }
     });
     // category label
@@ -126,7 +129,7 @@ function render(el){
     const pts = s.data.map((v,i) => v==null ? null : [m.l + band*i + band/2, m.t + ph - vs(+v)]).filter(Boolean);
     if (pts.length === 1) pts.unshift([m.l, pts[0][1]]), pts.push([m.l+pw, pts[1][1]]);
     if (s.flat && pts.length) { pts[0][0] = m.l; pts[pts.length-1][0] = m.l + pw; }
-    g.appendChild(mk("polyline",{points:pts.map(p=>p.join(",")).join(" "), fill:"none", stroke:s.color, "stroke-width":2, "stroke-dasharray":s.dash?"5 4":"", "stroke-linejoin":"round"}));
+    g.appendChild(mk("polyline",{points:pts.map(p=>p.join(",")).join(" "), fill:"none", stroke:s.color, "stroke-width":2, "stroke-dasharray":s.dash?"5 4":"", "stroke-linejoin":"round", class:s.dash ? "mc-fade" : "mc-line", pathLength:s.dash ? null : 1}));
   }
   // hover layer
   const hl = mk("rect",{fill:"rgba(11,42,85,.05)", visibility:"hidden"}); g.insertBefore(hl, g.firstChild);
@@ -159,6 +162,7 @@ window.drawPie = function(el, cfg){
 };
 function renderPie(el){
   const {items, fmt = v => v, center} = el._pie;
+  const ANIM = el._animPie !== el._pie && !calm(); el._animPie = el._pie;
   const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
   el.innerHTML = "";
   const total = items.reduce((a,b) => a + Math.max(0, +b.value || 0), 0);
@@ -180,6 +184,7 @@ function renderPie(el){
       const a1 = a0, a2 = a0 + share * Math.PI * 2 - (share < 1 ? .012 : 0);   // celah tipis antar irisan
       path = share >= .9999 ? mk("circle",{cx:R, cy:R, r:(R+r0)/2, fill:"none", stroke:it.color, "stroke-width":R-r0})
                             : mk("path",{d:arc(a1, Math.max(a1+.001, a2)), fill:it.color});
+      if (ANIM){ path.classList.add("mc-seg"); path.style.transformOrigin = `${R}px ${R}px`; path.style.animationDelay = (i * 140) + "ms"; }
       svg.appendChild(path); a0 += share * Math.PI * 2;
     }
     const li = document.createElement("li");

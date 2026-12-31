@@ -57,7 +57,7 @@ function render(el){
   const tickW = Math.max(...ticks.map(t => String(fmt(t)).length)) * 6.6 + 10;
   const SHOWV = cfg.values !== false && !stacked;                     // angka di atas setiap batang
   const dense = !horizontal && bars.length > 1 && ((W - tickW) / n) * 0.72 / bars.length < 22;
-  const m = SP ? {l:0, r:0, t:cfg.values?16:2, b:cfg.cats?17:1} : horizontal ? {l:Math.min(170, maxLab*6.6+12), r:SHOWV?62:16, t:6, b:24} : {l:tickW, r:cfg.endLabels ? 60 : 10, t:SHOWV?(dense?36:22):8, b: maxLab*6.6 > (W-tickW)/n ? 44 : 24};
+  const m = SP ? {l:0, r:0, t:cfg.values?16:2, b:cfg.cats?17:1} : horizontal ? {l:Math.min(170, maxLab*6.6+12), r:SHOWV?62:16, t:6, b:24} : {l:tickW, r:cfg.endLabels ? 60 : 10, t:series.some(x => x.pointLabels) ? 34 : SHOWV?(dense?36:22):8, b: maxLab*6.6 > (W-tickW)/n ? 44 : 24};
   const vfmt = typeof cfg.values === "function" ? cfg.values : cshort;
   const pw = W - m.l - m.r, ph = h - m.t - m.b;
   if (pw <= 10 || ph <= 10) return;
@@ -131,6 +131,14 @@ function render(el){
     if (s.flat && pts.length) { pts[0][0] = m.l; pts[pts.length-1][0] = m.l + pw; }
     g.appendChild(mk("polyline",{points:pts.map(p=>p.join(",")).join(" "), fill:"none", stroke:s.color, "stroke-width":s.dots ? 2.5 : 2, "stroke-dasharray":s.dash?"5 4":"", "stroke-linejoin":"round", "stroke-linecap":"round", class:s.dash ? "mc-fade" : "mc-line", pathLength:s.dash ? null : 1}));
     if (s.dots) pts.forEach(([px, py], j) => g.appendChild(mk("circle",{cx:px, cy:py, r:4, fill:s.color, stroke:"#fff", "stroke-width":2, class:"mc-dot", style:`animation-delay:${Math.round(250 + j * 1300 / Math.max(1, pts.length - 1))}ms`})));
+    if (s.pointLabels) s.data.forEach((v, j) => {   // angka di setiap titik (dipakai saat hanya satu garis)
+      if (v == null) return;
+      const px = m.l + band*j + band/2, py = m.t + ph - vs(+v), txt = String(fmt(+v)), w = txt.length * 6.6 + 14;
+      const gl = mk("g",{class:"mc-pl", style:`animation-delay:${Math.round(350 + j * 1300 / Math.max(1, s.data.length - 1))}ms`});
+      gl.appendChild(mk("rect",{x:px - w/2, y:py - 27, width:w, height:18, rx:4, fill:s.color}));
+      const t = mk("text",{x:px, y:py - 14, "text-anchor":"middle", class:"mc-pl-t"}); t.textContent = txt; gl.appendChild(t);
+      g.appendChild(gl);
+    });
   }
   if (cfg.endLabels && !horizontal){              // nilai titik terakhir tiap garis, di kanan, tidak saling tumpuk
     const ends = lines.map(s => { let j = s.data.length - 1; while (j >= 0 && s.data[j] == null) j--; return j < 0 ? null : {s, v:+s.data[j], x:m.l + band*j + band/2, y:m.t + ph - vs(+s.data[j])}; }).filter(Boolean).sort((a,b) => a.y - b.y);

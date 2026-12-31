@@ -550,8 +550,8 @@ function renderEDC(){
   const byA = (a,k) => sum(x.rows.filter(r=>r[0]===a), r=>r[I[k]]);
   // tren sales volume per tahun: satu garis per area (warna tetap per area, tidak ikut urutan filter)
   const yrs = Object.keys(E.hist), AC = [C.s1, C.s2, C.s3, C.s4];
-  chart("cEdcTrend", {labels:yrs, fmt:fC, endLabels:true, legend:true,
-    series: ar.map((a, i) => S_(title(a), yrs.map(y => E.hist[y][a] || 0), AREA_COLOR[a] || AC[i % 4], {type:"line", dots:true}))});
+  chart("cEdcTrend", {labels:yrs, fmt:fC, endLabels:ar.length > 1, legend:true,
+    series: ar.map((a, i) => S_(title(a), yrs.map(y => E.hist[y][a] || 0), AREA_COLOR[a] || AC[i % 4], {type:"line", dots:true, pointLabels:ar.length === 1}))});
 
   const segs = [...new Set(x.rows.map(r=>r[2]))].map(s => ({s, sv:sum(x.rows.filter(r=>r[2]===s),r=>r[I.sv]), svp:sum(x.rows.filter(r=>r[2]===s),r=>r[I.svp])})).sort((a,b)=>b.sv-a.sv);
   chart("cEdcSeg", {labels:segs.map(s=>s.s), fmt:fC, horizontal:true, series:[S_(String(E.year-1), segs.map(s=>s.svp), C.prev), S_(String(E.year), segs.map(s=>s.sv), C.s1)]});

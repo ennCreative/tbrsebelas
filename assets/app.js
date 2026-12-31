@@ -51,8 +51,8 @@ async function openBox(dk, box){
 let DK = null, DK2 = null, DK3 = null;     // DK: data TBR, DK2: data Pencarian merchant, DK3: data unit ATF (Akuisisi New CIF)
 const LIMITED_ROLES = {yokke:"Marketing Yokke", outbranch:"Outbranch", bm:"Branch Manager"};
 const ATF_ROLES = {atf:"Admin ATF", user_atf:"Pengguna ATF"};      // hanya data unit ATF
-const ROLE_LBL = {user:"Pengguna TBR", user_atf:"Pengguna ATF", outbranch:"Outbranch", bm:"Branch Manager", admin:"Admin TBR", atf:"Admin ATF", ratu:"Admin Ratu", raja:"Admin Raja", yokke:"Marketing Yokke"};
-const isAdm = () => !!USER && ["admin","ratu","raja"].includes(USER.role);   // Admin Ratu = admin + Meja Kerja; Admin Raja = semua fitur
+const ROLE_LBL = {user:"Pengguna TBR", user_atf:"Pengguna ATF", outbranch:"Outbranch", bm:"Branch Manager", admin:"Admin TBR", atf:"Admin ATF", ratu:"Admin Ratu", raja:"Super Admin", yokke:"Marketing Yokke"};
+const isAdm = () => !!USER && ["admin","ratu","raja"].includes(USER.role);   // Admin Ratu = admin + Meja Kerja; Super Admin = semua fitur
 const isRatu = () => !!USER && (USER.role === "ratu" || USER.role === "raja");
 const isRaja = () => !!USER && USER.role === "raja";
 const isAtf = () => !!USER && USER.role === "atf";
@@ -193,7 +193,7 @@ async function enterDashboard(p){
   const lim = !!LIMITED_ROLES[p.role], atf = !!ATF_ROLES[p.role];
   const keys = await sb("/rest/v1/app_keys?select=id,k") || [];
   const k1 = keys.find(x => x.id === 1), k2 = keys.find(x => x.id === 2), k3 = keys.find(x => x.id === 3);
-  if (atf ? !k3 : (!k2 || (!lim && !k1))) throw new AuthErr("Kunci data untuk peran Anda belum tersedia di server. Hubungi Admin Raja.");
+  if (atf ? !k3 : (!k2 || (!lim && !k1))) throw new AuthErr("Kunci data untuk peran Anda belum tersedia di server. Hubungi Super Admin.");
   const imp = async k => {
     try {
       const raw = b64(String(k).replace(/\s+/g, ""));
@@ -205,7 +205,7 @@ async function enterDashboard(p){
   const file = atf ? "cif" : lim ? "cari" : "data";
   const enc = await fetch(`data/${file}.enc.json?t=`+Date.now(), {cache:"no-store"}).then(r => { if (!r.ok) throw new AuthErr(atf ? "Data Akuisisi New CIF belum tersedia. Admin ATF perlu mengupload datanya dulu." : "File data dashboard tidak ditemukan."); return r.json(); });
   try { D = await openBox(atf ? dk3 : lim ? dk2 : dk, enc); }
-  catch(e){ throw new AuthErr("Data dashboard tidak cocok dengan kunci di server. Hubungi Admin Raja."); }
+  catch(e){ throw new AuthErr("Data dashboard tidak cocok dengan kunci di server. Hubungi Super Admin."); }
   USER = {nama:p.nama, akses:p.akses || "REGION", role:p.role, lim, atf, jabatan:p.jabatan, unit:p.unit_kerja, kc:p.kode_cabang || "", foto:p.foto, username:p.username};
   DK = dk; DK2 = dk2; DK3 = dk3; for (const k in BOX) delete BOX[k]; for (const k in BOX_P) delete BOX_P[k];
   if (!atf && !lim && dk3) { try { const c = await loadBox("cif"); D.cif = c.cif; D.kopra = c.kopra || null; D.giro = c.giro || null; D.sources = Object.assign({}, D.sources, c.sources); } catch(e){ D.cif = D.kopra = D.giro = null; } }
@@ -237,7 +237,7 @@ async function doLogin(username, password){
     showLogin();
   } finally { busy(false); PW_LOGIN = null; }
 }
-async function masukDariYokke(tiket){   // tombol "Dashboard TBR" di Dashboard Yokke (khusus Admin Raja)
+async function masukDariYokke(tiket){   // tombol "Dashboard TBR" di Dashboard Yokke (khusus Super Admin)
   busy(true); $("loginMsg").textContent = "";
   try {
     const r = await fetch(SBU + "/functions/v1/masuk-dari-yokke", {method:"POST", headers:{"Content-Type":"application/json", apikey: CFG.supabaseAnonKey}, body: JSON.stringify({tiket})});
@@ -1323,7 +1323,7 @@ function drawPwReq(){
       return `<tr data-r="${r.id}"><td><div class="us-who">${avatarHtml(u.foto, u.nama, "sm")}<b>${esc(u.nama)}</b></div></td><td>${esc(u.username)}</td>
       <td>${esc((ROLE_OPTS.find(x => x[0] === u.role) || ["", u.role || "–"])[1])}</td>
       <td>${new Date(r.created_at).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</td><td>${esc(r.catatan || "–")}</td>
-      <td class="us-act"><button class="btn-sm pri" data-act="rp"${ok ? "" : ' disabled title="Akun admin hanya bisa diatur ulang oleh Admin Raja"'}>Atur ulang password</button><button class="btn-sm" data-act="tolak">Tolak</button></td></tr>`; }).join("")}</tbody></table></div>`;
+      <td class="us-act"><button class="btn-sm pri" data-act="rp"${ok ? "" : ' disabled title="Akun admin hanya bisa diatur ulang oleh Super Admin"'}>Atur ulang password</button><button class="btn-sm" data-act="tolak">Tolak</button></td></tr>`; }).join("")}</tbody></table></div>`;
   $("pwReqList").querySelectorAll("tr[data-r]").forEach(tr => {
     const r = PW_REQ.find(x => String(x.id) === tr.dataset.r), u = US_ROWS.find(x => x.id === r.user_id);
     tr.querySelector('[data-act="rp"]').onclick = () => u && openResetPw(u, r);
@@ -1341,7 +1341,7 @@ async function renderUsers(){
   try { await loadUsers(); } catch(e){ $("usList").innerHTML = `<p class="note">Gagal memuat: ${esc(e.message)}</p>`; return; }
   drawUsers();
 }
-const ROLE_OPTS = [["user","Pengguna TBR"],["user_atf","Pengguna ATF"],["outbranch","Outbranch"],["bm","Branch Manager"],["admin","Admin TBR"],["atf","Admin ATF"],["ratu","Admin Ratu"],["raja","Admin Raja"],["yokke","Marketing Yokke"]];
+const ROLE_OPTS = [["user","Pengguna TBR"],["user_atf","Pengguna ATF"],["outbranch","Outbranch"],["bm","Branch Manager"],["admin","Admin TBR"],["atf","Admin ATF"],["ratu","Admin Ratu"],["raja","Super Admin"],["yokke","Marketing Yokke"]];
 function drawUsers(){
   drawPwReq();
   const st = $("usStatus").value, rows = US_ROWS.filter(u => !st || u.status === st);
@@ -1349,7 +1349,7 @@ function drawUsers(){
   const AKS = [["REGION","Seluruh Region XI"], ...D.areas.map(a=>[a, title(a)])];
   $("usList").innerHTML = !rows.length ? `<p class="note">Tidak ada pengguna dengan status ini.</p>` :
     `<div class="tbl-wrap full"><table class="us-tbl"><thead><tr><th>Pegawai</th><th>Jabatan</th><th>Unit kerja</th><th>Username</th><th>Terdaftar</th><th>Status</th><th>Akses</th><th>Peran</th><th></th></tr></thead><tbody>
-    ${rows.map(u => { const lk = u.role === "raja" && USER.role !== "raja" ? " disabled" : ""; return `<tr data-id="${u.id}"${lk?' title="Akun Admin Raja hanya bisa diubah oleh Admin Raja"':""}>
+    ${rows.map(u => { const lk = u.role === "raja" && USER.role !== "raja" ? " disabled" : ""; return `<tr data-id="${u.id}"${lk?' title="Akun Super Admin hanya bisa diubah oleh Super Admin"':""}>
       <td><div class="us-who">${avatarHtml(u.foto, u.nama, "sm")}<b>${esc(u.nama)}</b>${u.wajib_ganti_pw ? `<span class="us-pw" title="Diatur ulang ${u.pw_reset_at ? new Date(u.pw_reset_at).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : ""}">Belum ganti password</span>` : ""}</div></td>
       <td>${esc(u.jabatan||"–")}</td><td>${esc(u.unit_kerja||"–")}</td><td>${esc(u.username)}</td>
       <td>${new Date(u.created_at).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}</td>
@@ -3588,7 +3588,7 @@ $("alPer").addEventListener("change", () => { $("alRange").hidden = $("alPer").v
 $("alReload").addEventListener("click", async () => { await alLoad(true); alDraw(); });
 $("alXls").addEventListener("click", alExcel);
 
-/* ================================================================== AKTIVITAS OUTBRANCH (Admin Raja)
+/* ================================================================== AKTIVITAS OUTBRANCH (Super Admin)
  * Kunjungan & Pin Point merchant kelolaan yang dicatat Outbranch di menu Kelolaan (tabel ob_aktivitas). */
 const AO = {rows:null, ob:null, at:0};
 const AO_JENIS = {edc:"e-Channel", lvm:"Livin' Merchant"};
@@ -3685,7 +3685,7 @@ $("aoReload").addEventListener("click", async () => { const b = $("aoReload"); b
 $("aoXls").addEventListener("click", aoExcel);
 document.querySelectorAll(".ao-seg [data-go]").forEach(b => b.addEventListener("click", () => goTab(b.dataset.go)));
 
-/* ================================================================== PROYEKSI USAK (Admin Raja)
+/* ================================================================== PROYEKSI USAK (Super Admin)
  * Sumber: data Livin' Merchant (UREG bulan berjalan, transaksi MTD) + tabel usak_proyeksi yang diisi Outbranch.
  * Proyeksi transaksi = maks(transaksi MTD sekarang, transaksi MTD saat diisi + transaksi diusahakan). USAK bila >= 20. */
 const PU = {rows:null, per:"", at:0, err:"", busy:false};
@@ -3762,18 +3762,18 @@ function subTitle(){
     cabang:`ATM ${BLN[D.atm.last]}, EDC minggu ${D.edc.week}, Livin' Merchant ${d} ${BLN[m-1]} ${y}`,
     merchant: USER.lim ? `Cari merchant e-Channel atau Livin' Merchant, lalu lihat performance lengkapnya` : `Cari merchant e-Channel, Livin' Merchant, atau mesin ATM, lalu lihat performance lengkapnya`,
     users:`Setujui pendaftaran, atur akses area, dan nonaktifkan akun`,
-    pengajuan: "Admin TBR, Admin Ratu, Admin Raja. Antrian pengajuan Payment Link dan EDC dari Outbranch, dipisah per menu: periksa dokumen bersama Tim Pengecekan, kirim ke MTI lewat email, lalu isi MID.",
+    pengajuan: "Admin TBR, Admin Ratu, Super Admin. Antrian pengajuan Payment Link dan EDC dari Outbranch, dipisah per menu: periksa dokumen bersama Tim Pengecekan, kirim ke MTI lewat email, lalu isi MID.",
     cif: D.cif ? `Monitoring akuisisi New CIF Tabungan All Segmen 3P + I, Region XI, posisi ${D.cif.posisi}. Data unit ATF.` : "",
     kopra: D.kopra ? `Monitoring UREG dan USAK Kopra TB SVI Region XI, posisi ${D.kopra.posisi} (YtD). Data unit ATF.` : "",
     giro: D.giro ? `Monitoring akuisisi Giro New CIF Region XI (source TBW Group), posisi ${D.giro.posisi}. Data unit ATF.` : "",
-    meja: "Khusus Admin Ratu dan Admin Raja. Jalan pintas pekerjaan harian, rekap manual USAK, dan update Cakra merchant nihil.",
+    meja: "Khusus Admin Ratu dan Super Admin. Jalan pintas pekerjaan harian, rekap manual USAK, dan update Cakra merchant nihil.",
     log: "Khusus admin. Siapa membuka dashboard, halaman apa, dan file apa yang diunduh. Waktu dalam WITA.",
     upload: USER && USER.atf ? "Khusus Admin ATF. Upload file Akuisisi New CIF terbaru; data diolah otomatis lalu terupdate untuk Pengguna ATF." : "Upload file Excel terbaru sesuai unit Anda; data diolah otomatis lalu dashboard terupdate untuk pengguna unit tersebut.",
-    proyusak: "Khusus Admin Raja. UREG Livin' Merchant bulan berjalan per cabang: yang sudah USAK, ditambah transaksi yang sudah diusahakan Outbranch (diinput di menu UREG MTD) untuk memproyeksikan jumlah merchant USAK.",
-    aktob: "Khusus Admin Raja. Kunjungan Outbranch ke merchant kelolaan dan titik lokasi merchant (Pin Point) dari menu Kelolaan.",
-    qrisadd: "Admin Raja dan Admin TBR. Upload QR untuk Livin' Merchant yang belum punya QRIS. QR tersimpan sesuai MID dan langsung tampil di Livin' Merchant Outbranch.",
-    qris: "Khusus Admin Raja. Permintaan QR dari menu Add QRIS Outbranch dan Branch Manager. Upload atau tempel gambar QR, lalu QR muncul di Kelolaan cabang pengaju.",
-    reason: `Khusus Admin Raja. Alasan penurunan sales volume merchant e-Channel, diisi oleh tim cabang. Pembanding: Top 20 SV drop per cabang, YTD W${D.edc.week} ${D.edc.year}`,
+    proyusak: "Khusus Super Admin. UREG Livin' Merchant bulan berjalan per cabang: yang sudah USAK, ditambah transaksi yang sudah diusahakan Outbranch (diinput di menu UREG MTD) untuk memproyeksikan jumlah merchant USAK.",
+    aktob: "Khusus Super Admin. Kunjungan Outbranch ke merchant kelolaan dan titik lokasi merchant (Pin Point) dari menu Kelolaan.",
+    qrisadd: "Super Admin dan Admin TBR. Upload QR untuk Livin' Merchant yang belum punya QRIS. QR tersimpan sesuai MID dan langsung tampil di Livin' Merchant Outbranch.",
+    qris: "Khusus Super Admin. Permintaan QR dari menu Add QRIS Outbranch dan Branch Manager. Upload atau tempel gambar QR, lalu QR muncul di Kelolaan cabang pengaju.",
+    reason: `Khusus Super Admin. Alasan penurunan sales volume merchant e-Channel, diisi oleh tim cabang. Pembanding: Top 20 SV drop per cabang, YTD W${D.edc.week} ${D.edc.year}`,
     duta: D.duta ? `Region XI Bali & Nusra, posisi ${D.duta.asof}${D.duta.since?`, dihitung sejak ${D.duta.since}`:""}` : "",
     usak: D.usak ? `Akuisisi Livin' Merchant oleh pegawai${D.usak.period?`, ${D.usak.period}`:""}${D.usak.asof && !D.usak.period.endsWith(D.usak.asof)?`, posisi USAK ${D.usak.asof}`:""}` : "",
     senator: D.senator ? `Region XI Bali & Nusra, posisi ${D.senator.posisi} (tarikan EDA)` : "",
@@ -4066,9 +4066,9 @@ const ATF_TABS = ["cif","kopra","giro"];
 const atfHome = () => D && D.cif ? "cif" : D && D.kopra ? "kopra" : D && D.giro ? "giro" : "cif";
 function cifNav(){ const on = k => !!(D && D[k] && USER && !USER.lim) || (k === "cif" && USER && USER.atf);
   [["navCif","cif"],["navKopra","kopra"],["navGiro","giro"]].forEach(([id, k]) => { const n = $(id); if (n) n.hidden = !on(k); }); }
-// Admin TBR, Admin Ratu, Admin Raja: pengelola Pengajuan Payment Link
+// Admin TBR, Admin Ratu, Super Admin: pengelola Pengajuan Payment Link
 const isPjAdm = () => isAdm();
-// Add QRIS (upload QR per Livin' Merchant): Admin Raja dan Admin TBR
+// Add QRIS (upload QR per Livin' Merchant): Super Admin dan Admin TBR
 const isQrisAdm = () => !!USER && (USER.role === "raja" || USER.role === "admin");
 function start(){
   const lim = USER.lim;
@@ -4156,7 +4156,7 @@ function navSec(){                     // judul kelompok menu tampil hanya bila 
 }
 new MutationObserver(ms => { if (ms.some(m => !m.target.classList.contains("nav-sec"))) navSec(); }).observe($("tabs"), {subtree:true, attributes:true, attributeFilter:["hidden"]});
 navSec();
-/* ---- Admin Raja: masuk ke Dashboard Yokke tanpa login (token sekali pakai dari Edge Function Yokke) */
+/* ---- Super Admin: masuk ke Dashboard Yokke tanpa login (token sekali pakai dari Edge Function Yokke) */
 const YOKKE = {url:"https://enncreative.github.io/DashboardYokke/", fn:"https://tdeofaooumcvzynfyvvv.supabase.co/functions/v1/masuk-dari-tbr"};
 if ($("navYokke")) $("navYokke").addEventListener("click", async () => {
   const b = $("navYokke"); if (b.disabled || !isRaja() || !SESSION) return;
@@ -4211,7 +4211,7 @@ function kelLvm(kc){
     al:(m.al && m.al[i]) || "", kab:c(m.kab,i), reg:m.d[i] || "", usak:!!m.u[i], sv:m.svy[i] || 0, fq:m.fqy[i] || 0, fb:m.fby[i] || 0, svm:m.svm[i] || 0, fqm:m.fqm[i] || 0});
   return {list:out, asof:m.asof};
 }
-function kelLvmAll(){                       // Add QRIS Admin Raja: semua Livin' Merchant + area cabangnya
+function kelLvmAll(){                       // Add QRIS Super Admin: semua Livin' Merchant + area cabangnya
   const m = BOX.lvm; if (!m) return null; const out = [];
   const c = (o, i) => { const v = o ? cv(o, i) : ""; return v == null || v === "0" ? "" : String(v); };
   for (let i = 0; i < m.n; i++) out.push({i, kc:m.c[i] || "", area:BAREA[m.c[i]] || "", nm:String(m.nm[i] || "–"), mid:m.mid[i] || "", mid2:m.mid2[i] || "",

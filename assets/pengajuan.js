@@ -1,7 +1,7 @@
 /* Pengajuan Payment Link dan EDC (Pengajuan EDC tampil terkunci sampai 1 Januari 2027, lihat EDC_BUKA)
  * Outbranch: mengisi data, mengunduh template dokumen, mengisi Surat Pernyataan Overseas dari sistem,
  * mengupload dokumen PDF, mengirim, dan memantau status. Admin mengupload template dokumen.
- * Admin TBR, Admin Ratu, Admin Raja: antrian pengajuan, Tim Pengecekan, pemeriksaan per dokumen, kirim email ke MTI,
+ * Admin TBR, Admin Ratu, Super Admin: antrian pengajuan, Tim Pengecekan, pemeriksaan per dokumen, kirim email ke MTI,
  * balasan MTI, dan input MID. Setelah MID diisi, file dokumen dihapus dari sistem (riwayat tetap) dan performance WPR
  * merchant tampil di aplikasi Outbranch.
  * Dibuka untuk semua Outbranch mulai 14 Desember 2026 00.00 WITA; sebelum itu Versi Beta / akun penguji.
@@ -25,7 +25,7 @@ const STAT = [
 const TIM = ["Endri", "Dedy", "Intan"];
 const STEP_LBL = ["Masuk", "Dicek", "Selesai cek", "Ke MTI", "MID terbit"];
 const stepLbl = () => STEP_LBL;
-// EDC tahap 5: Admin Raja meneruskan ke MTI (Dashboard Yokke); begitu Admin MTI membuka pengajuannya, status menjadi "sedang di cek SQM MTI"
+// EDC tahap 5: Super Admin meneruskan ke MTI (Dashboard Yokke); begitu Admin MTI membuka pengajuannya, status menjadi "sedang di cek SQM MTI"
 const STAT_SQM = {n:"Dokumen sedang di cek SQM MTI", d:"Admin MTI sedang memeriksa dokumen Anda. MID akan tampil di sini setelah merchant aktif.", c:"mti"};
 const stx = (s, prod, p) => prod === "edc" && s === 5 && p && p.sqm_at ? STAT_SQM : STAT[s];
 // staging pengajuan Payment Link di MTI (diisi admin setelah dokumen sudah ke MTI)
@@ -1438,7 +1438,7 @@ function drawAkun(el){
 
 /* ================================================================== ADD QRIS
  * Outbranch & Branch Manager meminta QR (cari No. KTP atau MID: data baru / existing).
- * Admin Raja mengupload atau menempel gambar QR (JPG/PNG) di Aktivitas Outbranch > Permintaan QR.
+ * Super Admin mengupload atau menempel gambar QR (JPG/PNG) di Aktivitas Outbranch > Permintaan QR.
  * QR yang sudah diupload muncul di detail merchant Kelolaan dan bisa diunduh, otomatis di dalam frame. */
 const QR_BUCKET = "qris", QR_FRAME = "frame/qris-frame";
 const QR_BOX = {x:99/1126, y:250/1600, w:927/1126, h:1309/1600};     // kotak QR pada frame
@@ -1770,7 +1770,7 @@ async function qrSection(host, mids){            // panel QRIS di detail hasil p
   qrBind(host, rows);
 }
 
-/* ---- Admin Raja: Aktivitas Outbranch > Permintaan QR */
+/* ---- Super Admin: Aktivitas Outbranch > Permintaan QR */
 const QA = {flt:"0", q:""};
 function qrCount(){ const n = (QR.rows || []).filter(r => r.status === 0).length;
   document.querySelectorAll("[data-qrcnt]").forEach(s => { s.hidden = !n; s.textContent = n; }); }
@@ -1851,7 +1851,7 @@ function qaOpen(r){
     <input type="file" id="qaFile" accept="image/png,image/jpeg" hidden>
     <label for="qaMid">MID merchant <small>${r.jenis === "ktp" ? "(isi agar QR muncul di detail merchant Kelolaan)" : ""}</small></label>
     <input id="qaMid" maxlength="30" autocomplete="off" value="${esc(r.mid || "")}">
-    <label for="qaNmid">NMID <small>(khusus Admin Raja, mis. ID1026614412652)</small></label>
+    <label for="qaNmid">NMID <small>(khusus Super Admin, mis. ID1026614412652)</small></label>
     <input id="qaNmid" maxlength="30" autocomplete="off" placeholder="ID…" value="${esc(QR.nmid.get(r.id) || "")}">
     <label for="qaAlasan">Alasan bila ditolak <small>(opsional)</small></label><textarea id="qaAlasan" rows="2" maxlength="500">${esc(r.alasan || "")}</textarea>
     <p class="ob-err" id="qaErr" role="alert"></p>
@@ -1906,7 +1906,7 @@ function qaOpen(r){
   $("qaF").onsubmit = e => { e.preventDefault(); save(1); };
   if ($("qaTolak")) $("qaTolak").onclick = () => save(2);
 }
-/* ---- NMID (khusus Admin Raja, tabel qris_nmid) + upload bulk QR dengan nama file = NMID */
+/* ---- NMID (khusus Super Admin, tabel qris_nmid) + upload bulk QR dengan nama file = NMID */
 const NMID_RE = /^[A-Z0-9]{8,30}$/;
 // NMID inti = "ID" + angka. Akhiran nama file (_A01, A01, .png, (1)) dibuang, jadi NMID boleh ditempel dari nama file.
 const nmKey = v => { const k = String(v || "").toUpperCase().replace(/\.(PNG|JPE?G)$/, "").replace(/[^A-Z0-9]/g, ""); const m = k.match(/^ID\d{8,20}/); return m ? m[0] : k; };
@@ -1996,7 +1996,7 @@ document.addEventListener("paste", e => {        // tempel gambar QR dari clipbo
 });
 
 /* ================================================================== ADD QRIS ADMIN RAJA
- * Semua Livin' Merchant (ikut filter Area di atas). Admin Raja mengupload / menempel QR per merchant; QR disimpan per MID
+ * Semua Livin' Merchant (ikut filter Area di atas). Super Admin mengupload / menempel QR per merchant; QR disimpan per MID
  * dan langsung tampil untuk Outbranch di Kelolaan dan Pencarian Livin' Merchant. Permintaan QR yang menunggu untuk MID sama ikut terpenuhi. */
 const QM = {st:"belum", q:"", kc:"", n:50};
 const QM_ST = {belum:"Belum ada QR", sudah:"Sudah ada QR", "":"Semua merchant"};
@@ -2390,7 +2390,7 @@ function drawPin(k, x){
     return;
   }
   box.innerHTML = `<h3>Pin Point lokasi merchant</h3>
-    <p class="km-pin-note"><b>Tekan tombol Pin Point hanya saat Anda berada di lokasi merchant.</b> Sistem mengambil titik koordinat (latitude dan longitude) dari GPS HP Anda, lalu titiknya bisa dilihat Admin Raja di Dashboard Aktivitas Outbranch.</p>
+    <p class="km-pin-note"><b>Tekan tombol Pin Point hanya saat Anda berada di lokasi merchant.</b> Sistem mengambil titik koordinat (latitude dan longitude) dari GPS HP Anda, lalu titiknya bisa dilihat Super Admin di Dashboard Aktivitas Outbranch.</p>
     ${p ? `<div class="km-pinr"><div><span>Titik tersimpan, ${esc(tglAkt(p.tgl))} oleh ${esc(p.created_by_nama || "–")}</span><b>${esc(koord(p))}</b>${p.akurasi != null ? `<small>Akurasi sekitar ${fNum(Math.round(p.akurasi))} m</small>` : ""}</div>
       <a href="${mapUrl(p)}" target="_blank" rel="noopener">Buka di Maps</a></div>` : `<p class="km-last">Merchant ini belum punya Pin Point.</p>`}
     <div id="kPinNew"></div>
@@ -2712,7 +2712,7 @@ async function adminBadge(){
 async function renderAdm(){
   const el = $("pjAdm");
   const nt = $("pjNotif"); if (nt) nt.hidden = true;
-  if (!isAdmPj()) { el.innerHTML = `<p class="note">Menu ini khusus Admin TBR, Admin Ratu, dan Admin Raja.</p>`; return; }
+  if (!isAdmPj()) { el.innerHTML = `<p class="note">Menu ini khusus Admin TBR, Admin Ratu, dan Super Admin.</p>`; return; }
   if (AD.id) return drawAdmDetail(el);
   el.innerHTML = `<p class="note">Memuat pengajuan…</p>`;
   try {
@@ -2777,7 +2777,7 @@ function drawAdmList(el){
       <button class="btn-sm" id="pjReload">Muat ulang</button>
       <button class="btn-sm pri" id="pjXls" title="Unduh daftar pengajuan sesuai filter sebagai file Excel">Download Excel</button>
     </div>
-    <div class="panel"><div class="panel-head"><h3>Waiting list ${edcSeg ? "pengajuan EDC" : "pengajuan Payment Link"}</h3><p>${edcSeg ? `Pilih pengecek aplikasi di setiap baris, buka pengajuan untuk memeriksa dokumen, lalu ${isRj() ? "tekan <b>Dokumen sudah ke MTI</b>" : "Admin Raja menekan <b>Dokumen sudah ke MTI</b>"} bila dokumen sudah lengkap dan benar.` : "Setelah dokumen selesai di cek, tekan <b>Download ZIP</b>: dokumen terunduh rapi dan status otomatis menjadi Dokumen sudah ke MTI. Lalu pilih Staging MTI sesuai progres di MTI."} Pengajuan berstatus Aplikasi Masuk otomatis menjadi Aplikasi sedang di Cek saat dibuka.</p></div>
+    <div class="panel"><div class="panel-head"><h3>Waiting list ${edcSeg ? "pengajuan EDC" : "pengajuan Payment Link"}</h3><p>${edcSeg ? `Pilih pengecek aplikasi di setiap baris, buka pengajuan untuk memeriksa dokumen, lalu ${isRj() ? "tekan <b>Dokumen sudah ke MTI</b>" : "Super Admin menekan <b>Dokumen sudah ke MTI</b>"} bila dokumen sudah lengkap dan benar.` : "Setelah dokumen selesai di cek, tekan <b>Download ZIP</b>: dokumen terunduh rapi dan status otomatis menjadi Dokumen sudah ke MTI. Lalu pilih Staging MTI sesuai progres di MTI."} Pengajuan berstatus Aplikasi Masuk otomatis menjadi Aplikasi sedang di Cek saat dibuka.</p></div>
     <p class="ob-err" id="pjListMsg" role="status"></p>
     ${rows.length && edcSeg ? edcTbl(rows, queue, unread) : rows.length ? `<div class="tbl-wrap full"><table class="pj-tbl pj-edc"><thead><tr><th>Antrian</th><th>Kode</th><th>Pengaju</th><th>Merchant</th><th>Tim Pengecekan</th><th>Status</th><th>Staging MTI</th><th>MID</th><th>Update terakhir</th><th><span class="sr">Aksi</span></th></tr></thead><tbody>
       ${rows.map(p => { const qi = queue.indexOf(p), un = unread(p.id);
@@ -2840,7 +2840,7 @@ const EDC_GUIDE = `<div class="pj-guide" aria-label="Alur pengajuan EDC"><ol>
   <li><button data-f="1"><i>1</i><span><b>Outbranch mengirim</b><small>Aplikasi masuk ke antrian</small></span></button></li>
   <li><button data-f="2"><i>2</i><span><b>Admin mengecek</b><small>Kelengkapan dan penulisan dokumen</small></span></button></li>
   <li><button data-f="4"><i>3</i><span><b>Selesai di cek</b><small>Dokumen lengkap dan benar</small></span></button></li>
-  <li><button data-f="5"><i>4</i><span><b>Dokumen sudah ke MTI</b><small>Oleh Admin Raja lewat Dashboard Yokke, lalu dicek SQM MTI</small></span></button></li></ol></div>`;
+  <li><button data-f="5"><i>4</i><span><b>Dokumen sudah ke MTI</b><small>Oleh Super Admin lewat Dashboard Yokke, lalu dicek SQM MTI</small></span></button></li></ol></div>`;
 const ykTag = p => p.sqm_at && p.status >= 5 ? `<span class="pj-mt ok">Dicek SQM MTI</span><small class="pj-sub">${fD(p.sqm_at)}${p.sqm_oleh ? `, ${esc(p.sqm_oleh)}` : ""}</small>`
   : p.yokke_at && p.status >= 5 ? `<span class="pj-mt ok">Sudah ke MTI</span><small class="pj-sub">${fD(p.yokke_at)}${p.yokke_oleh ? `, ${esc(p.yokke_oleh)}` : ""}</small>`
   : p.status === 4 ? `<span class="pj-mt wait">Siap diteruskan</span>` : `<span class="pj-sub">Belum</span>`;
@@ -2850,7 +2850,7 @@ function edcTbl(rows, queue, unread){
     ${rows.map(p => { const qi = queue.indexOf(p), pr = p.profiles || {};
       const re = p.status === 1 && (p.pengajuan_dok || []).some(d => d.reason_at);
       const kirimOk = rj && [4,5].includes(p.status);
-      const kirimTip = !rj ? "Khusus Admin Raja" : p.status < 4 ? "Aktif setelah status Dokumen selesai di cek" : p.status === 6 ? "MID sudah terbit" : p.status === 5 ? "Kirim ulang data terbaru ke MTI (Dashboard Yokke)" : "Teruskan ke MTI lewat Pengajuan Aplikasi EDC TBR di Dashboard Yokke";
+      const kirimTip = !rj ? "Khusus Super Admin" : p.status < 4 ? "Aktif setelah status Dokumen selesai di cek" : p.status === 6 ? "MID sudah terbit" : p.status === 5 ? "Kirim ulang data terbaru ke MTI (Dashboard Yokke)" : "Teruskan ke MTI lewat Pengajuan Aplikasi EDC TBR di Dashboard Yokke";
       return `<tr data-id="${p.id}" tabindex="0" class="${p.status === 4 ? "siap" : ""}"><td>${qi >= 0 ? `<b class="pj-q">${qi + 1}</b>` : "–"}</td>
         <td><b>${kodePj(p)}</b><small class="pj-sub">${p.submitted_at ? fT(p.submitted_at) : "Belum dikirim"}</small></td>
         <td><b>${esc(pr.nama || "–")}</b><small class="pj-sub">${esc(pr.unit_kerja || "")}</small></td>
@@ -3059,11 +3059,11 @@ async function drawAdmDetail(el){
       <dl class="pj-info">${info.map(([a,b]) => `<div><dt>${a}</dt><dd>${esc(b || "–")}</dd></div>`).join("")}</dl>
     </div>
     ${p.status >= 4 ? `<div class="pj-flow${p.produk === "edc" ? " edc" : ""}">
-      ${p.produk === "edc" ? `<div class="panel pj-send pj-yk"><div class="panel-head"><h3>Dokumen ke MTI</h3><p>Setelah kelengkapan dan penulisan dokumen sudah dicek, Admin Raja menandai Dokumen sudah ke MTI. Pengajuan diteruskan ke Pengajuan Aplikasi EDC TBR di Dashboard Yokke, dan statusnya berubah otomatis saat Admin MTI membukanya.</p></div>
+      ${p.produk === "edc" ? `<div class="panel pj-send pj-yk"><div class="panel-head"><h3>Dokumen ke MTI</h3><p>Setelah kelengkapan dan penulisan dokumen sudah dicek, Super Admin menandai Dokumen sudah ke MTI. Pengajuan diteruskan ke Pengajuan Aplikasi EDC TBR di Dashboard Yokke, dan statusnya berubah otomatis saat Admin MTI membukanya.</p></div>
         <dl class="pj-info sm"><div><dt>Pengecek aplikasi</dt><dd>${esc(p.pemeriksa || "Belum dipilih")}</dd></div>
           <div><dt>Ke MTI</dt><dd>${p.yokke_at ? `${fT(p.yokke_at)}${p.yokke_oleh ? `, oleh ${esc(p.yokke_oleh)}` : ""}${p.yokke_n > 1 ? `<small class="pj-sub">Dikirim ${p.yokke_n} kali</small>` : ""}` : "Belum"}</dd></div>
           <div><dt>Cek SQM MTI</dt><dd>${p.sqm_at ? `Dibuka ${fT(p.sqm_at)}${p.sqm_oleh ? `, oleh ${esc(p.sqm_oleh)}` : ""}` : p.status === 5 ? "Menunggu Admin MTI membuka pengajuan" : "–"}</dd></div></dl>
-        ${p.status === 6 ? "" : isRj() ? `<button class="btn-sm pri" id="pjYokke">${p.status === 5 ? "Kirim ulang ke MTI" : "Dokumen sudah ke MTI"}</button>` : `<p class="note">Penerusan ke MTI dilakukan Admin Raja.</p>`}
+        ${p.status === 6 ? "" : isRj() ? `<button class="btn-sm pri" id="pjYokke">${p.status === 5 ? "Kirim ulang ke MTI" : "Dokumen sudah ke MTI"}</button>` : `<p class="note">Penerusan ke MTI dilakukan Super Admin.</p>`}
         <p class="ob-err" id="pjYkMsg" role="alert"></p>
       </div>` : `<div class="panel pj-send pj-zipp"><div class="panel-head"><h3>Dokumen ke MTI</h3><p>Unduh semua dokumen dalam satu file ZIP dengan nama file yang rapi. Saat pertama diunduh, status otomatis menjadi <b>Dokumen sudah ke MTI</b>.</p></div>
         <dl class="pj-info sm"><div><dt>Isi ZIP</dt><dd>${(p.pengajuan_dok || []).filter(d => !d.dihapus_at).length} dokumen<small class="pj-sub">${esc(zipNama(p))}</small></dd></div>
@@ -3102,8 +3102,8 @@ async function drawAdmDetail(el){
         ${rows.map((r, ri) => { const d = r.d, v = d ? val(d) : null, rj = d && d.diganti_at && d.uploaded_at <= d.diganti_at, gnt = !rj && d && d.reason_at && d.uploaded_at > d.reason_at;
           const bisaGanti = isRj() && r.k && p.status !== 0 && !p.dok_hapus_at;
           return `<div class="pj-doc ${!d ? "none" : v.ok === true ? "ok" : v.ok === false ? "bad" : ""}" ${d ? `data-d="${d.id}"` : ""}>
-            <div class="pj-doc-h"><span class="ob-no">${r.no}</span><b>${esc(r.l)}</b>${r.req ? "" : `<span class="ob-tag opt">Opsional</span>`}${gnt ? `<span class="ob-ds new">Diganti pengaju</span>` : ""}${rj ? `<span class="ob-ds rj" title="${esc(fT(d.diganti_at))}">Dikoreksi ${esc(d.diganti_oleh || "Admin Raja")}</span>` : ""}
-              ${bisaGanti ? `<button class="btn-sm pj-ganti" data-ganti="${ri}" title="Upload PDF dari Admin Raja untuk menggantikan file pengaju">${d ? "Ganti file" : "Upload file"}</button><input type="file" accept="application/pdf,.pdf" hidden data-gin="${ri}">` : ""}</div>
+            <div class="pj-doc-h"><span class="ob-no">${r.no}</span><b>${esc(r.l)}</b>${r.req ? "" : `<span class="ob-tag opt">Opsional</span>`}${gnt ? `<span class="ob-ds new">Diganti pengaju</span>` : ""}${rj ? `<span class="ob-ds rj" title="${esc(fT(d.diganti_at))}">Dikoreksi ${esc(d.diganti_oleh || "Super Admin")}</span>` : ""}
+              ${bisaGanti ? `<button class="btn-sm pj-ganti" data-ganti="${ri}" title="Upload PDF dari Super Admin untuk menggantikan file pengaju">${d ? "Ganti file" : "Upload file"}</button><input type="file" accept="application/pdf,.pdf" hidden data-gin="${ri}">` : ""}</div>
             ${d ? (d.dihapus_at ? `<div class="pj-file gone">${PDF_ICO}<span><b>${esc(d.nama_file || "dokumen.pdf")}</b><small>File dihapus ${fT(d.dihapus_at)}</small></span></div>`
                 : `<button class="pj-file" data-prev="${d.id}">${PDF_ICO}<span><b>${esc(d.nama_file || "dokumen.pdf")}</b><small>${fKB(d.ukuran)}, diupload ${fT(d.uploaded_at)}</small></span></button>`)
               + `<div class="pj-ok" role="group" aria-label="Hasil pemeriksaan ${esc(r.l)}">
@@ -3168,7 +3168,7 @@ async function drawAdmDetail(el){
       if (lama && typeof lama === "string") await delFile(lama);
       T.logAct("koreksi dokumen pengajuan", `${kodePj(p)} ${r.l}: ${file.name}`);
       AD.edits = {}; await drawAdmDetail(el);
-      const m2 = $("pjMsg"); if (m2) { m2.className = "ob-err ok"; m2.textContent = `${r.l} berhasil ${r.d ? "diganti" : "diupload"} oleh Admin Raja.`; }
+      const m2 = $("pjMsg"); if (m2) { m2.className = "ob-err ok"; m2.textContent = `${r.l} berhasil ${r.d ? "diganti" : "diupload"} oleh Super Admin.`; }
     } catch(e){ say("Gagal mengupload: " + errMsg(e)); b.disabled = false; b.textContent = r.d ? "Ganti file" : "Upload file"; }
   });
   if ($("pjZip")) $("pjZip").onclick = () => zipKeMti(p, $("pjZip"), (t, ok) => { const m = $("pjZipMsg"); if (m) { m.className = "ob-err" + (ok ? " ok" : ""); m.textContent = t; } });

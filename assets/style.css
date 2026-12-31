@@ -2220,3 +2220,21 @@ html:not([data-theme]) .side-foot{border-top-color:rgba(255,255,255,.16);color:#
 html:not([data-theme]) .side-foot .role,html:not([data-theme]) .side-foot .dev-link,html:not([data-theme]) .side-brand span,html:not([data-theme]) .xmas-toggle{color:#c3d6f1}
 html:not([data-theme]) .side-foot .me .avatar{background-color:rgba(255,255,255,.18)}
 @media (max-width:900px){html:not([data-theme]) .side-nav button.active{box-shadow:inset 0 -3px 0 #f5b800}}
+
+/* ==== Outbranch & Branch Manager: ikon menu putih tanpa warna + footer biru (v20261231m) ==== */
+html:not([data-theme=dark]) .obx-tiles button span,
+html:not([data-theme=dark]) .obx-tiles :is(.t-blue,.t-gold,.t-green,.t-red,.t-gray,.t-navy,.t-teal){
+  background:linear-gradient(180deg,#ffffff 0%,#eef3fa 100%)!important;color:#1556a8!important;--tsh:rgba(21,86,168,.28);
+  box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(21,86,168,.08) inset,0 6px 14px -5px rgba(21,86,168,.32),0 2px 4px rgba(14,42,71,.08)}
+html:not([data-theme=dark]) .obx-tiles button span::before{opacity:.35}
+html:not([data-theme=dark]) .obx-tiles button span .ic{filter:none;stroke-width:1.9}
+html:not([data-theme=dark]) .obx-tiles button:hover span{box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(21,86,168,.08) inset,0 12px 20px -7px rgba(21,86,168,.38),0 3px 6px rgba(14,42,71,.1)}
+html[data-theme=dark] .obx-tiles button span,html[data-theme=dark] .obx-tiles :is(.t-blue,.t-gold,.t-green,.t-red,.t-gray,.t-navy,.t-teal){background:linear-gradient(180deg,#1d2f44,#142334)!important;color:#9ec5f4!important}
+/* footer menu bawah: biru seperti menu samping Dashboard TBR */
+html:not([data-theme]) .ob-nav{background:radial-gradient(circle at 105% -40%,rgba(255,255,255,.14) 0 90px,transparent 91px),linear-gradient(165deg,#2369d2 0%,#1653b0 45%,#0f3f8a 80%,#0b2f69 100%)!important;border-color:transparent!important;box-shadow:0 -6px 20px -8px rgba(11,47,105,.45)}
+html:not([data-theme]) .ob-nav button{color:#cfe0f7}
+html:not([data-theme]) .ob-nav button svg{stroke:currentColor}
+html:not([data-theme]) .ob-nav button:hover{color:#fff;background:rgba(255,255,255,.08)}
+html:not([data-theme]) .ob-nav button.on{color:#fff;background:rgba(255,255,255,.17)}
+html:not([data-theme]) .ob-nav button.on svg{stroke:#fff}
+html:not([data-theme]) .ob-nav button .badge,html:not([data-theme]) .ob-nav button b{box-shadow:0 0 0 2px #1653b0}

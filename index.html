@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>(function(){try{var m=localStorage.getItem("tbr-tema");if(m==="white"||m==="dark")document.documentElement.dataset.theme=m}catch(e){}})()</script>
-<link rel="stylesheet" href="assets/style.css?v=20261231l">
-<link rel="stylesheet" href="assets/tema.css?v=20261231l">
+<link rel="stylesheet" href="assets/style.css?v=20261231m">
+<link rel="stylesheet" href="assets/tema.css?v=20261231m">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 </head>
@@ -179,7 +179,7 @@
         </div>
       </div>
       <p class="nav-sec">Aplikasi lain</p>
-      <button type="button" id="navYokke" class="nav-ext" hidden title="Buka Dashboard Yokke di tab baru sebagai Admin Raja, tanpa login"><svg class="ni" aria-hidden="true"><use href="#ni-yokke"/></svg><span class="nl">Dashboard Yokke</span><svg class="ext" aria-hidden="true"><use href="#ni-ext"/></svg></button>
+      <button type="button" id="navYokke" class="nav-ext" hidden title="Buka Dashboard Yokke di tab baru sebagai Super Admin, tanpa login"><svg class="ni" aria-hidden="true"><use href="#ni-yokke"/></svg><span class="nl">Dashboard Yokke</span><svg class="ext" aria-hidden="true"><use href="#ni-ext"/></svg></button>
       <p class="nav-sec">Pengaturan</p>
       <button data-tab="users" id="navUsers" hidden><svg class="ni" aria-hidden="true"><use href="#ni-users"/></svg><span class="nl">Kelola Pengguna</span> <b class="badge" id="pendBadge" hidden></b></button>
       <button data-tab="upload" id="navUpload" hidden><svg class="ni" aria-hidden="true"><use href="#ni-upload"/></svg><span class="nl">Update Data</span></button>
@@ -333,7 +333,7 @@
       </div>
     </section>
 
-    <!-- AKTIVITAS OUTBRANCH (Admin Raja): kunjungan & Pin Point merchant kelolaan -->
+    <!-- AKTIVITAS OUTBRANCH (Super Admin): kunjungan & Pin Point merchant kelolaan -->
     <section class="tab" id="tab-aktob" hidden>
       <div class="seg ao-seg" role="tablist" aria-label="Aktivitas Outbranch"><button role="tab" data-go="aktob" class="on" aria-selected="true">Kunjungan &amp; Pin Point</button><button role="tab" data-go="reason" class="" aria-selected="false">Reason SV Drop</button><button role="tab" data-go="qris" class="" aria-selected="false">Permintaan QR<span class="qr-cnt" data-qrcnt hidden></span></button></div>
       <div class="filters">
@@ -356,7 +356,7 @@
       <div id="qrAdm"><p class="note">Memuat permintaan QR…</p></div>
     </section>
 
-    <!-- ADD QRIS (Admin Raja): upload QR langsung per Livin' Merchant -->
+    <!-- ADD QRIS (Super Admin): upload QR langsung per Livin' Merchant -->
     <section class="tab" id="tab-proyusak" hidden>
       <div class="asof" id="puAsof"></div>
       <div class="kpis" id="puKpi"></div>
@@ -500,7 +500,7 @@
     <!-- PENGAJUAN PAYMENT LINK: Outbranch -->
     <section class="tab" id="tab-pjob" hidden><div id="pjOb" class="ob-wrap"></div></section>
 
-    <!-- PENGAJUAN: Admin Raja -->
+    <!-- PENGAJUAN: Super Admin -->
     <section class="tab" id="tab-pengajuan" hidden><div id="pjAdm"></div></section>
 
     <!-- CARI MERCHANT -->
@@ -559,8 +559,8 @@
         <label>Status <select id="usStatus"><option value="">Semua</option><option value="menunggu" selected>Menunggu persetujuan</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></label>
         <button class="btn-sm" id="usReload">Muat ulang</button>
       </div>
-      <div class="panel" id="pwReqPanel" hidden><div class="panel-head"><h3>Permintaan lupa password</h3><p>Atur ulang password akun yang sama, sehingga riwayat dan data pengguna tetap utuh. Admin memberi password sementara; pengguna wajib membuat password baru saat masuk. Akun Admin, Admin Ratu, dan Admin Raja hanya bisa diatur ulang oleh Admin Raja.</p></div><div id="pwReqList"></div></div>
-      <div class="panel"><div class="panel-head"><h3>Daftar pengguna</h3><p>Setujui pendaftaran dengan mengubah status menjadi Aktif, pilih akses (seluruh Region atau satu area) dan peran, lalu klik Simpan. <b>Pengguna TBR</b> melihat data TBR; <b>Admin TBR</b> juga mengupload data TBR dan memproses Pengajuan Payment Link. <b>Pengguna ATF</b> melihat data Akuisisi New CIF; <b>Admin ATF</b> juga mengupload data tersebut. <b>Admin Ratu</b> dan <b>Admin Raja</b> membuka semua fitur. <b>Outbranch</b> membuka Pengajuan Payment Link dan Pencarian merchant.</p></div><div id="usList"></div></div>
+      <div class="panel" id="pwReqPanel" hidden><div class="panel-head"><h3>Permintaan lupa password</h3><p>Atur ulang password akun yang sama, sehingga riwayat dan data pengguna tetap utuh. Admin memberi password sementara; pengguna wajib membuat password baru saat masuk. Akun Admin, Admin Ratu, dan Super Admin hanya bisa diatur ulang oleh Super Admin.</p></div><div id="pwReqList"></div></div>
+      <div class="panel"><div class="panel-head"><h3>Daftar pengguna</h3><p>Setujui pendaftaran dengan mengubah status menjadi Aktif, pilih akses (seluruh Region atau satu area) dan peran, lalu klik Simpan. <b>Pengguna TBR</b> melihat data TBR; <b>Admin TBR</b> juga mengupload data TBR dan memproses Pengajuan Payment Link. <b>Pengguna ATF</b> melihat data Akuisisi New CIF; <b>Admin ATF</b> juga mengupload data tersebut. <b>Admin Ratu</b> dan <b>Super Admin</b> membuka semua fitur. <b>Outbranch</b> membuka Pengajuan Payment Link dan Pencarian merchant.</p></div><div id="usList"></div></div>
     </section>
 
     <!-- WPR -->
@@ -616,10 +616,10 @@
   <div id="mDlgBody"></div>
 </dialog>
 <script src="assets/config.js"></script>
-<script src="assets/charts.js?v=20261231l"></script>
-<script src="assets/app.js?v=20261231l"></script>
-<script src="assets/motion.js?v=20261231l"></script>
-<script src="assets/pengajuan.js?v=20261231l"></script>
-<script src="assets/pwa.js?v=20261231l"></script>
+<script src="assets/charts.js?v=20261231m"></script>
+<script src="assets/app.js?v=20261231m"></script>
+<script src="assets/motion.js?v=20261231m"></script>
+<script src="assets/pengajuan.js?v=20261231m"></script>
+<script src="assets/pwa.js?v=20261231m"></script>
 </body>
 </html>

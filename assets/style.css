@@ -2303,3 +2303,12 @@ html[data-theme=dark] .ovm-k b,html[data-theme=dark] .ovm-dh h4,html[data-theme=
 .ovm-pt:hover{transform:scale(1.15)}
 .ovm-pt.on{transform:scale(1.35)}.ovm-pt.on .ovm-tag{box-shadow:0 0 0 1.5px #1556a8,0 2px 5px rgba(11,47,105,.45)}.ovm-pt.on .ovm-dot{background:#f5b800;border-color:#fff}
 @media (max-width:900px){.ovm-map{height:420px!important}.ovm-detail{grid-template-columns:1fr;grid-template-areas:"h" "k" "c" "o" "p"}}
+
+/* ==== Peta Overview: logo lebih besar, panel rincian selalu tampil (v20261231r) ==== */
+.ovm-tag{padding:3px 5px 2px;border-radius:5px;box-shadow:0 1px 4px rgba(11,47,105,.45)}
+.ovm-stem{width:2px;height:6px}
+.ovm-dot{width:10px;height:10px;border-width:2px}
+.ovm-pt{transform-origin:50% calc(100% - 5px)}
+.ovm-pt.on{transform:scale(1.2)}
+.ovm-detail > .ovm-empty{grid-column:1 / -1;padding:18px 0;flex-direction:row;gap:16px}
+@media (max-width:900px){.ovm-detail > .ovm-empty{flex-direction:column}}

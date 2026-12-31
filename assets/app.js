@@ -1404,7 +1404,7 @@ function ovmPins(){                               // pin terbaru per merchant, m
 function ovmSize(){ const z = OVM.map ? OVM.map.getZoom() : 10; return z >= 16 ? "l" : z >= 13 ? "m" : "s"; }   // ukuran logo ikut zoom
 function ovmIcon(on, sz = ovmSize()){                // titik tepat di koordinat + label logo Mandiri kecil di atasnya
   const k = (on ? "on" : "off") + sz; if (OVM.icon[k]) return OVM.icon[k];
-  const w = {s:18, m:24, l:30}[sz], ih = Math.round(w * .3), cw = w + 8, h = ih + 4 + 5 + 9;
+  const w = {s:32, m:40, l:50}[sz], ih = Math.round(w * .3), cw = w + 10, h = ih + 5 + 6 + 10;
   return OVM.icon[k] = window.L.divIcon({className:"ovm-mk", iconSize:[cw, h], iconAnchor:[cw / 2, h - 4], tooltipAnchor:[0, -(h - 4)],
     html:`<div class="ovm-pt${on ? " on" : ""}"><span class="ovm-tag"><img src="assets/mandiri-logo.png" alt="" style="width:${w}px;height:${ih}px"></span><i class="ovm-stem"></i><i class="ovm-dot"></i></div>`});
 }
@@ -1436,7 +1436,8 @@ async function renderOvMap(){
   setTimeout(() => OVM.map.invalidateSize(), 0);
   ovmMarkers(pins, true);
   const sel = pins.find(r => r.mkey === OVM.sel);
-  if (sel){ $("ovMapDetail").hidden = false; ovmDetail(sel); } else { OVM.sel = null; $("ovMapDetail").hidden = true; $("ovMapDetail").innerHTML = ""; }
+  $("ovMapDetail").hidden = false;
+  if (sel) ovmDetail(sel); else { OVM.sel = null; $("ovMapDetail").innerHTML = `<div class="ovm-empty"><img src="assets/mandiri-logo.png" alt="" style="width:84px;height:25px"><p>${pins.length ? "Klik titik logo Mandiri di peta untuk melihat rincian performance merchant di sini." : "Belum ada merchant yang dipin."}</p></div>`; }
 }
 function ovmMarkers(pins, fit){
   const L = window.L; if (!L || !OVM.map) return;

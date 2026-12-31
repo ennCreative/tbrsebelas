@@ -807,26 +807,29 @@ function lvTrend(f, kelas){
         <td class="lv-rg"><span class="lv-trk"><i style="left:${((p.v - mn) / rng * 100).toFixed(1)}%"></i></span></td></tr>`; }).join("")}
   </tbody></table></div>`;
 }
-function lvLine(el, P, hi, lo){                 // grafik garis: label nilai di tiap titik, tertinggi hijau, terendah merah
-  const W = 960, H = 260, L = 34, R = 18, T = 26, B = 30, n = P.length, V = P.map(p => p.v);
+function lvLine(el, P, hi, lo, resized){        // grafik garis: label nilai di tiap titik, tertinggi hijau, terendah merah
+  el._lv = [P, hi, lo];                          // ukuran SVG = lebar layar asli, jadi huruf tidak ikut membesar/terpotong
+  if (!el._lvRO && window.ResizeObserver){ let w0 = el.clientWidth, tm; el._lvRO = new ResizeObserver(() => { clearTimeout(tm); tm = setTimeout(() => { const w = el.clientWidth; if (w && Math.abs(w - w0) > 24 && el._lv){ w0 = w; lvLine(el, ...el._lv, true); } }, 180); }); el._lvRO.observe(el); }
+  const W = Math.max(340, Math.round(el.clientWidth || 960)), H = W < 640 ? 250 : 290, L = 46, R = 22, T = 34, B = 30, n = P.length, V = P.map(p => p.v);
   const mx = Math.max(...V, 1), mn = Math.min(...V);
   let lo0 = 0, hi0 = mx;
   if (LV.scale === "fokus"){ const pad = Math.max(1, (mx - mn) * .25); lo0 = Math.max(0, Math.floor(mn - pad)); hi0 = mx + pad; }
   const nice = v => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, v)))); return Math.ceil(v / p * 2) / 2 * p; };
   const step = nice((hi0 - lo0) / 4) || 1; lo0 = Math.floor(lo0 / step) * step; hi0 = Math.max(lo0 + step, Math.ceil(hi0 / step) * step);
-  const x = i => L + (n === 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1)), yv = v => T + (1 - (v - lo0) / (hi0 - lo0)) * (H - T - B);
+  const PX = 20, x = i => L + PX + (n === 1 ? (W - L - R - 2 * PX) / 2 : i * (W - L - R - 2 * PX) / (n - 1)), yv = v => T + (1 - (v - lo0) / (hi0 - lo0)) * (H - T - B);
   const ticks = []; for (let v = lo0; v <= hi0 + 1e-9; v += step) ticks.push(v);
   const pts = V.map((v, i) => [x(i), yv(v)]);
   const path = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join("");
   const every = n <= 14 ? 1 : n <= 20 ? 2 : 3, showV = i => n <= 16 || i === hi || i === lo || i === n - 1 || i % every === 0;
   const xl = i => n <= 14 || i % (n > 24 ? 3 : 2) === 0 || i === n - 1;
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tren akuisisi: ${P.map(p => `${p.l} ${p.v}`).join(", ")}">
+  const lw = t => Math.max(26, String(t).length * 7 + 12);   // lebar kotak label mengikuti panjang angka
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="${resized ? "" : "lv-anim"}" role="img" aria-label="Tren akuisisi: ${P.map(p => `${p.l} ${p.v}`).join(", ")}">
     <defs><linearGradient id="lvGr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="lv-g1"/><stop offset="1" class="lv-g2"/></linearGradient></defs>
     ${ticks.map(v => `<line x1="${L}" x2="${W-R}" y1="${yv(v).toFixed(1)}" y2="${yv(v).toFixed(1)}" class="lv-gl"/><text x="${L-6}" y="${(yv(v)+3.5).toFixed(1)}" text-anchor="end" class="lv-yt">${fN(Math.round(v))}</text>`).join("")}
     <path d="${path} L${pts[n-1][0].toFixed(1)},${H-B} L${pts[0][0].toFixed(1)},${H-B} Z" fill="url(#lvGr)" class="lv-area"/>
     <path d="${path}" class="lv-ln" pathLength="1"/>
     ${pts.map(([px, py], i) => `<g class="lv-pt${i === hi ? " hi" : i === lo ? " lo" : ""}" style="animation-delay:${Math.round(300 + i * 1100 / Math.max(1, n - 1))}ms"><title>${esc(P[i].l)}: ${fN(V[i])} merchant${P[i].t ? ` (target ${fN(Math.round(P[i].t))})` : ""}</title><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${i === hi || i === lo ? 4.5 : 3}"/>
-      ${showV(i) ? `<rect x="${(px - 15).toFixed(1)}" y="${(py - 21).toFixed(1)}" width="30" height="14" rx="3"/><text x="${px.toFixed(1)}" y="${(py - 11).toFixed(1)}" text-anchor="middle">${fN(V[i])}</text>` : ""}</g>`).join("")}
+      ${showV(i) ? `<rect x="${(Math.min(W - 2 - lw(fN(V[i])), Math.max(2, px - lw(fN(V[i])) / 2))).toFixed(1)}" y="${(py - 25).toFixed(1)}" width="${lw(fN(V[i]))}" height="18" rx="4"/><text x="${(Math.min(W - 2 - lw(fN(V[i])), Math.max(2, px - lw(fN(V[i])) / 2)) + lw(fN(V[i])) / 2).toFixed(1)}" y="${(py - 12).toFixed(1)}" text-anchor="middle">${fN(V[i])}</text>` : ""}</g>`).join("")}
     ${pts.map(([px], i) => xl(i) ? `<text x="${px.toFixed(1)}" y="${H - 9}" text-anchor="${n > 1 && i === 0 ? "start" : n > 1 && i === n-1 ? "end" : "middle"}" class="lv-xt${i === n-1 ? " on" : ""}">${esc(P[i].ls)}</text>` : "").join("")}
   </svg>`;
 }

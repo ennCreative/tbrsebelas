@@ -1943,11 +1943,11 @@ body:not(.ob-mode) .kpi .val{font-size:clamp(17px,1.3vw,20px)}
 .lv-d{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:0}.lv-d.hi{background:#1f9d57}.lv-d.lo{background:#d23a22}
 .lv-chart svg{width:100%;height:auto;display:block;overflow:visible}
 .lv-gl{stroke:#e8edf3;stroke-dasharray:3 4}
-.lv-yt,.lv-xt{font-size:10.5px;fill:#7a8899;font-family:inherit}.lv-xt.on{fill:var(--ink);font-weight:700}
+.lv-yt,.lv-xt{font-size:11.5px;fill:#7a8899;font-family:inherit}.lv-xt.on{fill:var(--ink);font-weight:700}
 .lv-g1{stop-color:#1d4f86;stop-opacity:.13}.lv-g2{stop-color:#1d4f86;stop-opacity:0}
 .lv-ln{fill:none;stroke:#123f73;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
 .lv-pt circle{fill:#123f73;stroke:#fff;stroke-width:1.5}
-.lv-pt rect{fill:#123f73}.lv-pt text{fill:#fff;font-size:10px;font-weight:700;font-family:inherit}
+.lv-pt rect{fill:#123f73}.lv-pt text{fill:#fff;font-size:11px;font-weight:700;font-family:inherit;font-variant-numeric:tabular-nums}
 .lv-pt.hi circle,.lv-pt.hi rect{fill:#1f9d57}.lv-pt.lo circle,.lv-pt.lo rect{fill:#d23a22}
 .lv-tbl{margin-top:10px}
 .lv-tbl summary{cursor:pointer;font-size:12.5px;font-weight:800;color:var(--ink);padding:6px 0;list-style:none;display:flex;align-items:center;gap:6px}
@@ -2124,13 +2124,31 @@ body:not(.ob-mode) .main .empty-q{background:#f6f9fd;border-color:#cfdcec}
   .pie-legend li{animation:mvRise .5s ease-out both}
   .pie-legend li:nth-child(2){animation-delay:.1s}.pie-legend li:nth-child(3){animation-delay:.2s}.pie-legend li:nth-child(4){animation-delay:.3s}.pie-legend li:nth-child(n+5){animation-delay:.4s}
   /* Livin' Merchant: tren akuisisi */
-  .lv-ln{stroke-dasharray:1 1;stroke-dashoffset:1;animation:mvDraw 1.5s cubic-bezier(.45,.05,.3,1) .15s forwards}
-  .lv-area{animation:mvFade 1.2s ease-out .5s both}
-  .lv-pt{transform-box:fill-box;transform-origin:50% 100%;animation:mvPop .55s cubic-bezier(.3,1.4,.5,1) both}
+  .lv-anim .lv-ln{stroke-dasharray:1 1;stroke-dashoffset:1;animation:mvDraw 1.5s cubic-bezier(.45,.05,.3,1) .15s forwards}
+  .lv-anim .lv-area{animation:mvFade 1.2s ease-out .5s both}
+  .lv-anim .lv-pt{transform-box:fill-box;transform-origin:50% 100%;animation:mvPop .55s cubic-bezier(.3,1.4,.5,1) both}
   /* WPR: performance per minggu */
   .wc-svg > svg{animation:mvWipe 1.4s cubic-bezier(.45,.05,.3,1) both}
   .wc-pt,.wc-vl,.wc-xl{animation:mvFade .6s ease-out .9s both}
   /* progress bar di kartu & tabel */
   .bar > i,.pf-bar i,.dp-bar i,.lv-bar i,.obx-bar i{transform-origin:0 50%;animation:mvGrowX 1.1s cubic-bezier(.22,.9,.3,1) .15s both}
   .lv-bar em{animation:mvFade .6s ease-out .7s both}
+}
+
+/* ==== Tombol tanpa garis tepi: hanya bayangan timbul + respons saat diklik (v20261231h) ==== */
+body:not(.ob-mode) :is(.btn-sm,.head-btn,.kc-dl,.tbl-tools .btn,.pager button,.lv-pill,.seg-tabs button,.asof-btn),
+body:not(.ob-mode) :is(.btn-sm.pri,.head-btn:not(.back),.seg-tabs button.on),
+body:not(.ob-mode) .asof .asof-btn.ok{border:0!important;border-color:transparent!important}
+body:not(.ob-mode) :is(.seg,.area-pills){border:0!important;box-shadow:inset 0 2px 4px rgba(21,86,168,.16),inset 0 -1px 0 rgba(255,255,255,.8)}
+body:not(.ob-mode) :is(.btn-sm,.head-btn,.kc-dl,.tbl-tools .btn,.pager button,.lv-pill,.seg button,.area-pills button,.seg-tabs button,.asof-btn):focus-visible{outline:0;box-shadow:0 0 0 3px rgba(58,142,240,.35),0 4px 10px -4px rgba(21,86,168,.45)}
+body:not(.ob-mode) .main select{border:0!important;box-shadow:0 1px 0 #fff inset,0 2px 0 -1px #cfdff2,0 4px 10px -4px rgba(21,86,168,.4)!important;transition:box-shadow .18s,transform .14s}
+body:not(.ob-mode) .main select:hover{box-shadow:0 1px 0 #fff inset,0 3px 0 -1px #c2d6ee,0 7px 14px -6px rgba(21,86,168,.5)!important}
+body:not(.ob-mode) .main select:focus,body:not(.ob-mode) .main select:focus-visible{outline:0;box-shadow:0 0 0 3px rgba(58,142,240,.3),0 4px 10px -4px rgba(21,86,168,.45)!important}
+html[data-theme=dark] body:not(.ob-mode) .main select{box-shadow:0 2px 0 -1px #0b1724,0 4px 10px -4px rgba(0,0,0,.6)!important}
+/* respons klik: tombol mengecil sebentar lalu memantul, ditambah riak cahaya */
+@keyframes mvPress{0%{transform:scale(1)}35%{transform:scale(.93)}70%{transform:scale(1.03)}100%{transform:scale(1)}}
+@keyframes mvRipple{from{transform:translate(-50%,-50%) scale(0);opacity:.45}to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+@media (prefers-reduced-motion:no-preference){
+  .mv-press{animation:mvPress .38s cubic-bezier(.3,1.5,.5,1)}
+  .mv-ripple{position:absolute;border-radius:50%;pointer-events:none;background:currentColor;animation:mvRipple .6s ease-out forwards;z-index:0}
 }

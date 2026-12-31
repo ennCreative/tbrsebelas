@@ -66,6 +66,24 @@ const mo = new MutationObserver(recs => {
   }
   if (q.size && !raf) raf = requestAnimationFrame(flush);
 });
+/* respons klik untuk semua tombol: memantul + riak cahaya dari titik sentuh */
+const PRESS = "button,.btn,[role=button],a.btn-sm,.lv-pill,summary";
+document.addEventListener("pointerdown", e => {
+  if (calm() || e.button > 0) return;
+  const b = e.target.closest && e.target.closest(PRESS); if (!b || b.disabled || b.closest(".wc-hit,.mc-tip")) return;
+  b.classList.remove("mv-press"); void b.offsetWidth; b.classList.add("mv-press");
+  b.addEventListener("animationend", function f(ev){ if (ev.target === b && ev.animationName === "mvPress"){ b.classList.remove("mv-press"); b.removeEventListener("animationend", f); } });
+  const cs = getComputedStyle(b), r = b.getBoundingClientRect();
+  if (r.width < 24 || r.height < 18 || cs.display === "inline") return;
+  const restore = [];
+  if (cs.position === "static"){ b.style.position = "relative"; restore.push("position"); }
+  if (cs.overflow === "visible"){ b.style.overflow = "hidden"; restore.push("overflow"); }
+  const d = Math.hypot(r.width, r.height) * 2, s = document.createElement("span");
+  s.className = "mv-ripple"; s.setAttribute("aria-hidden", "true");
+  s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left}px;top:${e.clientY - r.top}px`;
+  b.appendChild(s);
+  setTimeout(() => { s.remove(); restore.forEach(k => b.style[k] = ""); }, 620);
+}, {passive:true});
 function start(){ mo.observe(document.body, {childList:true, subtree:true, characterData:true}); if (!calm()) scan(document.body); }
 document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", start) : start();
 })();

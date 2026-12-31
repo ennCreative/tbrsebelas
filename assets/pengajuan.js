@@ -930,7 +930,7 @@ const TILES = () => [
   {go:"kelola", ic:"store", l:"Kelolaan", c:"t-teal"},
   {go:"drop", ic:"drop", l:"SV Drop", c:"t-red"},
   {go:"cari", ic:"search", l:"Cari merchant", c:"t-gray"},
-  {go:"mapp", ic:"file", l:"Merchant App", c:"t-gray"}].filter(Boolean);
+  {go:"mapp", ic:"file", l:"Stagging EDC", c:"t-gray"}].filter(Boolean);
 function wireGo(el){
   el.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
     const g = b.dataset.go;
@@ -2533,19 +2533,19 @@ function mStepper(r){
   return `<div class="ob-steps ma-steps${g === "balik" || g === "tolak" ? " back" : ""}" role="img" aria-label="Tahap ${pos} dari ${MAPP_STEP.length}">${MAPP_STEP.map((_, k) => { const i = k + 1; return `<i class="${i < pos || (c >= 70 && g !== "tolak") ? "ok" : i === pos ? "now" : ""}"></i>`; }).join("")}</div>`;
 }
 async function drawMapp(el){
-  if (!MAPP.rows) el.innerHTML = obHead("Merchant Application", "") + `<div class="ob-load"><div class="spin"></div></div>`;
+  if (!MAPP.rows) el.innerHTML = obHead("Stagging EDC", "") + `<div class="ob-load"><div class="spin"></div></div>`;
   try { await loadMapp(false); }
-  catch(e){ el.innerHTML = obHead("Merchant Application", "") + `<div class="ob-card"><p class="note bad">${/merchant_app|42P01|PGRST205|does not exist/.test(e.message + (e.code || "")) ? "Data Merchant Application belum tersedia." : "Gagal memuat: " + esc(e.message)}</p><button class="ob-btn" id="maRetry">Coba lagi</button></div>`; $("maRetry").onclick = () => { MAPP.rows = null; drawMapp(el); }; return; }
+  catch(e){ el.innerHTML = obHead("Stagging EDC", "") + `<div class="ob-card"><p class="note bad">${/merchant_app|42P01|PGRST205|does not exist/.test(e.message + (e.code || "")) ? "Data Merchant Application belum tersedia." : "Gagal memuat: " + esc(e.message)}</p><button class="ob-btn" id="maRetry">Coba lagi</button></div>`; $("maRetry").onclick = () => { MAPP.rows = null; drawMapp(el); }; return; }
   const R = MAPP.rows;
   if (OB.view === "mappd") { const r = R.find(x => String(x.seq) === String(OB.mseq)); if (r) return drawMappDetail(el, r); OB.view = "mapp"; }
   const up = R.reduce((m, r) => r.uploaded_at > m ? r.uploaded_at : m, "");
   if (!MAPP_F[OB.mf]) OB.mf = "semua"; OB.mn = OB.mn || MAPP_PER;
   const n = k => R.filter(MAPP_F[k][1]).length;
-  el.innerHTML = obHead("Merchant Application", R.length ? `${R.length} aplikasi, data per ${esc(tglJam(up))} WITA` : "") + (R.length ? `
+  el.innerHTML = obHead("Stagging EDC", R.length ? `${R.length} aplikasi, data per ${esc(tglJam(up))} WITA` : "") + (R.length ? `
     <div class="ob-sum ma-sum">${["proses","balik","setuju","tolak"].map(k => `<button data-mf="${k}" class="${OB.mf === k ? "sel " : ""}${k === "balik" && n(k) ? "warn" : k === "setuju" ? "good" : k === "tolak" && n(k) ? "bad" : ""}"><b>${n(k)}</b><span>${esc(MAPP_F[k][0])}</span></button>`).join("")}</div>
     <div class="km-tools"><input id="maQ" type="search" placeholder="Cari nama merchant, No. aplikasi, MID, atau SR" value="${esc(OB.mq || "")}" aria-label="Cari aplikasi"></div>
     <div class="ob-chips" role="tablist" aria-label="Saring aplikasi">${Object.entries(MAPP_F).map(([k, [l]]) => `<button role="tab" aria-selected="${OB.mf === k}" class="${OB.mf === k ? "on" : ""}" data-mf="${k}">${esc(l)}<span>${n(k)}</span></button>`).join("")}</div>
-    <div id="maList"></div>` : `<div class="ob-empty"><p>Belum ada data Merchant Application. Admin akan mengupload datanya.</p></div>`);
+    <div id="maList"></div>` : `<div class="ob-empty"><p>Belum ada data Stagging EDC. Admin akan mengupload datanya.</p></div>`);
   if (!R.length) return;
   const list = () => {
     const q = (OB.mq || "").trim().toLowerCase();

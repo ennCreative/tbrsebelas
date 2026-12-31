@@ -2238,3 +2238,7 @@ html:not([data-theme]) .ob-nav button:hover{color:#fff;background:rgba(255,255,2
 html:not([data-theme]) .ob-nav button.on{color:#fff;background:rgba(255,255,255,.17)}
 html:not([data-theme]) .ob-nav button.on svg{stroke:#fff}
 html:not([data-theme]) .ob-nav button .badge,html:not([data-theme]) .ob-nav button b{box-shadow:0 0 0 2px #1653b0}
+
+/* ==== Outbranch & BM: header (hero) biru seperti menu samping Dashboard TBR (v20261231n) ==== */
+html:not([data-theme]) .obx-hero{background:radial-gradient(circle at 108% -18%,rgba(255,255,255,.14) 0 120px,transparent 121px),linear-gradient(160deg,#2369d2 0%,#1653b0 42%,#0f3f8a 78%,#0b2f69 100%);box-shadow:0 14px 28px -16px rgba(11,47,105,.7)}
+html:not([data-theme]) .obx-hero::after{border-color:rgba(255,255,255,.1)}

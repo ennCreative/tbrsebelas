@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>(function(){try{var m=localStorage.getItem("tbr-tema");if(m==="white"||m==="dark")document.documentElement.dataset.theme=m}catch(e){}})()</script>
-<link rel="stylesheet" href="assets/style.css?v=20261231k">
-<link rel="stylesheet" href="assets/tema.css?v=20261231k">
+<link rel="stylesheet" href="assets/style.css?v=20261231l">
+<link rel="stylesheet" href="assets/tema.css?v=20261231l">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 </head>
@@ -138,24 +138,36 @@
       <symbol id="ni-log" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     </svg>
     <nav id="tabs" class="side-nav" aria-label="Menu dashboard">
-      <p class="nav-sec">Kerja admin</p>
-      <button data-tab="meja" id="navMeja" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-meja"/></svg><span class="nl">Meja Kerja</span></button>
-      <button data-tab="pengajuan" id="navPj" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-pj"/></svg><span class="nl">Pengajuan</span> <b class="badge" id="pjBadge" hidden></b></button>
-      <button data-tab="aktob" id="navAktOb" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-aktob"/></svg><span class="nl">Aktivitas Outbranch</span></button>
-      <button data-tab="proyusak" id="navProyUsak" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-usak"/></svg><span class="nl">Proyeksi USAK</span></button>
-      <button data-tab="qrisadd" id="navQrisAdd" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-qris"/></svg><span class="nl">Add QRIS</span></button>
-      <p class="nav-sec">Data produk</p>
-      <button data-tab="ringkasan" class="active"><svg class="ni" aria-hidden="true"><use href="#ni-overview"/></svg><span class="nl">Overview</span></button>
-      <button data-tab="edc" id="navEdc"><svg class="ni" aria-hidden="true"><use href="#ni-edc"/></svg><span class="nl">EDC Merchant</span><small class="nav-wk" id="navEdcWk"></small></button>
-      <button data-tab="lvm"><svg class="ni" aria-hidden="true"><use href="#ni-lvm"/></svg><span class="nl">Livin' Merchant</span></button>
-      <button data-tab="atm"><svg class="ni" aria-hidden="true"><use href="#ni-atm"/></svg><span class="nl">ATM &amp; CRM</span></button>
-      <button data-tab="cabang"><svg class="ni" aria-hidden="true"><use href="#ni-cabang"/></svg><span class="nl">Scorecard Cabang</span></button>
-      <button data-tab="merchant"><svg class="ni" aria-hidden="true"><use href="#ni-cari"/></svg><span class="nl">Pencarian Merchant</span></button>
-      <p class="nav-sec">Akuisisi &amp; dana</p>
-      <button data-tab="cif" id="navCif" hidden><svg class="ni" aria-hidden="true"><use href="#ni-cif"/></svg><span class="nl">New CIF 3P + I</span></button>
-      <button data-tab="kopra" id="navKopra" hidden><svg class="ni" aria-hidden="true"><use href="#ni-kopra"/></svg><span class="nl">USAK Kopra</span></button>
-      <button data-tab="giro" id="navGiro" hidden><svg class="ni" aria-hidden="true"><use href="#ni-giro"/></svg><span class="nl">Giro New CIF</span></button>
-      <button data-tab="wpr" id="navWpr" hidden><svg class="ni" aria-hidden="true"><use href="#ni-wpr"/></svg><span class="nl">WPR</span><small class="nav-wk" id="navWprWk"></small></button>
+      <div class="nav-group nav-sec-grp" id="grpAdmin">
+        <button type="button" class="nav-grp-btn nav-sec-btn" aria-expanded="false" aria-controls="grpAdminSub"><span class="nl">Kerja admin</span><span class="chev" aria-hidden="true"></span></button>
+        <div class="nav-sub" id="grpAdminSub">
+          <button data-tab="meja" id="navMeja" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-meja"/></svg><span class="nl">Meja Kerja</span></button>
+          <button data-tab="pengajuan" id="navPj" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-pj"/></svg><span class="nl">Pengajuan</span> <b class="badge" id="pjBadge" hidden></b></button>
+          <button data-tab="aktob" id="navAktOb" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-aktob"/></svg><span class="nl">Aktivitas Outbranch</span></button>
+          <button data-tab="proyusak" id="navProyUsak" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-usak"/></svg><span class="nl">Proyeksi USAK</span></button>
+          <button data-tab="qrisadd" id="navQrisAdd" class="nav-meja" hidden><svg class="ni" aria-hidden="true"><use href="#ni-qris"/></svg><span class="nl">Add QRIS</span></button>
+        </div>
+      </div>
+      <div class="nav-group nav-sec-grp" id="grpProduk">
+        <button type="button" class="nav-grp-btn nav-sec-btn" aria-expanded="false" aria-controls="grpProdukSub"><span class="nl">Data produk</span><span class="chev" aria-hidden="true"></span></button>
+        <div class="nav-sub" id="grpProdukSub">
+          <button data-tab="ringkasan" class="active"><svg class="ni" aria-hidden="true"><use href="#ni-overview"/></svg><span class="nl">Overview</span></button>
+          <button data-tab="edc" id="navEdc"><svg class="ni" aria-hidden="true"><use href="#ni-edc"/></svg><span class="nl">EDC Merchant</span><small class="nav-wk" id="navEdcWk"></small></button>
+          <button data-tab="lvm"><svg class="ni" aria-hidden="true"><use href="#ni-lvm"/></svg><span class="nl">Livin' Merchant</span></button>
+          <button data-tab="atm"><svg class="ni" aria-hidden="true"><use href="#ni-atm"/></svg><span class="nl">ATM &amp; CRM</span></button>
+          <button data-tab="cabang"><svg class="ni" aria-hidden="true"><use href="#ni-cabang"/></svg><span class="nl">Scorecard Cabang</span></button>
+          <button data-tab="merchant"><svg class="ni" aria-hidden="true"><use href="#ni-cari"/></svg><span class="nl">Pencarian Merchant</span></button>
+        </div>
+      </div>
+      <div class="nav-group nav-sec-grp" id="grpDana">
+        <button type="button" class="nav-grp-btn nav-sec-btn" aria-expanded="false" aria-controls="grpDanaSub"><span class="nl">Akuisisi &amp; dana</span><span class="chev" aria-hidden="true"></span></button>
+        <div class="nav-sub" id="grpDanaSub">
+          <button data-tab="cif" id="navCif" hidden><svg class="ni" aria-hidden="true"><use href="#ni-cif"/></svg><span class="nl">New CIF 3P + I</span></button>
+          <button data-tab="kopra" id="navKopra" hidden><svg class="ni" aria-hidden="true"><use href="#ni-kopra"/></svg><span class="nl">USAK Kopra</span></button>
+          <button data-tab="giro" id="navGiro" hidden><svg class="ni" aria-hidden="true"><use href="#ni-giro"/></svg><span class="nl">Giro New CIF</span></button>
+          <button data-tab="wpr" id="navWpr" hidden><svg class="ni" aria-hidden="true"><use href="#ni-wpr"/></svg><span class="nl">WPR</span><small class="nav-wk" id="navWprWk"></small></button>
+        </div>
+      </div>
       <div class="nav-group open" id="navWeekly">
         <button type="button" class="nav-grp-btn" id="navWeeklyBtn" aria-expanded="true" aria-controls="navWeeklySub"><svg class="ni" aria-hidden="true"><use href="#ni-weekly"/></svg><span class="nl">Weekly Report</span><span class="chev" aria-hidden="true"></span></button>
         <div class="nav-sub" id="navWeeklySub">
@@ -604,10 +616,10 @@
   <div id="mDlgBody"></div>
 </dialog>
 <script src="assets/config.js"></script>
-<script src="assets/charts.js?v=20261231k"></script>
-<script src="assets/app.js?v=20261231k"></script>
-<script src="assets/motion.js?v=20261231k"></script>
-<script src="assets/pengajuan.js?v=20261231k"></script>
-<script src="assets/pwa.js?v=20261231k"></script>
+<script src="assets/charts.js?v=20261231l"></script>
+<script src="assets/app.js?v=20261231l"></script>
+<script src="assets/motion.js?v=20261231l"></script>
+<script src="assets/pengajuan.js?v=20261231l"></script>
+<script src="assets/pwa.js?v=20261231l"></script>
 </body>
 </html>

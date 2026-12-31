@@ -589,9 +589,11 @@ function renderEdcLob(){
   for (const r of E.lob) if (inArea(r[0]) && (!a || r[0]===a) && (!c || r[1]===c)) {
     const o = lobs[r[2]] || (lobs[r[2]] = {l:r[2], m:0, sv:0, svp:0, md:0}); o.m+=r[3]; o.sv+=r[4]; o.svp+=r[5]; o.md+=r[6]; }
   const totSv = sum(Object.values(lobs), o=>o.sv), mcc = E.lobsrc && E.lobsrc !== "LOB";
-  $("lobSrcP").textContent = mcc ? `Dikelompokkan menurut LOB MCC (kolom ${E.lobsrc === "LOB3" ? "Z, LOB3" : E.lobsrc} di sheet MASTER).` : "Dikelompokkan menurut kolom LOB. Upload ulang file Master agar memakai LOB MCC (kolom Z).";
+  const urb = E.lobg && /urban/i.test(E.lobg);
+  $("lobSrcP").textContent = urb ? "Dikelompokkan menurut LOB 5 Focus Urban Lifestyle (kolom LOB (5 FOCUS URBAN LIFESTYLE) di sheet MASTER)."
+    : mcc ? `Dikelompokkan menurut LOB MCC (kolom ${E.lobsrc === "LOB3" ? "Z, LOB3" : E.lobsrc} di sheet MASTER). Daftar LOB 5 Focus Urban Lifestyle tampil setelah data diolah ulang.` : "Dikelompokkan menurut kolom LOB.";
   table($("tEdcLob"), {csv:"lob_edc", sort:"sv", page:20, full:true, rows:Object.values(lobs).filter(o=>o.sv||o.m), cols:[
-    {k:"l",l:mcc ? "LOB MCC" : "LOB"}, {k:"m",l:"Merchant",num:1,f:fN}, {k:"svp",l:`SV ${E.year-1}`,num:1,f:fC}, {k:"sv",l:`SV ${E.year}`,num:1,f:fC},
+    {k:"l",l:urb ? "LOB (5 Focus Urban Lifestyle)" : mcc ? "LOB MCC" : "LOB"}, {k:"m",l:"Merchant",num:1,f:fN}, {k:"svp",l:`SV ${E.year-1}`,num:1,f:fC}, {k:"sv",l:`SV ${E.year}`,num:1,f:fC},
     {k:"g",l:"Growth",num:1,v:o=>gr(o.sv,o.svp),h:(o,v)=>v==null?"–":`<span class="${v>=0?"up":"down"}">${fP(v)}</span>`},
     {k:"sh",l:"Share",num:1,v:o=>totSv?o.sv/totSv:0,f:fP}, {k:"md",l:"MDFG",num:1,f:fC}],
     foot: r => ["Total", fN(sum(r,o=>o.m)), fC(sum(r,o=>o.svp)), fC(sum(r,o=>o.sv)), (g=>g==null?"–":`<span class="${g>=0?"up":"down"}">${fP(g)}</span>`)(gr(sum(r,o=>o.sv),sum(r,o=>o.svp))), "", fC(sum(r,o=>o.md))]});

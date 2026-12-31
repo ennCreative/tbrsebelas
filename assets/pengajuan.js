@@ -973,6 +973,27 @@ function drawHome(el){
   wireGo(el); pwaWire(); obPrefetch();
 }
 
+// ---- proyeksi USAK: Outbranch mengisi jumlah transaksi yang sudah diusahakan untuk merchant belum USAK
+const PROY = {rows:null, map:new Map(), kc:"", per:"", at:0};
+async function loadProy(kc, per, force){
+  if (!force && PROY.rows && PROY.kc === kc && PROY.per === per && Date.now() - PROY.at < 120000) return PROY.rows;
+  PROY.rows = await sb(`/rest/v1/usak_proyeksi?select=id,mkey,mid,trx_usaha,fqm_saat_isi,catatan,created_by_nama,updated_at&kode_cabang=eq.${encodeURIComponent(kc)}&periode=eq.${per}&limit=5000`) || [];
+  PROY.map = new Map(PROY.rows.map(r => [r.mkey, r])); PROY.kc = kc; PROY.per = per; PROY.at = Date.now(); return PROY.rows;
+}
+const proyOf = x => PROY.map.get(mkeyOf(x)) || null;
+const proyHit = (x, r) => { const eff = r ? Math.max(x.fqm, r.fqm_saat_isi + r.trx_usaha) : x.fqm; return {eff, sisa:Math.max(0, 20 - eff), ok:eff >= 20}; };
+function proyBox(x){                             // kotak proyeksi di kartu UREG (hanya merchant belum USAK)
+  const r = proyOf(x), p = proyHit(x, r), canEdit = T.user().role === "outbranch", gap = 20 - x.fqm;
+  const info = r
+    ? `<p class="obx-pr-st ${p.ok ? "ok" : ""}">${ic(p.ok ? "check" : "clock")}<span>${p.ok ? `<b>Proyeksi USAK</b>, ${fNum(p.eff)} dari 20 transaksi` : `<b>Proyeksi ${fNum(p.eff)} / 20</b>, masih kurang ${fNum(p.sisa)} transaksi`}</span></p>
+       <p class="obx-pr-by">Diusahakan <b>+${fNum(r.trx_usaha)} transaksi</b>, diisi ${esc(tglAkt(r.updated_at))}${r.created_by_nama ? ` oleh ${esc(r.created_by_nama)}` : ""}${r.catatan ? `<br>Catatan: ${esc(r.catatan)}` : ""}</p>`
+    : `<p class="obx-pr-by">Belum diisi. Gap USAK <b>${fNum(gap)} transaksi</b>.</p>`;
+  const form = canEdit ? `<div class="obx-pr-f"><label><span>Transaksi diusahakan</span><input type="number" min="1" max="999" step="1" inputmode="numeric" placeholder="contoh ${fNum(gap)}" value="${r ? r.trx_usaha : ""}" data-pin="${x.i}" aria-label="Jumlah transaksi yang sudah diusahakan untuk ${esc(x.nm)}"></label>
+      <button class="ob-sm obx-pr-save" data-psave="${x.i}">${r ? "Perbarui" : "Simpan"}</button></div>
+      <p class="obx-pr-calc" data-pcalc="${x.i}" aria-live="polite"></p>` : "";
+  return `<div class="obx-pr${r && p.ok ? " ok" : ""}"><div class="obx-pr-h">${ic("chart")}<b>Proyeksi USAK</b></div>${info}${form}</div>`;
+}
+
 // ---- halaman UREG MTD (Livin' Merchant registrasi bulan ini)
 const UREG_F = {semua:"Semua", usak:"Belum USAK", sv:"SV < Rp100 rb", qr:"Belum ada QR", visit:"Belum dikunjungi"};
 async function drawUreg(el){
@@ -984,7 +1005,11 @@ async function drawUreg(el){
   catch(e){ el.innerHTML = head + `<div class="ob-card"><p class="note bad">Gagal memuat data Livin' Merchant: ${esc(e.message)}</p><button class="ob-btn" id="uRetry">Coba lagi</button></div>`; wireBack(el); $("uRetry").onclick = () => drawUreg(el); return; }
   if (OB.view !== "ureg") return;
   const data = K.lvm(kc); if (!data) return;
-  const asof = data.asof, L = data.list.filter(x => sameMonth(x.reg, asof));
+  const asof = data.asof, L = data.list.filter(x => sameMonth(x.reg, asof)), per = asof.slice(0, 7) + "-01";
+  if (!PROY.rows || PROY.kc !== kc || PROY.per !== per){
+    try { await loadProy(kc, per); } catch(e){ console.warn(e); }
+    if (OB.view !== "ureg") return;
+  }
   const qmap = qrReady(() => { if (OB.view === "ureg") drawUreg(el); });
   const hasQr = x => !!qmap && (qmap.has(qrKey(x.mid)) || (x.mid2 && qmap.has(qrKey(x.mid2))));
   const pend = new Set((QR.rows || []).filter(r => r.status === 0 && r.mid).map(r => qrKey(r.mid)));
@@ -992,10 +1017,10 @@ async function drawUreg(el){
   const f = UREG_F[OB.uf] ? OB.uf : "semua";
   const cnt = k => k === "semua" ? L.length : L.filter(x => !st(x)[k]).length;
   const rows = (f === "semua" ? L : L.filter(x => !st(x)[f])).slice().sort((a, b) => a.fqm - b.fqm || a.nm.localeCompare(b.nm, "id"));
-  const usakN = L.filter(x => x.fqm >= 20).length;
+  const usakN = L.filter(x => x.fqm >= 20).length, proyN = usakN + L.filter(x => x.fqm < 20 && proyHit(x, proyOf(x)).ok).length;
   el.innerHTML = head + `
     <div class="obx-kpis k3"><div class="obx-k"><span class="obx-kl">${ic("ureg")}UREG ${BLN3[+asof.slice(5, 7) - 1]}</span><b>${fNum(L.length)}</b><small>posisi ${esc(tglPendek(asof))}</small></div>
-      <div class="obx-k ${L.length - usakN ? "warn" : ""}"><span class="obx-kl">${ic("check")}Sudah 20 trx</span><b>${fNum(usakN)}</b><small>${fNum(L.length - usakN)} belum</small></div>
+      <div class="obx-k ${L.length - usakN ? "warn" : ""}"><span class="obx-kl">${ic("check")}Sudah 20 trx</span><b>${fNum(usakN)}</b><small>${fNum(L.length - usakN)} belum, proyeksi ${fNum(proyN)}</small></div>
       <div class="obx-k"><span class="obx-kl">${ic("coin")}SV MTD</span><b>${fRp(L.reduce((s, x) => s + x.svm, 0))}</b><small>${fNum(L.reduce((s, x) => s + x.fqm, 0))} transaksi</small></div></div>
     <div class="ob-chips" role="tablist" aria-label="Saring UREG">${Object.entries(UREG_F).map(([k, l]) => `<button role="tab" aria-selected="${f === k}" class="${f === k ? "on" : ""}" data-uf="${k}">${esc(l)}<span>${fNum(cnt(k))}</span></button>`).join("")}</div>
     ${rows.length ? `<div class="ob-list">${rows.slice(0, OB.un || 40).map(x => uregCard(x, st(x), !!qmap, pend.has(qrKey(x.mid || x.mid2)))).join("")}</div>${rows.length > (OB.un || 40) ? `<button class="ob-btn obx-moreb" id="uMore">Tampilkan lebih banyak (${fNum(rows.length - (OB.un || 40))} lagi)</button>` : ""}`
@@ -1006,6 +1031,25 @@ async function drawUreg(el){
   if ($("uMore")) $("uMore").onclick = () => { OB.un = (OB.un || 40) + 40; drawUreg(el); };
   el.querySelectorAll("[data-qmid]").forEach(b => b.onclick = () => qrQuick(L.find(x => x.i === +b.dataset.qi), b, kc));
   el.querySelectorAll("[data-kv]").forEach(b => b.onclick = () => { const [k, m] = b.dataset.kv.split("|"); OB.kk = k; OB.kOpen = m; OB.kq = ""; OB.kf = ""; OB.kv = ""; obGo("kelola"); });
+  el.querySelectorAll("[data-pin]").forEach(inp => {
+    const x = L.find(y => y.i === +inp.dataset.pin), out = el.querySelector(`[data-pcalc="${inp.dataset.pin}"]`);
+    const calc = () => { const n = Math.round(+inp.value); inp.classList.remove("bad");
+      if (!out) return; if (!inp.value || !(n >= 1)) { out.textContent = ""; return; }
+      const eff = x.fqm + n; out.className = "obx-pr-calc" + (eff >= 20 ? " ok" : "");
+      out.textContent = eff >= 20 ? `${fNum(x.fqm)} + ${fNum(n)} = ${fNum(eff)} transaksi, merchant diproyeksikan USAK.` : `${fNum(x.fqm)} + ${fNum(n)} = ${fNum(eff)} transaksi, gap USAK tersisa ${fNum(20 - eff)}.`; };
+    inp.oninput = calc; inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); el.querySelector(`[data-psave="${inp.dataset.pin}"]`).click(); } };
+  });
+  el.querySelectorAll("[data-psave]").forEach(b => b.onclick = async () => {
+    const x = L.find(y => y.i === +b.dataset.psave), inp = el.querySelector(`[data-pin="${b.dataset.psave}"]`), n = Math.round(+inp.value);
+    if (!x || !(n >= 1 && n <= 999)) { inp.classList.add("bad"); inp.focus(); return; }
+    b.disabled = true; const old = b.textContent; b.textContent = "Menyimpan…";
+    try {
+      await sb("/rest/v1/usak_proyeksi?on_conflict=periode,mkey", {method:"POST", headers:{Prefer:"resolution=merge-duplicates,return=minimal"},
+        body:{periode:per, mkey:mkeyOf(x), mid:x.mid || x.mid2 || null, nama_merchant:String(x.nm).slice(0, 200), kode_cabang:kc, trx_usaha:n, fqm_saat_isi:x.fqm}});
+      T.logAct("aktivitas outbranch", `proyeksi USAK: ${x.nm} +${n} transaksi`.slice(0, 300));
+      await loadProy(kc, per, true); drawUreg(el);
+    } catch(e){ b.disabled = false; b.textContent = old; alert("Gagal menyimpan proyeksi: " + errMsg(e)); }
+  });
 }
 async function qrQuick(x, b, kc){               // Minta QR langsung dari daftar, tanpa membuka halaman QRIS
   if (!x || b.disabled) return;
@@ -1036,6 +1080,7 @@ function uregCard(x, s, qrKnown, qrPend){
       <div><span>Sales volume MTD</span><b class="${s.sv ? "" : "neg"}">${fRp(x.svm)}</b></div>
       <div><span>SV YTD</span><b>${fRp(x.sv)}</b></div></div>
     ${w.join("")}
+    ${s.usak ? "" : proyBox(x)}
     <div class="obx-foot"><span class="obx-vis">${ic("pin")}${v ? `Terakhir dikunjungi ${esc(tglAkt(v.tgl))}` : "Belum pernah dikunjungi"}</span>
       <span class="obx-acts">${s.qr ? `<span class="obx-qrok">${ic("check")}QR ada</span>` : qrPend ? `<span class="obx-qrwait">${ic("clock")}QR diminta</span>` : qrKnown && mid ? `<button class="ob-sm obx-qrb" data-qmid="${esc(mid)}" data-qi="${x.i}" title="Kirim permintaan QR ke Admin">${ic("qr")}Minta QR</button>` : ""}
         <button class="ob-sm" data-kv="lvm|${esc(mkeyOf(x))}">${ic("pin")}Kunjungan</button></span></div>
@@ -1377,6 +1422,7 @@ function drawAkun(el){
   el.innerHTML = obHead("Akun", "") + `
     <section class="ob-card ob-me">${T.avatarHtml(u.foto, u.nama, "lg")}<div><b>${esc(u.nama)}</b><span>${esc(u.username)}</span><span>${ROLE_OB()}${u.unit ? ", " + esc(u.unit) : ""}</span></div></section>
     <section class="ob-card ob-menu">
+      <button id="obFoto"><span><b>Foto profil</b><small>${u.foto ? "Ganti atau hapus foto profil" : "Tambah foto profil"}</small></span></button>
       <button id="obPw"><span><b>Ubah password</b><small>Ganti password akun Anda</small></span></button>
       <a href="https://wa.me/6281339800335?text=${encodeURIComponent("Halo, saya butuh bantuan terkait " + FITUR)}" target="_blank" rel="noopener"><span><b>Hubungi Developer</b><small>WhatsApp 0813 3980 0335</small></span></a>
       ${!$("xmasBtn").hidden ? `<button id="obXmas"><span><b>${esc($("xmasBtn").textContent)}</b><small>Tampilan khusus Natal dan Tahun Baru</small></span></button>` : ""}
@@ -1384,6 +1430,8 @@ function drawAkun(el){
     </section>
     <p class="ob-ver">Transaction Banking Retail - ${esc(OB.brand || ROLE_OB())}${isBm() ? "" : `<br>${esc(FITUR)}${isBeta() ? ", Versi Beta" : Date.now() < BUKA.getTime() ? ", dibuka 14 Desember 2026" : ""}`}</p>`;
   $("obPw").onclick = () => $("pwBtn").click();
+  $("obFoto").onclick = () => T.editFoto(() => drawAkun(el));
+  const av = el.querySelector(".ob-me .avatar"); if (av) { av.setAttribute("role", "button"); av.tabIndex = 0; av.title = "Ubah foto profil"; av.onclick = () => T.editFoto(() => drawAkun(el)); }
   $("obOut").onclick = () => $("logoutBtn").click();
   if ($("obXmas")) $("obXmas").onclick = () => { $("xmasBtn").click(); drawAkun(el); };
 }
